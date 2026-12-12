@@ -12,6 +12,9 @@ function memoryWorld(): MeetingsWorld {
         email: `${name.toLowerCase()}-${world.participants.size}@x.test`,
       }),
     addVenue: (venue) => world.addVenue(venue),
+    moveParticipant: async (participantId, city) => {
+      world.participants.set(participantId, { ...world.participants.get(participantId)!, city });
+    },
     addGroup: async (memberIds, overrides = {}) => {
       const groupId = `g${world.groups.length + 1}`;
       world.groups.push({

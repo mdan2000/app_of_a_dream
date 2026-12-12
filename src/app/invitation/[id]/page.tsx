@@ -16,6 +16,5 @@ export default async function InvitationPage({ params }: { params: Promise<{ id:
     throw error;
   });
   if (invitation.participantId !== session.subjectId) notFound();
-  const participant = await app.identity.getParticipant(session.subjectId);
-  return <InvitationCard invitation={invitation} city={participant.city ?? ''} />;
+  return <InvitationCard invitation={invitation} />;
 }

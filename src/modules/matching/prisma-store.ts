@@ -150,7 +150,7 @@ export class PrismaMatchingStore implements MatchingStore {
     return withDb(() =>
       this.db.$transaction(async (tx) => {
         const rows = await tx.matchGroup.findMany({
-          where: { city, status: 'pending', tickets: { none: {} } },
+          where: { city, status: 'pending', ticket: { is: null } },
           select: { groupId: true, memberIds: true },
         });
         await tx.matchGroup.updateMany({

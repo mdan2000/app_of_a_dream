@@ -16,6 +16,9 @@ function prismaWorld(): MeetingsWorld {
       );
     },
     addVenue: (venue) => prisma.venue.create({ data: venue }) as never,
+    moveParticipant: async (participantId, city) => {
+      await prisma.participant.update({ where: { participantId }, data: { city } });
+    },
     addGroup: async (memberIds, overrides = {}) =>
       (
         await prisma.matchGroup.create({

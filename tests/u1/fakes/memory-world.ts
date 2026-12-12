@@ -141,6 +141,8 @@ export class MemoryWorld extends MemoryIdentityRepository implements MeetingsSto
   async recordResponse(invitationId: string, response: InvitationAnswer) {
     const invitation = this.invitations.find((i) => i.invitationId === invitationId);
     if (!invitation || invitation.response !== null) return false;
+    const ticket = this.tickets.find((t) => t.ticketId === invitation.ticketId);
+    if (ticket?.status !== 'approved') return false;
     invitation.response = response;
     return true;
   }
@@ -165,6 +167,7 @@ export class MemoryWorld extends MemoryIdentityRepository implements MeetingsSto
       slotDateTime: group.slotDateTime,
       venueName: venue.name,
       address: venue.address,
+      city: venue.city,
       hostName: venue.hostName,
       response: invitation.response,
       cancelled: ticket.status === 'cancelled',

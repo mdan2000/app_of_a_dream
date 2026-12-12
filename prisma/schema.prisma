@@ -126,9 +126,9 @@ model Participant {
   createdAt          DateTime            @default(now()) @map("created_at")
 
   conversation ChatConversation?
-  invitations Invitation[]
-  poolEntry   PoolEntry?
-  agentLinks  AgentLink[]
+  invitations  Invitation[]
+  poolEntry    PoolEntry?
+  agentLinks   AgentLink[]
 
   // BR1.10 listEligible(city): complete profiles in one city.
   @@index([city, profileStatus])
@@ -171,8 +171,8 @@ model MatchGroup {
   status       GroupStatus @default(pending)
   roundId      String?     @map("round_id")
 
-  round   MatchingRound?  @relation(fields: [roundId], references: [roundId])
-  tickets MeetingTicket[]
+  round  MatchingRound? @relation(fields: [roundId], references: [roundId])
+  ticket MeetingTicket?
 
   @@map("match_group")
 }
@@ -215,7 +215,7 @@ model PoolEntry {
 // U4 (stub columns) — W3 step 3, C8 tickets
 model MeetingTicket {
   ticketId   String       @id @default(cuid()) @map("ticket_id")
-  groupId    String       @map("group_id")
+  groupId    String       @unique @map("group_id")
   venueId    String?      @map("venue_id")
   status     TicketStatus @default(pending)
   createdAt  DateTime     @default(now()) @map("created_at")
@@ -230,12 +230,12 @@ model MeetingTicket {
 
 // U4 (stub columns) — W3 steps 3-4
 model Invitation {
-  invitationId  String   @id @default(cuid()) @map("invitation_id")
-  ticketId      String   @map("ticket_id")
-  participantId String   @map("participant_id")
-  createdAt     DateTime @default(now()) @map("created_at")
+  invitationId  String              @id @default(cuid()) @map("invitation_id")
+  ticketId      String              @map("ticket_id")
+  participantId String              @map("participant_id")
+  createdAt     DateTime            @default(now()) @map("created_at")
   response      InvitationResponse?
-  respondedAt   DateTime? @map("responded_at")
+  respondedAt   DateTime?           @map("responded_at")
 
   ticket      MeetingTicket @relation(fields: [ticketId], references: [ticketId])
   participant Participant   @relation(fields: [participantId], references: [participantId])
@@ -296,12 +296,12 @@ model LlmCall {
 
 // U2 — one resumable conversation per participant, in chronological order.
 model ChatConversation {
-  conversationId String @id @default(cuid()) @map("conversation_id")
-  participantId String @unique @map("participant_id")
-  participant Participant @relation(fields: [participantId], references: [participantId], onDelete: Cascade)
-  messages Json[] @default([])
-  status ProfileStatus @default(incomplete)
-  updatedAt DateTime @updatedAt @map("updated_at")
+  conversationId String        @id @default(cuid()) @map("conversation_id")
+  participantId  String        @unique @map("participant_id")
+  participant    Participant   @relation(fields: [participantId], references: [participantId], onDelete: Cascade)
+  messages       Json[]        @default([])
+  status         ProfileStatus @default(incomplete)
+  updatedAt      DateTime      @updatedAt @map("updated_at")
 
   @@map("chat_conversation")
 }

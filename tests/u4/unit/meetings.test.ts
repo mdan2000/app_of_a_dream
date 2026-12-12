@@ -364,6 +364,28 @@ describe('answers are final and safe under concurrency (US7.1, NFR10)', () => {
     expect(events.cancelled).toHaveLength(1);
   });
 
+  it('a "yes" racing a cancellation is not recorded and reports the cancellation', async () => {
+    const { members, ticketId, invitation } = await approvedMeeting(3);
+    const id = invitation(members[0]!).invitationId;
+    // The meeting is cancelled right after respond() has read the invitation as open.
+    const read = world.getInvitation.bind(world);
+    let first = true;
+    world.getInvitation = async (invitationId) => {
+      const view = await read(invitationId);
+      if (first) {
+        first = false;
+        await world.cancelTicket(ticketId);
+      }
+      return view;
+    };
+    expect(await service.respond(id, members[0]!.participantId, 'yes')).toEqual({
+      outcome: 'cancelled',
+      response: null,
+      meetingCancelled: true,
+    });
+    expect(invitation(members[0]!).response).toBeNull();
+  });
+
   it('two simultaneous approvals create one set of invitations and one event', async () => {
     const members = await people(4);
     const venue = await world.addVenue({

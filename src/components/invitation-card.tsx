@@ -9,15 +9,22 @@ import { useI18n } from './i18n-provider';
 
 type Phase = 'open' | 'accepted' | 'declined' | 'cancelled';
 
-function initialPhase(invitation: InvitationView): Phase {
-  if (invitation.response === 'no') return 'declined';
-  if (invitation.cancelled) return 'cancelled';
-  return invitation.response === 'yes' ? 'accepted' : 'open';
+/**
+ * Someone who said no keeps the thank-you, even if their leaving cancelled the meeting. Otherwise
+ * a cancelled meeting wins over an earlier yes (another tab may have accepted before it fell
+ * through).
+ */
+function phaseOf(response: InvitationAnswer | null, cancelled: boolean): Phase {
+  if (response === 'no') return 'declined';
+  if (cancelled) return 'cancelled';
+  return response === 'yes' ? 'accepted' : 'open';
 }
 
-export function InvitationCard({ invitation, city }: { invitation: InvitationView; city: string }) {
+export function InvitationCard({ invitation }: { invitation: InvitationView }) {
   const { lang, t } = useI18n();
-  const [phase, setPhase] = useState<Phase>(() => initialPhase(invitation));
+  const [phase, setPhase] = useState<Phase>(() =>
+    phaseOf(invitation.response, invitation.cancelled),
+  );
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -37,14 +44,7 @@ export function InvitationCard({ invitation, city }: { invitation: InvitationVie
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const result = (await res.json()) as RespondResult;
       // The first answer is final, so show the one the server says stands.
-      const standing = result.response ?? response;
-      setPhase(
-        result.outcome === 'cancelled' && result.response === null
-          ? 'cancelled'
-          : standing === 'yes'
-            ? 'accepted'
-            : 'declined',
-      );
+      setPhase(phaseOf(result.response, result.meetingCancelled || result.outcome === 'cancelled'));
     } catch {
       setFailed(true);
     } finally {
@@ -77,7 +77,7 @@ export function InvitationCard({ invitation, city }: { invitation: InvitationVie
         <div>
           <h2 className="text-sm text-muted-foreground">{t('invitation.where')}</h2>
           <p data-testid="invitation-where">
-            {invitation.venueName}, {invitation.address} ({city})
+            {invitation.venueName}, {invitation.address} ({invitation.city})
           </p>
         </div>
         <div>

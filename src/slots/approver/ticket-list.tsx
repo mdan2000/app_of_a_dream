@@ -167,9 +167,11 @@ export function TicketList({
         <h2 id="pending-title" className="text-lg font-semibold">
           {t('approver.title')} ({pending.length})
         </h2>
-        {pending.length === 0
-          ? approved.length === 0 && <p>{t('approver.empty')}</p>
-          : pending.map((ticket) => <TicketRow key={ticket.ticketId} ticket={ticket} />)}
+        {pending.length === 0 ? (
+          <p>{t('approver.empty')}</p>
+        ) : (
+          pending.map((ticket) => <TicketRow key={ticket.ticketId} ticket={ticket} />)
+        )}
       </section>
       {approved.length > 0 && (
         <section aria-labelledby="approved-title" className="mt-6 space-y-3">

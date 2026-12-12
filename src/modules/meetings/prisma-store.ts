@@ -34,10 +34,11 @@ export class PrismaMeetingsStore implements MeetingsStore {
   constructor(private readonly db: PrismaClient) {}
 
   async createTicketIfAbsent(groupId: string): Promise<void> {
-    await withDb(async () => {
-      const existing = await this.db.meetingTicket.findFirst({ where: { groupId } });
-      if (!existing) await this.db.meetingTicket.create({ data: { groupId } });
-    });
+    // One INSERT ... ON CONFLICT DO NOTHING against the unique group_id index: concurrent
+    // `group.formed` deliveries cannot both insert (a read-then-create could).
+    await withDb(() =>
+      this.db.meetingTicket.createMany({ data: [{ groupId }], skipDuplicates: true }),
+    );
   }
 
   private toStored(row: TicketRow): StoredTicket {
@@ -130,6 +131,7 @@ export class PrismaMeetingsStore implements MeetingsStore {
       slotDateTime: row.ticket.group.slotDateTime.toISOString(),
       venueName: row.ticket.venue.name,
       address: row.ticket.venue.address,
+      city: row.ticket.venue.city as City,
       hostName: row.ticket.venue.hostName,
       response: row.response,
       cancelled: row.ticket.status === 'cancelled',
@@ -154,10 +156,11 @@ export class PrismaMeetingsStore implements MeetingsStore {
   }
 
   async recordResponse(invitationId: string, response: InvitationAnswer): Promise<boolean> {
-    // `response: null` makes the first answer win when two requests race.
+    // `response: null` makes the first answer win when two requests race; the ticket filter keeps
+    // an answer from landing on a meeting that was cancelled after the caller read it.
     const { count } = await withDb(() =>
       this.db.invitation.updateMany({
-        where: { invitationId, response: null },
+        where: { invitationId, response: null, ticket: { status: 'approved' } },
         data: { response, respondedAt: new Date() },
       }),
     );

@@ -173,10 +173,15 @@ export class MeetingsService implements StatusProvider {
     if (invitation.cancelled)
       return { outcome: 'cancelled', response: null, meetingCancelled: true };
 
-    // Lost a race with another request for the same invitation: that answer stands.
+    // Lost a race: another request answered first (that answer stands), or the meeting was
+    // cancelled in between (nothing was recorded).
     if (!(await store.recordResponse(invitationId, response))) {
       const current = await store.getInvitation(invitationId);
-      return standing(current?.response ?? response, current?.cancelled ?? false);
+      if (!current) throw new NotFound('Invitation not found');
+      if (current.response === null) {
+        return { outcome: 'cancelled', response: null, meetingCancelled: true };
+      }
+      return standing(current.response, current.cancelled);
     }
     if (response === 'yes') return standing('yes', false);
 

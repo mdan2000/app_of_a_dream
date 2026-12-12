@@ -18,6 +18,7 @@ const invitation: InvitationView = {
   slotDateTime: '2026-12-15T18:30:00.000Z',
   venueName: 'Biblioteca Café',
   address: 'Calle de Atocha 10',
+  city: 'Madrid',
   hostName: 'Lucía',
   response: null,
   cancelled: false,
@@ -26,7 +27,7 @@ const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }
 function mount(view: Partial<InvitationView> = {}, lang: 'en' | 'es' = 'en') {
   render(
     <I18nProvider initialLang={lang}>
-      <InvitationCard invitation={{ ...invitation, ...view }} city="Madrid" />
+      <InvitationCard invitation={{ ...invitation, ...view }} />
     </I18nProvider>,
   );
 }
@@ -98,6 +99,44 @@ it('says the meeting was cancelled, including when the answer arrives too late',
   expect(await screen.findByText(/was cancelled/i)).toBeTruthy();
 });
 
+it('shows cancellation even when a prior yes was recorded in another tab', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValue(ok({ outcome: 'cancelled', response: 'yes', meetingCancelled: true })),
+  );
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: "I'll be there" }));
+  expect(await screen.findByText(/cancelled/i)).toBeTruthy();
+  expect(screen.queryByText('Great, see you there!')).toBeNull();
+  expect(screen.queryByText('See you there!')).toBeNull();
+});
+
+it('a cancelled meeting with an earlier yes opens as cancelled', () => {
+  mount({ response: 'yes', cancelled: true });
+  expect(screen.getByText(/was cancelled/i)).toBeTruthy();
+  expect(screen.queryByText('See you there!')).toBeNull();
+});
+
+it('keeps the thank-you for the person whose "no" cancelled the meeting', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(ok({ outcome: 'left', response: 'no', meetingCancelled: true })),
+  );
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: "Can't go" }));
+  expect(
+    await screen.findByText("Thanks for telling us. We'll find you another group."),
+  ).toBeTruthy();
+  expect(screen.queryByText(/was cancelled/i)).toBeNull();
+});
+
+it('shows the city of the booked venue, not the participant profile', () => {
+  mount({ city: 'Madrid' });
+  expect(screen.getByTestId('invitation-where').textContent).toContain('(Madrid)');
+});
+
 it('resumes the earlier answer and speaks Spanish', () => {
   mount({ response: 'yes' }, 'es');
   expect(screen.getByText('¡Nos vemos allí!')).toBeTruthy();
@@ -130,7 +169,9 @@ it('S7 lists approved meetings with attendance counts', () => {
   expect(row.textContent).toContain('2 going');
   expect(row.textContent).toContain("1 can't go");
   expect(row.textContent).toContain('2 no answer');
-  expect(screen.queryByText('No meetings waiting. Matching runs automatically.')).toBeNull();
+  // Nothing is pending, so S7 says so, with the approved section still below it.
+  expect(screen.getByText('No meetings waiting. Matching runs automatically.')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Approved meetings (1)' })).toBeTruthy();
 });
 
 it('shows the S5 cancelled wording on a cancelled meeting', () => {

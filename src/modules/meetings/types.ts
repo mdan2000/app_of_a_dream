@@ -46,6 +46,8 @@ export interface InvitationView {
   slotDateTime: string;
   venueName: string;
   address: string;
+  /** City of the booked venue; never the participant's current city, which can change later. */
+  city: City;
   hostName: string;
   response: InvitationAnswer | null;
   /** The meeting was cancelled (fewer than 3 attending). */
@@ -75,7 +77,10 @@ export interface MeetingsStore {
   invitationsForTicket(ticketId: string): Promise<InvitationRecord[]>;
   getInvitation(invitationId: string): Promise<InvitationView | null>;
   latestInvitation(participantId: string): Promise<LatestInvitation | null>;
-  /** Stores the first answer only; false when the invitation was already answered. */
+  /**
+   * Stores the first answer only, and only while the meeting is approved; false when the
+   * invitation was already answered or the meeting is no longer approved (cancelled).
+   */
   recordResponse(invitationId: string, response: InvitationAnswer): Promise<boolean>;
   /** approved -> cancelled; false when the ticket was not approved. */
   cancelTicket(ticketId: string): Promise<boolean>;

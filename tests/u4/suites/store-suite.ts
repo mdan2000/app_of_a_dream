@@ -14,6 +14,8 @@ export interface MeetingsWorld {
   addVenue(venue: Omit<Venue, 'venueId'>): Promise<Venue>;
   /** A pending group of the given members in Madrid (what U3 stores before group.formed). */
   addGroup(memberIds: string[], overrides?: { budgetCap?: number; city?: City }): Promise<string>;
+  /** The participant edits their profile city (S2) after the meeting was booked. */
+  moveParticipant(participantId: string, city: City): Promise<void>;
 }
 
 export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<MeetingsWorld>) {
@@ -140,12 +142,20 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
         slotDateTime: '2026-12-15T18:30:00.000Z',
         venueName: v.name,
         address: v.address,
+        city: 'Madrid',
         hostName: v.hostName,
         response: null,
         cancelled: false,
       });
       expect(JSON.stringify(view)).not.toContain(members[1]!.participantId);
       expect(await store.getInvitation('missing')).toBeNull();
+    });
+
+    it('keeps the booked venue city after the participant moves to another city', async () => {
+      const { members, of } = await approved(3);
+      await world.moveParticipant(members[0]!.participantId, 'Valencia');
+      const view = await store.getInvitation(of(members[0]!.participantId).invitationId);
+      expect(view!.city).toBe('Madrid');
     });
 
     it('keeps only the first answer, even when two arrive together', async () => {
@@ -161,6 +171,14 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
       const other = of(members[1]!.participantId).invitationId;
       expect(await store.recordResponse(other, 'yes')).toBe(true);
       expect((await store.getInvitation(other))!.response).toBe('yes');
+    });
+
+    it('records no answer once the meeting is cancelled', async () => {
+      const { members, of, ticket } = await approved(3);
+      const id = of(members[0]!.participantId).invitationId;
+      await store.cancelTicket(ticket.ticketId);
+      expect(await store.recordResponse(id, 'yes')).toBe(false);
+      expect((await store.getInvitation(id))!.response).toBeNull();
     });
 
     it('reports the latest invitation of a person with the ticket state', async () => {
