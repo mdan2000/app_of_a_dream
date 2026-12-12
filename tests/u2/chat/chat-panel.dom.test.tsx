@@ -63,7 +63,7 @@ it('treats a network error like a failure', async () => {
   type('hi');
   expect(await screen.findByRole('alert')).toBeTruthy();
 });
-it('offers the way to /me when complete and shows the out-of-area note', async () => {
+it('offers the way to My profile when complete and shows the out-of-area note', async () => {
   vi.stubGlobal(
     'fetch',
     vi
@@ -75,7 +75,7 @@ it('offers the way to /me when complete and shows the out-of-area note', async (
   mount({ initialDone: 4 });
   type('Paris');
   const link = await screen.findByRole('link', { name: 'See what I learned' });
-  expect(link.getAttribute('href')).toBe('/me');
+  expect(link.getAttribute('href')).toBe('/me/profile');
   expect(
     screen.getByText(/only in Madrid, Barcelona, Valencia and Sevilla|runs in Madrid/i),
   ).toBeTruthy();
