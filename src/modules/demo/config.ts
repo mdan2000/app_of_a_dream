@@ -41,3 +41,10 @@ export function demoKeyMatches(given: string | null | undefined, env: Env = proc
   const b = Buffer.from(key);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+/** Control room check: is real email set up on this deployment? Never the key itself. */
+export function emailSetup(env: Env = process.env): { configured: boolean; sender: string | null } {
+  const key = env.BREVO_API_KEY?.trim();
+  const sender = env.EMAIL_FROM?.trim() || null;
+  return { configured: Boolean(key && sender), sender };
+}

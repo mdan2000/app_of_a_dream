@@ -176,3 +176,15 @@ describe('demo team key', () => {
     expect(demoKeyMatches('short', { DEMO_CONTROL_KEY: 'short' })).toBe(false);
   });
 });
+
+describe('email setup check', () => {
+  it('is on only with both the key and the sender, and never exposes the key', async () => {
+    const { emailSetup } = await import('@/modules/demo/config');
+    expect(emailSetup({ BREVO_API_KEY: 'k', EMAIL_FROM: 'dege@x.co' })).toEqual({
+      configured: true,
+      sender: 'dege@x.co',
+    });
+    expect(emailSetup({ BREVO_API_KEY: ' ', EMAIL_FROM: 'dege@x.co' }).configured).toBe(false);
+    expect(emailSetup({ BREVO_API_KEY: 'k' })).toEqual({ configured: false, sender: null });
+  });
+});
