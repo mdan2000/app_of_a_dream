@@ -1,0 +1,120 @@
+# Setup
+
+The connection platform is one Next.js app (App Router, TypeScript strict) deployed on Vercel
+with a Neon Postgres database. The MCP endpoint for Muse/Dots runs inside the same app at
+`/api/mcp`.
+
+## Local setup
+
+Prerequisites: Node 22+, npm, Docker (for the test database).
+
+```bash
+npm install                      # also runs `prisma generate`
+cp .env.example .env.local       # runtime values (never commit a filled-in copy)
+cp .env.example .env.test        # test values: TEST_DATABASE_URL, SESSION_SECRET
+docker compose -f docker-compose.test.yml up -d   # Postgres 16 on port 5433
+```
+
+For local development, point `DATABASE_URL` and `DIRECT_URL` in `.env.local` at a Neon dev
+branch or at a local Postgres, then:
+
+```bash
+npx prisma migrate deploy
+npm run seed        # needs SEED_APPROVER_EMAIL and SEED_APPROVER_PASSWORD
+npm run dev
+```
+
+Set `LLM_MODE=fake` to run without a Claude key (tests and CI always do).
+
+## Commands
+
+| Command                                                       | What it does                                                                        |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `npm run lint` / `npm run format:check` / `npm run typecheck` | ESLint, Prettier check, `tsc --noEmit`                                              |
+| `npx vitest run tests/u1`                                     | This unit's tests (unit, DOM and integration projects)                              |
+| `npx vitest run --project unit --project dom`                 | Tests that need no database                                                         |
+| `npm run test:coverage`                                       | All tests with the 80% line floor on `src/lib`, `src/modules`, `src/stubs`          |
+| `npm run e2e`                                                 | Playwright skeleton journey against `next start` on port 3100 and the test database |
+| `npm run verify`                                              | lint, format check, typecheck, coverage, build, e2e (same order as CI)              |
+| `npm run seed`                                                | Idempotent skeleton seed (approver, 4 venues at 0 EUR, 5 Madrid simulated people)   |
+| `npm run spend`                                               | Claude tokens and estimated cost per model from the `llm_call` table                |
+| `npm run warm-up -- https://<project>.vercel.app`             | Calls `/api/health` and `/api/mcp` before the demo                                  |
+
+## Environment variables
+
+| Variable                                          | Used by                                                                         | Where                              |
+| ------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------- |
+| `DATABASE_URL`                                    | runtime (Neon pooled URL)                                                       | Vercel env, `.env.local`           |
+| `DIRECT_URL`                                      | migrations (Neon direct URL)                                                    | Vercel env, `.env.local`           |
+| `SESSION_SECRET`                                  | signed session cookie, 32+ characters                                           | Vercel env, `.env.local`           |
+| `ANTHROPIC_API_KEY`                               | LlmPort (not needed with `LLM_MODE=fake`)                                       | Vercel env, `.env.local`           |
+| `LLM_MODE`                                        | `real` or `fake`                                                                | `fake` in tests and CI             |
+| `LLM_TOTAL_BUDGET_MS`                             | optional, default 41000 (must stay under the 60 s `maxDuration`)                | Vercel env                         |
+| `INTERNAL_TOKEN`                                  | C6 internal route                                                               | Vercel env, `.env.local`           |
+| `APP_ORIGIN`                                      | optional; expected `Origin` for the CSRF check (defaults to the request origin) | Vercel env                         |
+| `SEED_APPROVER_EMAIL`, `SEED_APPROVER_PASSWORD`   | seed script only                                                                | your shell when seeding            |
+| `SMOKE_APPROVER_EMAIL`, `SMOKE_APPROVER_PASSWORD` | seed (optional) and the post-deploy smoke                                       | GitHub Actions secrets             |
+| `TEST_DATABASE_URL`                               | tests and e2e                                                                   | `.env.test`, CI                    |
+| `PROD_URL`                                        | post-deploy smoke, warm-up                                                      | GitHub Actions repository variable |
+
+The app checks only what the running process needs and fails fast naming any missing
+variable. Secrets live only in the Vercel and GitHub settings and in git-ignored `.env*` files.
+
+## One-time Vercel and Neon setup
+
+1. **Neon** (free plan): create a project in `aws-eu-central-1` (Frankfurt). Copy the pooled
+   connection string to `DATABASE_URL` and the direct one to `DIRECT_URL`.
+2. **Vercel** (Hobby): import the GitHub repository; the framework is Next.js. `vercel.json`
+   sets the build command (`npm run vercel-build`), region `fra1` and `maxDuration` per route.
+   Add the environment variables above for Production. Preview deployments get no
+   `DATABASE_URL`/`ANTHROPIC_API_KEY` from Production: they are build checks only.
+3. The build runs `prisma migrate deploy` only when `VERCEL_ENV=production`
+   (`scripts/vercel-build.sh`), so preview builds never migrate the live database.
+4. Seed production once (from your machine, with the production `DATABASE_URL` and the
+   seed/smoke values in your shell): `npm run seed`.
+5. **GitHub**: add the repository variable `PROD_URL` (the production domain, for example
+   `https://<project>.vercel.app`) and the secrets `SMOKE_APPROVER_EMAIL` and
+   `SMOKE_APPROVER_PASSWORD`. Protect `master` with the required check `ci`.
+
+## CI/CD
+
+- `.github/workflows/ci.yml` on every pull request: gitleaks, lint, format check, typecheck,
+  migrations on a Postgres 16 service, tests with coverage, build, Playwright e2e with
+  `LLM_MODE=fake`. Squash-merge to `master` when it is green.
+- Vercel deploys `master` to production on merge.
+- `.github/workflows/post-deploy.yml` runs on Vercel's `deployment_status` event for a
+  successful Production deployment: `/api/health`, the MCP `health` tool, S1, and the approver
+  sign-in to S7 against `PROD_URL`. A deploy is done only when this job is green.
+
+## Rollback
+
+1. Vercel dashboard -> Deployments -> the previous good deployment -> **Promote to
+   Production** (instant, no rebuild).
+2. Migrations are additive during the hackathon, so the previous build runs on the newer schema.
+3. Revert the faulty pull request on `master` so the next deploy does not bring the fault back.
+
+## Free-tier limits to keep in mind
+
+- **Vercel Hobby**: function `maxDuration` up to 60 s (check the current Vercel docs); runtime
+  logs are kept only briefly, which is why Claude spend is stored in `llm_call`.
+- **Neon free**: 0.5 GB storage and scale-to-zero (the first query after idle can take about
+  1 s; run `npm run warm-up` 5 minutes before the demo).
+- **GitHub Actions**: free minutes for the repository.
+- The only paid item is Claude usage. Any other paid tier needs the team's go-ahead first.
+
+## Replacing a skeleton stub
+
+All wiring lives in `src/stubs/register.ts`. Each later unit edits only its own lines there:
+
+- **U3 Matching**: replace `RoundStub` (the `profile.completed` handler) and register its
+  `StatusProvider` (waiting / not_this_round). Add `matching_round` and `pool_entry` with an
+  additive migration.
+- **U4 Meetings**: replace `TicketStub` (the `group.formed` handler, approve, invitations and
+  the `invited` status provider) and the S7 `ticketList` slot in `src/slots/approver/`.
+- **U2 ProfileAgent**: replace the S3 stub page `src/app/chat/page.tsx` and the S5 `profile`
+  and `channel` slots in `src/slots/me/`.
+- **U6 AgentGateway**: add the C7 tools to `src/app/api/mcp/route.ts`, fill
+  `src/app/internal/agent-invitations/route.ts` and the S2 `agentOptions` slot.
+
+Shared types live in `src/contracts/` (C1-C10); units import from there, never from each
+other's folders. The table registry is `src/contracts/tables.ts`.

@@ -1,0 +1,39 @@
+name: post-deploy
+
+# Vercel sends a deployment_status event for every deployment. Only a successful Production
+# deployment is checked, against the production domain (PROD_URL repo variable), not the
+# per-deployment URL that Deployment Protection guards. A deploy is done only when this is green.
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      E2E_BASE_URL: ${{ vars.PROD_URL }}
+      SMOKE_APPROVER_EMAIL: ${{ secrets.SMOKE_APPROVER_EMAIL }}
+      SMOKE_APPROVER_PASSWORD: ${{ secrets.SMOKE_APPROVER_PASSWORD }}
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke against production (read-only)
+        run: npm run e2e:post-deploy

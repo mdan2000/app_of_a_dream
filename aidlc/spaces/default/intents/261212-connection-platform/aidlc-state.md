@@ -108,7 +108,7 @@
 - [-] nfr-requirements — EXECUTE
 - [-] nfr-design — EXECUTE
 - [-] infrastructure-design — EXECUTE
-- [ ] code-generation — EXECUTE
+- [-] code-generation — EXECUTE
 - [ ] build-and-test — EXECUTE
 - [ ] ci-pipeline — EXECUTE
 
@@ -125,7 +125,7 @@
 <!-- Derived, engine-owned projection; routing ignores hand edits. -->
 | unit | owner | functional-design | nfr-requirements | nfr-design | infrastructure-design | code-generation | gate |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| u1-walking-skeleton | - | [x] | [x] | [x] | [x] | [ ] | [-] |
+| u1-walking-skeleton | - | [x] | [x] | [x] | [x] | [x] | [x] |
 | u2-profile-agent | - | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
 | u3-matching | - | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
 | u4-meetings | - | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
@@ -138,7 +138,7 @@
 - **Current Stage**: functional-design
 - **Next Stage**: nfr-requirements
 - **Status**: Running
-- **Last Updated**: 2026-12-12T11:48:58Z
+- **Last Updated**: 2026-12-12T12:26:16Z
 
 ## Session Resume Point
 - **Last Completed Stage**: delivery-planning

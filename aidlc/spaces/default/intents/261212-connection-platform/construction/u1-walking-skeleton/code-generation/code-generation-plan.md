@@ -48,12 +48,12 @@
   - llm: `FakeLlm` and `AnthropicLlm` behind `LlmPort` (C9); timeout → `LlmTimeout`; one retry on 429/5xx then `LlmUnavailable`; total time within `LLM_TOTAL_BUDGET_MS`; a `llm_call` row written per call, insert failure logged not thrown; user text only in `messages`, never in `system` (NFR6.1).
   - internal token: constant-time compare.
   - i18n: every key present in both EN and ES.
-- [ ] **Step 8 — Green:** `src/lib/config.ts`, `src/lib/log.ts`, `src/lib/session.ts` (HMAC-SHA256 signed cookie, `HttpOnly`, `Secure` in prod, `SameSite=Lax`, session cookie with no `Max-Age` so it ends when the browser closes, plus `issuedAt` 12 h check — W7, review minor), `src/lib/events.ts` (C3 typed bus), `src/lib/llm/{port,anthropic,fake}.ts` (C9; models `claude-sonnet-5-5` default, `claude-opus-5-5` for grouping callers), `src/lib/internal-token.ts`, `src/lib/i18n/{en,es}.ts`, `src/lib/db.ts` (Prisma client on pooled URL; Prisma connection errors mapped to `ServiceUnavailable`), `src/contracts/{identity,events,llm,venues,status,tables}.ts`.
-- [ ] **Step 9 — Refactor** while green.
+- [x] **Step 8 — Green:** `src/lib/config.ts`, `src/lib/log.ts`, `src/lib/session.ts` (HMAC-SHA256 signed cookie, `HttpOnly`, `Secure` in prod, `SameSite=Lax`, session cookie with no `Max-Age` so it ends when the browser closes, plus `issuedAt` 12 h check — W7, review minor), `src/lib/events.ts` (C3 typed bus), `src/lib/llm/{port,anthropic,fake}.ts` (C9; models `claude-sonnet-5-5` default, `claude-opus-5-5` for grouping callers), `src/lib/internal-token.ts`, `src/lib/i18n/{en,es}.ts`, `src/lib/db.ts` (Prisma client on pooled URL; Prisma connection errors mapped to `ServiceUnavailable`), `src/contracts/{identity,events,llm,venues,status,tables}.ts`.
+- [x] **Step 9 — Refactor** while green.
 
 ### Business logic — Identity (C2, BR1.1-BR1.11)
 
-- [ ] **Step 10 — Red:** `tests/u1/integration/identity.test.ts` (real Postgres) and `tests/u1/unit/identity-rules.test.ts`:
+- [x] **Step 10 — Red:** `tests/u1/integration/identity.test.ts` (real Postgres) and `tests/u1/unit/identity-rules.test.ts`:
   - BR1.1 new email creates participant; BR1.3 blank name / 81-char name / bad email rejected naming the field.
   - BR1.2 resume routing for each of the 5 conditions in order (status provider faked to return invited).
   - BR1.5 approver verify: right password → session; wrong password and unknown email → same `denied`.
@@ -61,21 +61,21 @@
   - BR1.8 completion: all parts → complete; publishes `profile.completed` only on the false→true eligibility change; city Other → complete but no event; Other → Madrid publishes; removing a part → incomplete, no event.
   - BR1.9 agent channel rejected for chat source; source mapping first-write only; `edit` never changes source.
   - BR1.10 `listEligible` returns complete + that city only; unknown city → [].
-- [ ] **Step 11 — Green:** `src/modules/identity/{service,repository,rules,routing}.ts` implementing `IdentityPort`; bcrypt compare with a dummy hash for unknown emails (equal work, security-design).
-- [ ] **Step 12 — Refactor** while green.
+- [x] **Step 11 — Green:** `src/modules/identity/{service,repository,rules,routing}.ts` implementing `IdentityPort`; bcrypt compare with a dummy hash for unknown emails (equal work, security-design).
+- [x] **Step 12 — Refactor** while green.
 
 ### Business logic — skeleton stubs (W3, W4; replaced by U2/U3/U4)
 
-- [ ] **Step 13 — Red:** `tests/u1/integration/stubs.test.ts`:
+- [x] **Step 13 — Red:** `tests/u1/integration/stubs.test.ts`:
   - round stub: on `profile.completed` takes the participant plus same-city simulated people sharing a slot, 3-5 total; fewer than 3 → no group; publishes `group.formed` with slotDateTime rule (weekday → next Tuesday, weekend → next Saturday; 10:00/16:00/19:30) and budgetCap = lowest budget; a participant already in a group is ignored (idempotent).
   - ticket stub: on `group.formed` creates one pending ticket; approve with the seeded venue publishes `meeting.approved` and creates one invitation per member; approving twice → `already_approved`, no duplicate invitations.
   - status: city Other → `out_of_area` without asking providers; provider precedence cancelled > invited > not_this_round > waiting; no answer → waiting.
-- [ ] **Step 14 — Green:** `src/stubs/round-stub.ts`, `src/stubs/ticket-stub.ts` (implements a `StatusProvider` for invited), `src/modules/status/status-service.ts` (U1-owned `/api/me/status` merge), `src/stubs/register.ts` (wires handlers and providers at start-up; one file each later unit edits to swap its stub).
-- [ ] **Step 15 — Refactor** while green.
+- [x] **Step 14 — Green:** `src/stubs/round-stub.ts`, `src/stubs/ticket-stub.ts` (implements a `StatusProvider` for invited), `src/modules/status/status-service.ts` (U1-owned `/api/me/status` merge), `src/stubs/register.ts` (wires handlers and providers at start-up; one file each later unit edits to swap its stub).
+- [x] **Step 15 — Refactor** while green.
 
 ### API / endpoints (C8, security-design)
 
-- [ ] **Step 16 — Red:** `tests/u1/integration/api.test.ts` calling the route handlers with `Request` objects:
+- [x] **Step 16 — Red:** `tests/u1/integration/api.test.ts` calling the route handlers with `Request` objects:
   - `POST /api/auth/participant` 200 + cookie + `next` route; 400 `{field,message}` for bad body.
   - `POST /api/auth/approver` 200 + cookie; 401 "Not an approver account".
   - `POST /api/auth/sign-out` clears the cookie.
@@ -86,24 +86,24 @@
   - `GET /api/invitations/{id}` only for that invitation's participant.
   - `GET /api/health` 200 `{status:"ok"}`; 503 `{status:"degraded"}` when the DB check fails (faked).
   - `POST /api/mcp` answers the MCP `initialize` and a `health` tool (stateless Streamable HTTP); `INTERNAL_TOKEN` route stub `POST /internal/agent-invitations` → 401 on a bad token, 404 otherwise (U6 fills it).
-- [ ] **Step 17 — Green:** route handlers under `src/app/api/**/route.ts` with zod schemas, `requireApprover` first in every approver route, `withRequest` wrapper (requestId, logging, `ServiceUnavailable` → 503 JSON), `maxDuration` set per infrastructure-specification.
-- [ ] **Step 18 — Refactor** while green.
+- [x] **Step 17 — Green:** route handlers under `src/app/api/**/route.ts` with zod schemas, `requireApprover` first in every approver route, `withRequest` wrapper (requestId, logging, `ServiceUnavailable` → 503 JSON), `maxDuration` set per infrastructure-specification.
+- [x] **Step 18 — Refactor** while green.
 
 ### Frontend behavior (S1, S2-S7 shells, C10)
 
-- [ ] **Step 19 — Red:** `tests/u1/unit/ui/*.dom.test.tsx` (Testing Library): S1 Continue disabled until name and email non-blank; field error shown and typed values kept; "I approve meetings" reveals Password; language toggle switches every label and the `lang` attribute; S5 status card renders each status text; S7 lists a ticket and calls approve. Playwright `e2e/u1-skeleton.spec.ts` (written now, red): sign in new participant → S2 → our agent → answer 5 stub questions → S5 shows waiting then invited after an approver signs in on a second context and approves → S6 shows time, venue, host; every input has a label; Tab order on S1.
-- [ ] **Step 20 — Green:** `src/app/layout.tsx` (header, EN/ES toggle, `lang`), `src/app/page.tsx` (S1), `src/app/connect/page.tsx` (S2 with C10 slots `agentOptions`, `ourAgentOption`), `src/app/chat/page.tsx` (S3 profile stub: 5 fixed questions), `src/app/me/page.tsx` (S5 with `statusCard`, `profile`, `channel` slots), `src/app/invitation/[id]/page.tsx` (S6 plain), `src/app/approver/page.tsx` (S7 with `cityRows`, `ticketList` slots; bare ticket list + Approve). `data-testid` on every interactive element. Signed-out users routed to S1.
-- [ ] **Step 21 — Refactor** while green.
+- [x] **Step 19 — Red:** `tests/u1/unit/ui/*.dom.test.tsx` (Testing Library): S1 Continue disabled until name and email non-blank; field error shown and typed values kept; "I approve meetings" reveals Password; language toggle switches every label and the `lang` attribute; S5 status card renders each status text; S7 lists a ticket and calls approve. Playwright `e2e/u1-skeleton.spec.ts` (written now, red): sign in new participant → S2 → our agent → answer 5 stub questions → S5 shows waiting then invited after an approver signs in on a second context and approves → S6 shows time, venue, host; every input has a label; Tab order on S1.
+- [x] **Step 20 — Green:** `src/app/layout.tsx` (header, EN/ES toggle, `lang`), `src/app/page.tsx` (S1), `src/app/connect/page.tsx` (S2 with C10 slots `agentOptions`, `ourAgentOption`), `src/app/chat/page.tsx` (S3 profile stub: 5 fixed questions), `src/app/me/page.tsx` (S5 with `statusCard`, `profile`, `channel` slots), `src/app/invitation/[id]/page.tsx` (S6 plain), `src/app/approver/page.tsx` (S7 with `cityRows`, `ticketList` slots; bare ticket list + Approve). `data-testid` on every interactive element. Signed-out users routed to S1.
+- [x] **Step 21 — Refactor** while green.
 
 ### Seed, scripts, environment and build configuration (W5, infrastructure design)
 
-- [ ] **Step 22 — Red → Green:** `tests/u1/integration/seed.test.ts` (seed is idempotent; approver password stored hashed; 4 venues at 0 €; 5 Madrid simulated participants complete with weekday-evening, budget 10, comfort 3, medium, `datasetTag` skeleton). Then `prisma/seed.ts` (`npm run seed`; reads `SEED_APPROVER_*` and optional `SMOKE_APPROVER_*`), `scripts/spend.ts` (`npm run spend`, sums `llm_call` per model), `scripts/warm-up.ts` (calls `/api/health` and `/api/mcp`).
-- [ ] **Step 23 — CI/CD and deploy config:** `.github/workflows/ci.yml` (gitleaks, lint, format check, typecheck, migrate on Postgres service, `test:coverage`, build, Playwright e2e with `LLM_MODE=fake`), `.github/workflows/post-deploy.yml` (`deployment_status`, Production success only, smoke against `PROD_URL`), `vercel.json` (region `fra1`, `maxDuration` per route), `scripts/vercel-build.sh` (`prisma migrate deploy` only when `VERCEL_ENV=production`, then `next build`), `e2e/post-deploy.spec.ts`. `npm run verify` = lint + typecheck + `test:coverage` + build + e2e.
+- [x] **Step 22 — Red → Green:** `tests/u1/integration/seed.test.ts` (seed is idempotent; approver password stored hashed; 4 venues at 0 €; 5 Madrid simulated participants complete with weekday-evening, budget 10, comfort 3, medium, `datasetTag` skeleton). Then `prisma/seed.ts` (`npm run seed`; reads `SEED_APPROVER_*` and optional `SMOKE_APPROVER_*`), `scripts/spend.ts` (`npm run spend`, sums `llm_call` per model), `scripts/warm-up.ts` (calls `/api/health` and `/api/mcp`).
+- [x] **Step 23 — CI/CD and deploy config:** `.github/workflows/ci.yml` (gitleaks, lint, format check, typecheck, migrate on Postgres service, `test:coverage`, build, Playwright e2e with `LLM_MODE=fake`), `.github/workflows/post-deploy.yml` (`deployment_status`, Production success only, smoke against `PROD_URL`), `vercel.json` (region `fra1`, `maxDuration` per route), `scripts/vercel-build.sh` (`prisma migrate deploy` only when `VERCEL_ENV=production`, then `next build`), `e2e/post-deploy.spec.ts`. `npm run verify` = lint + typecheck + `test:coverage` + build + e2e.
 
 ### Documentation and traceability
 
-- [ ] **Step 24 — Docs:** `docs/SETUP.md` (local setup, env variables, Vercel/Neon one-time setup, rollback steps, free-tier limits, how a unit replaces its stub via `src/stubs/register.ts`). The person's `README.md` gets one link line to `docs/SETUP.md` only.
-- [ ] **Step 25 — Run** `npm run verify` locally and record the result in `code-summary.md`.
+- [x] **Step 24 — Docs:** `docs/SETUP.md` (local setup, env variables, Vercel/Neon one-time setup, rollback steps, free-tier limits, how a unit replaces its stub via `src/stubs/register.ts`). The person's `README.md` gets one link line to `docs/SETUP.md` only.
+- [x] **Step 25 — Run** `npm run verify` locally and record the result in `code-summary.md`.
 
 ## Story → Step Traceability
 

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "npm run vercel-build",
+  "regions": ["fra1"],
+  "functions": {
+    "src/app/api/mcp/route.ts": { "maxDuration": 60 },
+    "src/app/api/auth/**/route.ts": { "maxDuration": 10 },
+    "src/app/api/me/**/route.ts": { "maxDuration": 10 },
+    "src/app/api/meetings/**/route.ts": { "maxDuration": 10 },
+    "src/app/api/invitations/**/route.ts": { "maxDuration": 10 },
+    "src/app/api/health/route.ts": { "maxDuration": 10 },
+    "src/app/api/stub/**/route.ts": { "maxDuration": 10 },
+    "src/app/internal/**/route.ts": { "maxDuration": 10 }
+  }
+}
