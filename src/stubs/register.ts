@@ -4,6 +4,7 @@
  *   - U3 Matching: done — round service, triggers (C3 handlers) and the pool StatusProvider.
  *   - U4 Meetings: done — tickets, approve, invitations, responses and the invited/cancelled status.
  *   - U2 ProfileAgent: replaces the S3 stub page; no wiring here.
+ *   - U6 Agent gateway: done — Muse/Dots link codes, extraction and the agent outbox (C6, C7).
  */
 import type { LlmPort } from '@/contracts/llm';
 import type { NotificationsPort } from '@/contracts/notifications';
@@ -11,6 +12,9 @@ import type { VenueLookup } from '@/contracts/venues';
 import { prisma, withDb } from '@/lib/db';
 import { resetBus, subscribe } from '@/lib/events';
 import { getLlm } from '@/lib/llm/port';
+import { PrismaAgentStore } from '@/modules/agent-gateway/prisma-store';
+import { AgentGatewayService } from '@/modules/agent-gateway/service';
+import type { AgentGatewayStore } from '@/modules/agent-gateway/store';
 import { PrismaIdentityRepository, type IdentityRepository } from '@/modules/identity/repository';
 import { IdentityService } from '@/modules/identity/service';
 import { loggingNotifications } from '@/modules/meetings/notifications-fake';
@@ -41,7 +45,9 @@ export interface AppStores {
   ticketStore: MeetingsStore;
   /** C5; U7 replaces the logging fake. */
   notifications?: NotificationsPort;
-  /** Claude for grouping; defaults to the app's LlmPort (FakeLlm when LLM_MODE=fake). */
+  /** U6: agent_link and agent_outbox. */
+  agentStore: AgentGatewayStore;
+  /** Claude for grouping and agent extraction; defaults to the app's LlmPort (FakeLlm when LLM_MODE=fake). */
   llm?: LlmPort;
   /** Health check: resolves true when the database answers. */
   pingDb: () => Promise<boolean>;
@@ -52,6 +58,7 @@ export interface AppServices {
   status: StatusService;
   matching: RoundService;
   tickets: MeetingsService;
+  agentGateway: AgentGatewayService;
   pingDb: () => Promise<boolean>;
 }
 
@@ -89,7 +96,10 @@ export function buildServices(stores: AppStores, now?: () => Date): AppServices 
   subscribe('group.formed', (payload) => tickets.handleGroupFormed(payload));
   registerStatusProvider(tickets);
 
-  return { identity, status, matching, tickets, pingDb: stores.pingDb };
+  // U6 Agent gateway: Muse/Dots profiles go through Identity (profile.completed as usual).
+  const agentGateway = new AgentGatewayService({ store: stores.agentStore, identity, llm, now });
+
+  return { identity, status, matching, tickets, agentGateway, pingDb: stores.pingDb };
 }
 
 const HEALTH_TIMEOUT_MS = 2_000;
@@ -115,6 +125,7 @@ export function prismaStores(): AppStores {
     matchingStore: new PrismaMatchingStore(prisma),
     venueLookup: new PrismaVenueLookup(prisma),
     ticketStore: new PrismaMeetingsStore(prisma),
+    agentStore: new PrismaAgentStore(prisma),
     pingDb: pingPrisma,
   };
 }

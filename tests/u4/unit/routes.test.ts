@@ -8,6 +8,7 @@ import { FakeLlm } from '@/lib/llm/fake';
 import { buildServices, useServices, type AppServices } from '@/stubs/register';
 import { TEST_APPROVER, hashForTest } from '../../u1/factories';
 import { memoryMatchingWorld } from '../../u3/fakes/memory-matching-world';
+import { MemoryAgentStore } from '../../u6/fakes/memory-agent-store';
 
 const origin = 'http://localhost:3100';
 let app: AppServices;
@@ -83,6 +84,7 @@ beforeEach(() => {
     matchingStore: matching.store,
     venueLookup: matching.venues,
     ticketStore: world,
+    agentStore: new MemoryAgentStore(),
     llm: new FakeLlm(),
     pingDb: async () => true,
   });

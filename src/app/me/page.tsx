@@ -19,7 +19,7 @@ export default async function MePage() {
       <h1 className="sr-only">{participant.name}</h1>
       <StatusCard initialStatus={status} />
       <ProfileSummary participant={participant} />
-      <ChannelPicker />
+      <ChannelPicker participant={participant} />
     </div>
   );
 }

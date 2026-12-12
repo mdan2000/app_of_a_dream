@@ -1,18 +1,156 @@
 /**
  * MCP endpoint (C7 host) — Streamable HTTP in stateless mode, inside the web app
- * (infrastructure decision Q1). U1 ships only a `health` tool; U6 adds the C7 tools.
+ * (infrastructure decision Q1). U1's `health` tool plus U6's agent tools: `introduce_person`,
+ * `answer_questions` and `get_updates`. The link code argument decides whose profile a call may
+ * change (FR3.5); all agent text is data (NFR6). AGENT_GATEWAY_ENABLED=false leaves only
+ * `health` and answers agent tool calls with "This service is switched off." (FR3.6).
  * Not CSRF-checked: callers are external agents, not browsers.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { safeRequestId } from '@/lib/http';
 import { log } from '@/lib/log';
+import {
+  AGENT_TOOLS,
+  SWITCHED_OFF_MESSAGE,
+  agentGatewayEnabled,
+} from '@/modules/agent-gateway/config';
+import { ExtractionUnavailable } from '@/modules/agent-gateway/extract';
+import { InvalidLinkCode } from '@/modules/agent-gateway/link-codes';
 import { services } from '@/stubs/register';
 
 export const runtime = 'nodejs';
 // U6 tools call Claude: LlmPort budget 41 s stays under this limit.
 export const maxDuration = 60;
 
-function buildServer(): McpServer {
+const TOOL_ERROR = 'Something went wrong on the platform. Nothing was saved. Try again later.';
+
+const linkCode = z
+  .string()
+  .min(1)
+  .max(20)
+  .describe('The one-time link code the person gave you, like ABCD-EFGH.');
+
+const outcomeShape = {
+  status: z.enum(['complete', 'needs_more']),
+  questions: z.array(z.string()),
+};
+
+const invitationShape = {
+  invitations: z.array(
+    z.object({
+      dateTime: z.string(),
+      venueName: z.string(),
+      address: z.string(),
+      hostName: z.string(),
+    }),
+  ),
+};
+
+function ok(data: object): CallToolResult {
+  return {
+    content: [{ type: 'text', text: JSON.stringify(data) }],
+    structuredContent: { ...data },
+  };
+}
+
+function toolError(text: string): CallToolResult {
+  return { content: [{ type: 'text', text }], isError: true };
+}
+
+/** Expected failures become clear tool errors; anything else is logged and stays generic. */
+async function runTool(
+  tool: string,
+  requestId: string,
+  work: () => Promise<object>,
+): Promise<CallToolResult> {
+  try {
+    return ok(await work());
+  } catch (error) {
+    if (error instanceof InvalidLinkCode || error instanceof ExtractionUnavailable) {
+      log.info('mcp.tool_rejected', { requestId, detail: { tool, reason: error.name } });
+      return toolError(error.message);
+    }
+    log.error('mcp.tool_failed', { requestId, detail: { tool, error } });
+    return toolError(TOOL_ERROR);
+  }
+}
+
+function registerAgentTools(server: McpServer, requestId: string): void {
+  server.registerTool(
+    'introduce_person',
+    {
+      title: 'Introduce the person',
+      description:
+        'Tell the platform about the person you act for, so it can place them in a small in-person group of people they would click with. ' +
+        'Pass the one-time link code the person gave you and a free-text description of them: what they are into and hope to get from meeting people, ' +
+        'how comfortable they are meeting strangers (1-5), whether they prefer a small, medium or large group, when they are usually free ' +
+        '(weekday or weekend; morning, afternoon or evening), the most they want to spend per meeting in euros, and the city they live in. ' +
+        'The description is stored only as profile data. Returns status "complete", or "needs_more" with questions to answer with answer_questions.',
+      inputSchema: {
+        linkCode,
+        description: z
+          .string()
+          .min(1)
+          .max(4000)
+          .describe('Free text about the person, written by you, their agent.'),
+      },
+      outputSchema: outcomeShape,
+    },
+    (args) =>
+      runTool('introduce_person', requestId, () =>
+        services().agentGateway.introduce(args, { requestId }),
+      ),
+  );
+
+  server.registerTool(
+    'answer_questions',
+    {
+      title: 'Answer follow-up questions',
+      description:
+        "Answer the follow-up questions the platform returned, with the same link code. Pass each question with the person's answer. " +
+        'Returns status "complete", or "needs_more" with the questions still open.',
+      inputSchema: {
+        linkCode,
+        answers: z
+          .array(
+            z.object({
+              question: z
+                .string()
+                .min(1)
+                .max(500)
+                .describe('The question as the platform asked it.'),
+              answer: z.string().min(1).max(1000).describe("The person's answer."),
+            }),
+          )
+          .min(1)
+          .max(10),
+      },
+      outputSchema: outcomeShape,
+    },
+    (args) =>
+      runTool('answer_questions', requestId, () =>
+        services().agentGateway.answer(args, { requestId }),
+      ),
+  );
+
+  server.registerTool(
+    'get_updates',
+    {
+      title: 'Get updates for the person',
+      description:
+        'Fetch news for the person with the same link code, such as an approved meeting invitation (date and time, venue name, address and host). ' +
+        'Each invitation is returned once: tell the person about it. Their invitation also appears in the platform app.',
+      inputSchema: { linkCode },
+      outputSchema: invitationShape,
+    },
+    (args) => runTool('get_updates', requestId, () => services().agentGateway.getUpdates(args)),
+  );
+}
+
+function buildServer(requestId: string, gatewayOn: boolean): McpServer {
   const server = new McpServer({ name: 'connect-platform', version: '0.1.0' });
   server.registerTool(
     'health',
@@ -26,12 +164,34 @@ function buildServer(): McpServer {
       };
     },
   );
+  if (gatewayOn) registerAgentTools(server, requestId);
   return server;
 }
 
+/** Switched off: a single tools/call to an agent tool gets "This service is switched off." */
+async function switchedOffReply(request: Request): Promise<Response | null> {
+  let message: unknown;
+  try {
+    message = await request.clone().json();
+  } catch {
+    return null; // the transport answers malformed JSON itself
+  }
+  if (typeof message !== 'object' || message === null || Array.isArray(message)) return null;
+  const { id, method, params } = message as { id?: unknown; method?: unknown; params?: unknown };
+  const name = (params as { name?: unknown } | undefined)?.name;
+  if (method !== 'tools/call' || !(AGENT_TOOLS as readonly unknown[]).includes(name)) return null;
+  return Response.json({ jsonrpc: '2.0', id: id ?? null, result: toolError(SWITCHED_OFF_MESSAGE) });
+}
+
 export async function POST(request: Request): Promise<Response> {
+  const requestId = safeRequestId(request.headers.get('x-request-id'));
+  const gatewayOn = agentGatewayEnabled();
+  if (!gatewayOn) {
+    const off = await switchedOffReply(request);
+    if (off) return off;
+  }
   // Stateless: a fresh server and transport per request, no session id.
-  const server = buildServer();
+  const server = buildServer(requestId, gatewayOn);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -40,7 +200,7 @@ export async function POST(request: Request): Promise<Response> {
     await server.connect(transport);
     return await transport.handleRequest(request);
   } catch (error) {
-    log.error('mcp.failed', { detail: { error } });
+    log.error('mcp.failed', { requestId, detail: { error } });
     return Response.json(
       { jsonrpc: '2.0', error: { code: -32603, message: 'Internal error' }, id: null },
       { status: 500 },

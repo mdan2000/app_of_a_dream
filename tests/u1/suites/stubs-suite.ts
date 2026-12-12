@@ -12,6 +12,7 @@ import type { Venue, VenueLookup } from '@/contracts/venues';
 import { publish, subscribe } from '@/lib/events';
 import { NotFound } from '@/lib/errors';
 import { FakeLlm } from '@/lib/llm/fake';
+import type { AgentGatewayStore } from '@/modules/agent-gateway/store';
 import type { IdentityRepository } from '@/modules/identity/repository';
 import type { IdentityService } from '@/modules/identity/service';
 import { nextSlotDateTime } from '@/modules/matching/slot-time';
@@ -27,6 +28,7 @@ export interface StubWorld {
   matchingStore: MatchingStore;
   venueLookup: VenueLookup;
   ticketStore: MeetingsStore;
+  agentStore: AgentGatewayStore;
   addParticipant(
     fields: Partial<Participant> & { name: string; email: string },
   ): Promise<Participant>;
@@ -79,6 +81,7 @@ export function stubsBehaviour(makeWorld: () => StubWorld | Promise<StubWorld>):
         matchingStore: world.matchingStore,
         venueLookup: world.venueLookup,
         ticketStore: world.ticketStore,
+        agentStore: world.agentStore,
         llm: new FakeLlm(),
         pingDb: async () => true,
       },
