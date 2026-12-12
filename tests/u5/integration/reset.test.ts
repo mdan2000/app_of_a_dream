@@ -15,14 +15,18 @@ it('loads a quiet pool, supports real U3 matching and resets between scenarios a
   expect(await app.matching.ungrouped('Madrid')).toHaveLength(54);
   expect(await prisma.matchingRound.count()).toBe(0);
   await app.matching.runRound('Madrid', 'manual');
-  const request: GroupingRequestData = JSON.parse(llm.calls[0]!.messages[0]!.content);
-  const lawyer = request.candidates.find((c) =>
+  // U3 can split one city across several parallel grouping requests.
+  const candidates = llm.calls.flatMap((call) => {
+    const request: GroupingRequestData = JSON.parse(call.messages[0]!.content);
+    return request.candidates;
+  });
+  const lawyer = candidates.find((c) =>
     c.interestsGoals?.includes('Pasar a in-house con más de 40 años'),
   );
   expect(lawyer?.interestsGoals).toContain('con discreción');
   expect(lawyer?.helpWith).toContain('abogado extranjero');
   expect(
-    request.candidates.some(
+    candidates.some(
       (c) =>
         c.interestsGoals?.includes('compliance tecnológico') &&
         c.helpWith?.includes('Pasar de abogada de despacho a compliance in-house'),
