@@ -115,6 +115,13 @@ function PendingRow({ ticket, onStale }: { ticket: TicketView; onStale?: () => v
       <p className="text-sm text-muted-foreground">
         {t('approver.why', { reason: ticket.reason })}
       </p>
+      {ticket.newFaces && (
+        <p className="text-sm" data-testid={`ticket-new-faces-${ticket.ticketId}`}>
+          {ticket.newFaces.newPairs === ticket.newFaces.pairs
+            ? t('approver.allNew')
+            : t('approver.newFaces', ticket.newFaces)}
+        </p>
+      )}
       <div className="mt-3 flex flex-col gap-2 md:flex-row md:items-end">
         <div className="flex-1">
           <label htmlFor={selectId} className="block text-sm font-medium">

@@ -1,7 +1,7 @@
 /** U3 Matching domain types (FR6, C1 matching_round / pool_entry / match_group). */
 import type { City, PreferredGroupSize, Slot } from '@/contracts/identity';
 
-/** One complete, ungrouped person a round may place (listEligible minus grouped people). */
+/** One complete person a round may place (fewer than 3 upcoming meetings, a free time that fits). */
 export interface Candidate {
   participantId: string;
   name: string;
@@ -12,6 +12,13 @@ export interface Candidate {
   preferredGroupSize: PreferredGroupSize | null;
   freeSlots: Slot[];
   budgetMax: number;
+  /**
+   * Fairness plan step 1: approved meetings the person was invited to and did not decline, past
+   * and upcoming. Missing means 0.
+   */
+  meetingCount?: number;
+  /** When the person started waiting (ISO): their last such meeting's approval, else sign-up. */
+  waitingSince?: string;
 }
 
 /** What every grouper needs besides the people. */
@@ -20,6 +27,18 @@ export interface GroupingContext {
   maxGroup: number;
   /** Cheapest venue in the city (C4); null when the city has none. */
   cheapestVenuePrice: number | null;
+  /** Fairness plan step 3: pairKey()s of candidates who already met (a soft preference only). */
+  metBefore?: ReadonlySet<string>;
+}
+
+/**
+ * One approved meeting (ticket approved) as the meeting history sees it: only the asked-about
+ * people who were invited and did not decline (or get removed).
+ */
+export interface AttendedMeeting {
+  attendeeIds: string[];
+  /** When the ticket was approved (ISO). */
+  approvedAt: string;
 }
 
 /** A group proposed by Claude or the rule-based grouper, before it is saved. */
@@ -65,6 +84,11 @@ export interface CoverageReport {
   batches: number;
   /** Batches that fell back to the rule-based grouper (shown to the approver). */
   fallbackBatches: number;
+  /**
+   * Fairness plan step 6: pairs placed together this round who had met before. On the round's
+   * own result and log line; not saved with the round (no column), so absent when read back.
+   */
+  repeatPairs?: number;
 }
 
 export interface StoredGroup {
@@ -102,8 +126,10 @@ export interface RoundRecord {
 /** C8 /api/matching/coverage row (C8 fields plus additive details for S7). */
 export interface CoverageRow {
   city: City;
-  /** Complete, ungrouped people in the city right now. */
+  /** Complete people in the city who can take a new meeting right now (fairness plan step 7). */
   waiting: number;
+  /** Complete people in the city taking a break (fairness plan step 8). */
+  onBreak: number;
   placed: number;
   eligible: number;
   notPlaced: Array<{

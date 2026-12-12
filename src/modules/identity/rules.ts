@@ -59,6 +59,12 @@ function checkEnum(field: keyof ProfilePatch, value: unknown, allowed: readonly 
 
 /** Entity constraints from entities.md, enforced inside Identity whatever the caller. */
 export function validatePatch(patch: ProfilePatch): void {
+  // Fairness plan step 8: only the person, on S5, can take a break (never chat, edit or agents).
+  for (const key of ['pausedAt', 'paused']) {
+    if ((patch as Record<string, unknown>)[key] !== undefined) {
+      throw new ValidationError(key, 'Only you can change this, on your page');
+    }
+  }
   checkEnum('city', patch.city, CITY_VALUES);
   checkText('interestsGoals', patch.interestsGoals, 2000);
   checkText('helpWith', patch.helpWith, 1000);

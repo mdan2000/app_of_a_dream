@@ -12,6 +12,7 @@ import { setLogSink } from '@/lib/log';
 import { ClaudeGrouper } from '@/modules/matching/claude-grouper';
 import { matchingConfig } from '@/modules/matching/config';
 import { checkGroup } from '@/modules/matching/filters';
+import { pairKey } from '@/modules/matching/history';
 import { roundDeadline } from '@/modules/matching/round-service';
 import type { Candidate, Grouping } from '@/modules/matching/types';
 import type { Slot } from '@/contracts/identity';
@@ -438,5 +439,87 @@ describe('Claude grouper, batched (plan steps 2-3)', () => {
     });
     expect(llm.calls).toHaveLength(0);
     expect(result).toEqual({ groups: [], usedFallback: false, batches: 0, fallbackBatches: 0 });
+  });
+
+  describe('fairness plan: meetings so far and who already met', () => {
+    it('sends meetingCount per candidate and asks to place people with 0-1 meetings (step 2)', async () => {
+      const veteran = candidate({ meetingCount: 4 });
+      const newcomer = candidate({ meetingCount: 0 });
+      const plain = candidates(2);
+      const llm = scripted((r) => firstN(r, 4));
+      await new ClaudeGrouper({ llm }).group({
+        city: 'Madrid',
+        candidates: [veteran, ...plain, newcomer],
+        ctx: CTX,
+        deadline: FAR(),
+      });
+      const request = llm.calls[0]!;
+      // Priority order: no-history people count as 0 meetings, waiting since forever.
+      expect(sentData(request).candidates.map((c) => c.meetingCount)).toEqual([0, 0, 0, 4]);
+      expect(request.system).toContain('meetingCount');
+      expect(request.system).toMatch(/0 or 1 meetings/);
+    });
+
+    it('sends who already met as alias pairs only, and asks for new combinations (step 4)', async () => {
+      const [a, b, c, d] = [
+        candidate({ name: 'Ana Real', participantId: 'secret-id-a' }),
+        candidate({ name: 'Bea Real', participantId: 'secret-id-b' }),
+        candidate({ name: 'Cai Real', participantId: 'secret-id-c' }),
+        candidate({ name: 'Dan Real', participantId: 'secret-id-d' }),
+      ] as [Candidate, Candidate, Candidate, Candidate];
+      const outsider = 'secret-id-zzz';
+      const metBefore = new Set([
+        pairKey(a.participantId, d.participantId),
+        pairKey(b.participantId, c.participantId),
+        // Someone not in this batch: never sent.
+        pairKey(a.participantId, outsider),
+      ]);
+      const llm = scripted((r) => firstN(r, 4));
+      await new ClaudeGrouper({ llm }).group({
+        city: 'Madrid',
+        candidates: [a, b, c, d],
+        ctx: { ...CTX, metBefore },
+        deadline: FAR(),
+      });
+      const request = llm.calls[0]!;
+      expect(sentData(request).metBefore).toEqual([
+        ['c1', 'c4'],
+        ['c2', 'c3'],
+      ]);
+      const content = request.messages[0]!.content;
+      for (const leak of ['secret-id', 'Real', outsider]) expect(content).not.toContain(leak);
+      expect(request.system).not.toContain('secret-id');
+      expect(request.system).toContain('Prefer people who have not met before.');
+      expect(request.system).toContain(
+        'Avoid putting a pair from metBefore in the same group when another good option exists.',
+      );
+      expect(request.system).toContain('Never leave someone out just to avoid a repeat.');
+    });
+
+    it('sends an empty metBefore without history, and accepts a group that repeats a pair', async () => {
+      const people = candidates(3);
+      const metBefore = new Set([pairKey(people[0]!.participantId, people[1]!.participantId)]);
+      const plain = scripted((r) => firstN(r, 3));
+      await new ClaudeGrouper({ llm: plain }).group({
+        city: 'Madrid',
+        candidates: people,
+        ctx: CTX,
+        deadline: FAR(),
+      });
+      expect(sentData(plain.calls[0]!).metBefore).toEqual([]);
+
+      const repeating = scripted((r) => firstN(r, 3, 'You like chess.'));
+      const result = await new ClaudeGrouper({ llm: repeating }).group({
+        city: 'Madrid',
+        candidates: people,
+        ctx: { ...CTX, metBefore },
+        deadline: FAR(),
+      });
+      expect(result.usedFallback).toBe(false);
+      expect(repeating.calls).toHaveLength(1);
+      expect(result.groups).toEqual([
+        { memberIds: people.map((p) => p.participantId), reason: 'You like chess.' },
+      ]);
+    });
   });
 });

@@ -76,6 +76,7 @@ export function buildServices(stores: AppStores, now?: () => Date): AppServices 
   let status: StatusService | null = null;
   const identity = new IdentityService({
     repo: stores.identityRepo,
+    now,
     status: { getStatus: (participantId) => status!.getStatus(participantId) },
   });
   status = new StatusService({ identity, providers: registeredStatusProviders });
@@ -106,7 +107,13 @@ export function buildServices(stores: AppStores, now?: () => Date): AppServices 
       : loggingNotifications);
 
   // U4 Meetings: tickets, approve, invitations, responses and the invited/cancelled status.
-  const tickets = new MeetingsService({ store: stores.ticketStore, identity, notifications, now });
+  const tickets = new MeetingsService({
+    store: stores.ticketStore,
+    identity,
+    notifications,
+    now,
+    history: stores.matchingStore,
+  });
   subscribe('group.formed', (payload) => tickets.handleGroupFormed(payload));
   registerStatusProvider(tickets);
 

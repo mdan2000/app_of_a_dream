@@ -1,11 +1,13 @@
 /**
  * Rule-based grouper (AC4.2.4): the fallback when Claude's output is unusable or out of time.
  * Buckets people by shared slot (busiest slot first), then by budget, and cuts each bucket into
- * balanced groups of minGroup-maxGroup. Leftovers join a group with room when the filters allow.
+ * balanced groups of minGroup-maxGroup, fewest meetings first and spreading people who met before
+ * (fairness plan steps 2 and 5). Leftovers join a group with room when the filters allow.
  * Pure and linear-ish: 114 people group in a few milliseconds.
  */
 import { SLOTS, type Slot } from '@/contracts/identity';
 import { budgetCap, checkGroup, hasUsableVenue, sharedSlots } from './filters';
+import { priorityOrder, spread } from './history';
 import type { Candidate, GroupingContext, ProposedGroup } from './types';
 
 export interface RuleGrouping {
@@ -100,14 +102,23 @@ export function extendGrouping(
     else remaining.push(person);
   }
 
+  // Fairness plan step 2: fewest meetings first, so whoever must wait has had more meetings.
+  remaining = priorityOrder(remaining);
   for (let slot = busiestSlot(remaining, ctx.minGroup); slot;) {
-    const bucket = remaining.filter((p) => p.freeSlots.includes(slot!)).sort(byBudgetDesc);
-    let offset = 0;
-    for (const size of chunkSizes(bucket.length, ctx.minGroup, ctx.maxGroup)) {
-      drafts.push({ members: bucket.slice(offset, offset + size), reason: null });
-      offset += size;
+    const bucket = remaining.filter((p) => p.freeSlots.includes(slot!));
+    const sizes = chunkSizes(bucket.length, ctx.minGroup, ctx.maxGroup);
+    // A cut bucket keeps the people first in priority; within it, budgets stay together, and
+    // people who met before are spread across the groups (fairness plan step 5).
+    const kept = bucket
+      .slice(
+        0,
+        sizes.reduce((n, size) => n + size, 0),
+      )
+      .sort(byBudgetDesc);
+    for (const members of spread(kept, sizes, ctx.metBefore)) {
+      drafts.push({ members, reason: null });
     }
-    const taken = new Set(bucket.slice(0, offset).map((p) => p.participantId));
+    const taken = new Set(kept.map((p) => p.participantId));
     remaining = remaining.filter((p) => !taken.has(p.participantId));
     // Every bucket has at least minGroup people, so each pass places someone and this ends.
     slot = busiestSlot(remaining, ctx.minGroup);

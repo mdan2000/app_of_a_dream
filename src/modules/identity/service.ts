@@ -33,6 +33,8 @@ export interface StatusReader {
 export interface IdentityServiceDeps {
   repo: IdentityRepository;
   status: StatusReader;
+  /** Business clock (when a break started). */
+  now?: () => Date;
 }
 
 /**
@@ -125,7 +127,21 @@ export class IdentityService implements IdentityPort {
     return after;
   }
 
-  /** BR1.10: complete + that demo city; Matching filters out grouped people. */
+  /**
+   * Fairness plan step 8: the person's own "Taking a break" switch (S5 only; a profile update
+   * can never change it). Pausing again keeps the first time; resuming takes effect at once.
+   */
+  async setPaused(participantId: string, paused: boolean): Promise<Participant> {
+    const before = await this.getParticipant(participantId);
+    if (paused && before.pausedAt) return before;
+    if (!paused && !before.pausedAt) return before;
+    return this.deps.repo.setPaused(
+      participantId,
+      paused ? (this.deps.now?.() ?? new Date()) : null,
+    );
+  }
+
+  /** BR1.10: complete + that demo city; Matching filters out grouped and paused people. */
   async listEligible(city: City): Promise<Participant[]> {
     if (!isDemoCity(city)) return [];
     return this.deps.repo.listCompleteInCity(city);

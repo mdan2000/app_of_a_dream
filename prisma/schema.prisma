@@ -142,6 +142,8 @@ model Participant {
   isSimulated        Boolean             @default(false) @map("is_simulated")
   datasetTag         String?             @map("dataset_tag")
   createdAt          DateTime            @default(now()) @map("created_at")
+  /// Fairness plan step 8: "Taking a break" since then; null = looking for new meetings.
+  pausedAt           DateTime?           @map("paused_at")
 
   conversation ChatConversation?
   invitations  Invitation[]

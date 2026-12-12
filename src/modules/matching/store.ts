@@ -1,6 +1,7 @@
 /** U3 Matching data access over matching_round, match_group and pool_entry (C1). */
 import type { City, Slot } from '@/contracts/identity';
 import type {
+  AttendedMeeting,
   CoverageReport,
   GroupStatus,
   NewGroup,
@@ -103,4 +104,9 @@ export interface MatchingStore {
   returnToPool(participantIds: string[], city: City): Promise<void>;
   /** The city's most recent round (optionally with that status), or null. */
   latestRound(city: City, status?: RoundStatus): Promise<RoundRecord | null>;
+  /**
+   * Fairness plan step 1, one query per round: the approved meetings any of these people were
+   * invited to and did not decline, each with those of them still attending (past and upcoming).
+   */
+  meetingHistory(participantIds: string[]): Promise<AttendedMeeting[]>;
 }

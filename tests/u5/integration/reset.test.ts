@@ -12,7 +12,7 @@ it('loads a quiet pool, supports real U3 matching and resets between scenarios a
   const app = buildServices({ ...prismaStores(), llm });
   const recorded = buildDataset('recorded', rows);
   await resetDemo(prisma, recorded);
-  expect(await app.matching.ungrouped('Madrid')).toHaveLength(54);
+  expect(await app.matching.available('Madrid')).toHaveLength(54);
   expect(await prisma.matchingRound.count()).toBe(0);
   await app.matching.runRound('Madrid', 'manual');
   // U3 can split one city across several parallel grouping requests.
@@ -45,7 +45,7 @@ it('loads a quiet pool, supports real U3 matching and resets between scenarios a
     invitations: 0,
   });
   expect(await prisma.meetingTicket.count()).toBe(0);
-  expect(await app.matching.ungrouped('Madrid')).toHaveLength(48);
+  expect(await app.matching.available('Madrid')).toHaveLength(48);
   expect(await prisma.approverAccount.count()).toBe(1);
 });
 

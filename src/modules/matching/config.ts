@@ -1,7 +1,7 @@
 /** U3 Matching settings (FR6.1, FR6.4, AC4.2.6). Values come from env with safe defaults. */
 
 export interface MatchingConfig {
-  /** Complete, ungrouped profiles in one city needed to start a round automatically (FR6.1). */
+  /** Available complete profiles in one city needed to start a round automatically (FR6.1). */
   roundThreshold: number;
   /** Rounds a person is retried in before the +1 fallback (FR6.4). */
   retryRounds: number;

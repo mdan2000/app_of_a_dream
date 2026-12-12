@@ -30,6 +30,7 @@ const base: Participant = {
   isSimulated: false,
   datasetTag: null,
   createdAt: new Date(),
+  pausedAt: null,
 };
 
 describe('Identity rules (pure)', () => {

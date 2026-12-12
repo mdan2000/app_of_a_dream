@@ -169,7 +169,7 @@ describe('U3 +1 and U4 approval on the same group', () => {
     // U3's handler marks the group approved on meeting.approved.
     new MatchingTriggers({
       store: matching,
-      rounds: { ungrouped: async () => [], runRound: async () => null },
+      rounds: { available: async () => [], runRound: async () => null },
       config: { roundThreshold: 100 },
     }).subscribeAll();
 

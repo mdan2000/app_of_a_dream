@@ -7,7 +7,9 @@ import { NotFound, ValidationError } from '@/lib/errors';
 import { publish } from '@/lib/events';
 import { log } from '@/lib/log';
 import { MEETING_DURATION_MIN, joinBlocker, meetingPhase } from '@/lib/meeting-time';
+import { repeatPairs, summarizeHistory } from '@/modules/matching/history';
 import { nextSlotDateTime } from '@/modules/matching/slot-time';
+import type { MatchingStore } from '@/modules/matching/store';
 import { invitationIcs, mapUrl } from './calendar';
 import type {
   ApproveOutcome,
@@ -84,6 +86,8 @@ export interface MeetingsDeps {
   notifyTimeoutMs?: number;
   /** Business clock (meeting started / upcoming / past). */
   now?: () => Date;
+  /** U3's meeting history, for the S7 "New faces" line (fairness plan step 6). */
+  history?: Pick<MatchingStore, 'meetingHistory'>;
 }
 
 export class MeetingsService implements StatusProvider {
@@ -105,8 +109,17 @@ export class MeetingsService implements StatusProvider {
       tickets.map(async (t) => ({
         ...this.baseView(t),
         venues: await this.deps.store.venuesFor(t.city, t.budgetCap),
+        ...(await this.newFaces(t.memberIds)),
       })),
     );
+  }
+
+  /** Fairness plan step 6: pairs in the group that never met (a pending ticket is not a meeting). */
+  private async newFaces(memberIds: string[]): Promise<Pick<TicketView, 'newFaces'>> {
+    if (!this.deps.history) return {};
+    const { metBefore } = summarizeHistory(await this.deps.history.meetingHistory(memberIds));
+    const pairs = (memberIds.length * (memberIds.length - 1)) / 2;
+    return { newFaces: { newPairs: pairs - repeatPairs([memberIds], metBefore), pairs } };
   }
 
   /** S7 polling list: meetings that are upcoming or happening now (AC7.1.4, plan step 3). */

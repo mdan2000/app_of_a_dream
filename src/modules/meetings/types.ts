@@ -59,6 +59,11 @@ export interface TicketView {
   attendees?: Attendee[];
   /** Upcoming only: the slots every remaining member shares (meetings plan step 5). */
   slots?: Slot[];
+  /**
+   * Pending only (fairness plan step 6): of the group's member pairs, how many never met in an
+   * approved meeting where neither declined. Computed when shown; absent without the history.
+   */
+  newFaces?: { newPairs: number; pairs: number };
 }
 
 /** S7 tabs other than Pending (meetings plan step 3). */

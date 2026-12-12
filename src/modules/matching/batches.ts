@@ -2,11 +2,13 @@
  * Splits a city's candidates into batches before Claude is called, so each Claude call stays small
  * enough to answer inside the round budget (48+ people in one call ran past its time limit).
  * Buckets follow the rule grouper: busiest shared slot first, each person in one bucket. A bucket
- * over BATCH_MAX is cut into balanced batches; people left over join a batch where enough people
- * share a slot with them, or go to the rule-based pass after Claude.
+ * over BATCH_MAX is cut into balanced batches, fewest meetings first, spreading people who met
+ * before across them; people left over join a batch where enough people share a slot with them,
+ * or go to the rule-based pass after Claude.
  */
 import type { Slot } from '@/contracts/identity';
 import { hasUsableVenue } from './filters';
+import { priorityOrder, spread } from './history';
 import { busiestSlot, chunkSizes } from './rule-grouper';
 import type { Candidate, GroupingContext } from './types';
 
@@ -32,20 +34,21 @@ function sharesSlot(a: Candidate, b: Candidate): boolean {
 export function planBatches(candidates: readonly Candidate[], ctx: GroupingContext): BatchPlan {
   const batches: Batch[] = [];
   const out: Candidate[] = [];
-  let remaining = candidates.filter((person) => {
-    const usable = hasUsableVenue(person.budgetMax, ctx.cheapestVenuePrice);
-    if (!usable) out.push(person);
-    return usable;
-  });
+  // Fairness plan step 2: batches fill from the front, so fewest meetings first.
+  let remaining = priorityOrder(
+    candidates.filter((person) => {
+      const usable = hasUsableVenue(person.budgetMax, ctx.cheapestVenuePrice);
+      if (!usable) out.push(person);
+      return usable;
+    }),
+  );
 
   for (let slot = busiestSlot(remaining, ctx.minGroup); slot;) {
     const bucket = remaining.filter((p) => p.freeSlots.includes(slot!));
-    let offset = 0;
-    for (const size of chunkSizes(bucket.length, ctx.minGroup, BATCH_MAX)) {
-      batches.push({ slot, members: bucket.slice(offset, offset + size) });
-      offset += size;
-    }
-    const taken = new Set(bucket.slice(0, offset).map((p) => p.participantId));
+    // Fairness plan step 3: people who met before are spread across the bucket's batches.
+    const parts = spread(bucket, chunkSizes(bucket.length, ctx.minGroup, BATCH_MAX), ctx.metBefore);
+    for (const members of parts) batches.push({ slot, members });
+    const taken = new Set(parts.flat().map((p) => p.participantId));
     remaining = remaining.filter((p) => !taken.has(p.participantId));
     slot = busiestSlot(remaining, ctx.minGroup);
   }

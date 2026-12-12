@@ -38,5 +38,43 @@ export function prismaMatchingWorld(): MatchingWorld {
       await prisma.meetingTicket.create({ data: { groupId, status } });
       return groupId;
     },
+    addMeeting: async (input) => {
+      const approved = input.ticketStatus !== 'pending';
+      const { groupId } = await prisma.matchGroup.create({
+        data: {
+          city: 'Madrid',
+          memberIds: input.memberIds,
+          sharedSlot: slotToRow('weekday-evening'),
+          slotDateTime: new Date(input.slotDateTime),
+          budgetCap: 10,
+          reason: 'Added by the test',
+          status: input.ticketStatus,
+        },
+      });
+      const { ticketId } = await prisma.meetingTicket.create({
+        data: {
+          groupId,
+          status: input.ticketStatus,
+          approvedAt: approved ? (input.approvedAt ?? new Date()) : null,
+        },
+      });
+      if (approved) {
+        await prisma.invitation.createMany({
+          data: input.memberIds.map((participantId) => {
+            const removed = input.removed?.includes(participantId) ?? false;
+            const no = removed || (input.declined?.includes(participantId) ?? false);
+            const yes = input.accepted?.includes(participantId) ?? false;
+            return {
+              ticketId,
+              participantId,
+              response: no ? ('no' as const) : yes ? ('yes' as const) : null,
+              respondedAt: no || yes ? new Date() : null,
+              removedAt: removed ? new Date() : null,
+            };
+          }),
+        });
+      }
+      return groupId;
+    },
   };
 }

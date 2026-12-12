@@ -24,4 +24,17 @@ export interface MatchingWorld {
     slotDateTime: string;
     status?: 'pending' | 'approved';
   }): Promise<string>;
+  /**
+   * A meeting as U4 leaves it (fairness plan step 1): a group with its ticket in `ticketStatus`
+   * and, unless pending, one invitation per member with the given answers.
+   */
+  addMeeting(input: {
+    memberIds: string[];
+    slotDateTime: string;
+    ticketStatus: 'pending' | 'approved' | 'cancelled';
+    approvedAt?: Date;
+    declined?: string[];
+    accepted?: string[];
+    removed?: string[];
+  }): Promise<string>;
 }

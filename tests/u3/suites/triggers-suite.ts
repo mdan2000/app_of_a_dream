@@ -123,6 +123,28 @@ export function triggersBehaviour(makeWorld: () => MatchingWorld | Promise<Match
       expect(formed[0]!.memberIds).toHaveLength(3);
     });
 
+    it('fairness plan step 7: people in a meeting who are still available count toward the threshold', async () => {
+      const five = await seeded(5, { freeSlots: ['weekday-evening', 'weekend-morning'] });
+      await world.addGroup({
+        memberIds: five.map((p) => p.participantId),
+        sharedSlot: 'weekend-morning',
+        slotDateTime: '2026-12-12T09:00:00.000Z',
+      });
+      const me = await completes();
+      expect(formed).toHaveLength(1);
+      expect([...formed[0]!.memberIds].sort()).toEqual(
+        [...five.map((p) => p.participantId), me.participantId].sort(),
+      );
+      expect(formed[0]!.slotDateTime).toBe('2026-12-15T18:30:00.000Z');
+    });
+
+    it('fairness plan step 8: people taking a break do not count toward the threshold', async () => {
+      const five = await seeded(5);
+      await world.identityRepo.setPaused(five[0]!.participantId, FRIDAY);
+      await completes();
+      expect(formed).toHaveLength(0);
+    });
+
     it('ignores a person already in a group (idempotent)', async () => {
       const { me } = await formedGroup();
       await publish('profile.completed', { participantId: me.participantId, city: 'Madrid' });
