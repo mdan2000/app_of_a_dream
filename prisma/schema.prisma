@@ -360,3 +360,34 @@ model ChatConversation {
 
   @@map("chat_conversation")
 }
+
+// Demo mode (DEMO_MODE=true only): one scripted run of the agent-to-agent story, driven step by
+// step from the control room, and its timeline. Never read by the real flow.
+model DemoRun {
+  runId     String   @id @default(cuid()) @map("run_id")
+  step      String
+  /// Free-form state of the run: the person, the ticket, roles, answer rounds, timers.
+  data      Json     @default("{}")
+  startedAt DateTime @default(now()) @map("started_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  events DemoEvent[]
+
+  @@map("demo_run")
+}
+
+model DemoEvent {
+  eventId String   @id @default(cuid()) @map("event_id")
+  runId   String   @map("run_id")
+  at      DateTime @default(now())
+  /// Who acted: dege, venue, agent:<name>, email, system.
+  actor   String
+  kind    String
+  title   String
+  body    String?
+
+  run DemoRun @relation(fields: [runId], references: [runId], onDelete: Cascade)
+
+  @@index([runId, at])
+  @@map("demo_event")
+}

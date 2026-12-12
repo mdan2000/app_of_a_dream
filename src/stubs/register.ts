@@ -19,6 +19,7 @@ import { AgentGatewayService } from '@/modules/agent-gateway/service';
 import type { AgentGatewayStore } from '@/modules/agent-gateway/store';
 import { PrismaIdentityRepository, type IdentityRepository } from '@/modules/identity/repository';
 import { IdentityService } from '@/modules/identity/service';
+import { demoMode } from '@/modules/demo/config';
 import { loggingNotifications } from '@/modules/meetings/notifications-fake';
 import { PrismaMeetingsStore } from '@/modules/meetings/prisma-store';
 import { MeetingsService } from '@/modules/meetings/service';
@@ -108,7 +109,8 @@ export function buildServices(stores: AppStores, now?: () => Date): AppServices 
   // U7 Notifications: email and agent copies of each invitation (C5), logged in delivery_record.
   const notifications =
     stores.notifications ??
-    (stores.deliveryStore
+    // Demo mode: DEGE sends its own emails (src/modules/demo), so U7 only logs.
+    (stores.deliveryStore && !demoMode()
       ? new NotificationsService({
           store: stores.deliveryStore,
           identity,
