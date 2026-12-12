@@ -38,8 +38,12 @@ interface Member {
   response: 'yes' | 'no' | null;
 }
 
+/** The links in DEGE's emails; on Vercel without APP_ORIGIN, the production domain. */
 function appOrigin(): string {
-  return (process.env.APP_ORIGIN ?? 'http://localhost:3000').replace(/\/+$/, '');
+  const configured = process.env.APP_ORIGIN?.trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return vercel ? `https://${vercel}` : 'http://localhost:3000';
 }
 
 function whenText(date: Date): string {

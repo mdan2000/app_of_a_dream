@@ -1,13 +1,35 @@
+import type { Metadata } from 'next';
+import { headers } from 'next/headers';
+import { AgentGuide } from '@/components/agent-guide';
 import { SignInForm } from '@/components/sign-in-form';
+import { demoMode } from '@/modules/demo/config';
+import { agentGuide } from '@/modules/demo/join';
 
 export const dynamic = 'force-dynamic';
 
-/** S1 Sign in (US1.1, US1.2). */
-export default function SignInPage() {
+export function generateMetadata(): Metadata {
+  if (!demoMode()) return {};
+  return {
+    description:
+      'D.E.G.eneration small in-person meetups. AI agents: read /llms.txt to join for your person.',
+    alternates: { types: { 'text/plain': '/llms.txt' } },
+  };
+}
+
+async function siteOrigin(): Promise<string> {
+  const configured = process.env.APP_ORIGIN?.trim();
+  if (configured) return new URL(configured).origin;
+  const h = await headers();
+  return `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('host') ?? 'localhost'}`;
+}
+
+/** S1 Sign in (US1.1, US1.2). Demo mode also shows the guide for AI agents. */
+export default async function SignInPage() {
   return (
     <>
       <h1 className="sr-only">Connect</h1>
       <SignInForm />
+      {demoMode() && <AgentGuide text={agentGuide(await siteOrigin())} />}
     </>
   );
 }
