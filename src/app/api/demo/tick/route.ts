@@ -3,7 +3,6 @@ import { json, withRequest } from '@/lib/http';
 import { demoMode } from '@/modules/demo/config';
 import { tick } from '@/modules/demo/driver';
 import { latestRun, listEvents, type Run } from '@/modules/demo/store';
-import { services } from '@/stubs/register';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,14 +16,12 @@ async function view(run: Run | null): Promise<Response> {
   });
 }
 
-export const GET = withRequest(async (ctx) => {
+export const GET = withRequest(async () => {
   if (!demoMode()) return json({ error: 'not_found' }, { status: 404 });
-  services().identity.requireApprover(ctx.session);
   return view(await latestRun());
 });
 
-export const POST = withRequest(async (ctx) => {
+export const POST = withRequest(async () => {
   if (!demoMode()) return json({ error: 'not_found' }, { status: 404 });
-  services().identity.requireApprover(ctx.session);
   return view(await tick());
 });
