@@ -34,13 +34,23 @@ describe('App header navigation', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      ['My meetings', '/me#meetings'],
-      ['My profile', '/me#profile'],
+      ['My meetings', '/me'],
+      ['My profile', '/me/profile'],
       ['Connect my agent', '/connect'],
       ['Chat', '/chat'],
     ]);
     expect(screen.getByTestId('app-home').getAttribute('href')).toBe('/me');
     expect(screen.getByTestId('sign-out')).toBeTruthy();
+  });
+
+  it('marks My meetings and My profile as separate pages', () => {
+    renderHeader('participant', 'en', '/me/profile');
+    expect(screen.getByTestId('nav-profile').getAttribute('aria-current')).toBe('page');
+    expect(screen.getByTestId('nav-meetings').getAttribute('aria-current')).toBeNull();
+    cleanup();
+    renderHeader('participant', 'en', '/me');
+    expect(screen.getByTestId('nav-meetings').getAttribute('aria-current')).toBe('page');
+    expect(screen.getByTestId('nav-profile').getAttribute('aria-current')).toBeNull();
   });
 
   it('marks the current page', () => {

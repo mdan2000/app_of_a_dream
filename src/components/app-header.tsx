@@ -12,12 +12,14 @@ interface NavItem {
   label: MessageKey;
   /** The path that marks this item as the current page. */
   match: string;
+  /** Only the exact path counts (so /me is not current on /me/profile). */
+  exact?: boolean;
 }
 
 const NAV: Record<'participant' | 'approver', NavItem[]> = {
   participant: [
-    { id: 'meetings', href: '/me#meetings', label: 'nav.meetings', match: '/me' },
-    { id: 'profile', href: '/me#profile', label: 'nav.profile', match: '' },
+    { id: 'meetings', href: '/me', label: 'nav.meetings', match: '/me', exact: true },
+    { id: 'profile', href: '/me/profile', label: 'nav.profile', match: '/me/profile' },
     { id: 'connect', href: '/connect', label: 'nav.connect', match: '/connect' },
     { id: 'chat', href: '/chat', label: 'nav.chat', match: '/chat' },
   ],
@@ -30,8 +32,8 @@ const HOME: Record<'participant' | 'approver', string> = {
 };
 
 function isCurrent(item: NavItem, pathname: string): boolean {
-  if (!item.match) return false;
-  return pathname === item.match || pathname.startsWith(`${item.match}/`);
+  if (pathname === item.match) return true;
+  return !item.exact && pathname.startsWith(`${item.match}/`);
 }
 
 /**
