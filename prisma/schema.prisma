@@ -1,6 +1,6 @@
 // C1 shared schema, owned by U1. Each unit writes only its own tables.
-// Tables of other units (chat_conversation, delivery_record, dataset) are added by their owners'
-// additive migrations; U3 added matching_round and pool_entry, U6 agent_link and agent_outbox.
+// U2 owns chat_conversation, U3 matching_round and pool_entry, U6 agent_link and agent_outbox.
+// The owners of delivery_record and dataset add their tables in separate migrations.
 
 generator client {
   provider = "prisma-client-js"
@@ -118,6 +118,7 @@ model Participant {
   datasetTag         String?             @map("dataset_tag")
   createdAt          DateTime            @default(now()) @map("created_at")
 
+  conversation ChatConversation?
   invitations Invitation[]
   poolEntry   PoolEntry?
   agentLinks  AgentLink[]
@@ -282,4 +283,16 @@ model LlmCall {
   createdAt    DateTime @default(now()) @map("created_at")
 
   @@map("llm_call")
+}
+
+// U2 — one resumable conversation per participant, in chronological order.
+model ChatConversation {
+  conversationId String @id @default(cuid()) @map("conversation_id")
+  participantId String @unique @map("participant_id")
+  participant Participant @relation(fields: [participantId], references: [participantId], onDelete: Cascade)
+  messages Json[] @default([])
+  status ProfileStatus @default(incomplete)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("chat_conversation")
 }
