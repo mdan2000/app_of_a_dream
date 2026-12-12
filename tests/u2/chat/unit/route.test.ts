@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { POST } from '@/app/api/chat/messages/route';
 import { POST as signIn } from '@/app/api/auth/participant/route';
 import { buildServices, useServices } from '@/stubs/register';
-import { MemoryWorld } from '../../../u1/fakes/memory-world';
+import { memoryMatchingWorld } from '../../../u3/fakes/memory-matching-world';
 
 const origin = 'http://localhost:3100';
 let cookie = '';
@@ -14,11 +14,12 @@ const call = (path: string, body: unknown, headers: Record<string, string> = {})
   });
 
 beforeEach(async () => {
-  const world = new MemoryWorld();
+  const { world, store, venues } = memoryMatchingWorld();
   useServices(
     buildServices({
       identityRepo: world,
-      roundStore: world,
+      matchingStore: store,
+      venueLookup: venues,
       ticketStore: world,
       pingDb: async () => true,
     }),

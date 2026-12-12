@@ -3,17 +3,21 @@ import { LlmInvalidOutput, LlmTimeout, type LlmRequest } from '@/contracts/llm';
 import { FakeLlm } from '@/lib/llm/fake';
 import { ChatModelError, ChatService } from '@/modules/profile-agent/chat/service';
 import { buildServices } from '@/stubs/register';
-import { MemoryWorld } from '../../../u1/fakes/memory-world';
+import type { MemoryWorld } from '../../../u1/fakes/memory-world';
+import { memoryMatchingWorld } from '../../../u3/fakes/memory-matching-world';
 
 let world: MemoryWorld;
 let identity: ReturnType<typeof buildServices>['identity'];
 let id: string;
 
 beforeEach(async () => {
-  world = new MemoryWorld();
+  const matching = memoryMatchingWorld();
+  world = matching.world;
+  const { store, venues } = matching;
   ({ identity } = buildServices({
     identityRepo: world,
-    roundStore: world,
+    matchingStore: store,
+    venueLookup: venues,
     ticketStore: world,
     pingDb: async () => true,
   }));

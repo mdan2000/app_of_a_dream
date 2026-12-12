@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Walking-skeleton journey (W3): sign in -> S2 -> our agent (S3 stub, 5 questions) -> S5 waiting
+ * Walking-skeleton journey (W3): sign in -> S2 -> our agent (S3 chat, 5 parts) -> S5 waiting
  * -> approver approves in a second context -> S5 invited -> S6 time, venue, host.
  * Runs against the local build with LLM_MODE=fake and the seeded test database.
  */
@@ -57,19 +57,17 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
   await expect(page).toHaveURL(/\/chat$/);
   await expectEveryInputLabelled(page);
 
-  // S3 profile stub: 5 questions
-  await page.getByTestId('stub-interests').fill('Design, calm places, board games');
-  await page.getByTestId('stub-next').click();
-  await page.getByTestId('stub-comfort').selectOption('3');
-  await page.getByTestId('stub-group-size').selectOption('medium');
-  await page.getByTestId('stub-next').click();
-  await page.getByTestId('stub-slot-weekday-evening').check();
-  await page.getByTestId('stub-next').click();
-  await page.getByTestId('stub-budget').fill('15');
-  await page.getByTestId('stub-next').click();
-  await page.getByTestId('stub-city').selectOption('Madrid');
-  await page.getByTestId('stub-next').click();
-  await page.getByTestId('stub-complete').click();
+  // S3: use the deterministic conversation and resume after the first answer.
+  const input = page.getByRole('textbox');
+  await input.fill('I want to meet people interested in design and board games.');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByTestId('chat-progress')).toContainText('1 of 5');
+  await page.reload();
+  await expect(page.getByTestId('chat-progress')).toContainText('1 of 5');
+  await input.fill('Madrid, comfort 3, medium group, weekday evening, 15 euros');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByTestId('chat-progress')).toContainText('5 of 5');
+  await page.getByRole('link', { name: 'See what I learned' }).click();
 
   // S5 waiting
   await expect(page).toHaveURL(/\/me$/);
