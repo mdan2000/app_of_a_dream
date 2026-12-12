@@ -13,8 +13,11 @@ city may need the participant, when the agent genuinely does not know it.
 Direct chat with DEGE (“Talk to our agent”) is reserved for exceptions, such as when
 a personal agent cannot connect. The demo offers two connectors, Muse and Dots.
 
+- **What the participant does:** on S4 they press **Copy message** and paste it into a chat
+  with their agent. The message holds the MCP address, the code and the instruction to answer
+  for them. The address and code alone are under "Set it up by hand", for agents that need a
+  connector added in their settings first.
 - **MCP address:** `https://<project>.vercel.app/api/mcp` (Streamable HTTP, stateless, POST only).
-  S4 shows the exact address with a Copy button.
 - **No OAuth.** The person is identified by the one-time link code shown on S4, which the agent
   passes as the `linkCode` argument of every tool.
 - **Tools:** `introduce_person` (linkCode, description), `answer_questions` (linkCode, answers),
