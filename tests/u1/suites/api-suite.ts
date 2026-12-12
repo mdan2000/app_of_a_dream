@@ -92,7 +92,7 @@ export function apiBehaviour(harness: ApiHarness): void {
     return cookieFrom(res);
   };
 
-  /** Participant + 3 simulated people -> group -> pending ticket. */
+  /** Participant + the seed's 5 simulated people = threshold 6 -> U3 round -> pending ticket. */
   const journeyToPendingTicket = async () => {
     const venue = await harness.addVenue({
       city: 'Madrid',
@@ -101,7 +101,7 @@ export function apiBehaviour(harness: ApiHarness): void {
       hostName: 'Lola',
       pricePerPerson: 0,
     });
-    for (const n of ['S1', 'S2', 'S3']) {
+    for (const n of ['S1', 'S2', 'S3', 'S4', 'S5']) {
       await harness.addParticipant({
         name: n,
         email: uniqueEmail('sim'),

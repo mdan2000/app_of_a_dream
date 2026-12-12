@@ -1,16 +1,21 @@
 import { describe } from 'vitest';
-import { MemoryWorld } from '../fakes/memory-world';
+import { FakeLlm } from '@/lib/llm/fake';
+import type { MemoryWorld } from '../fakes/memory-world';
+import { memoryMatchingWorld } from '../../u3/fakes/memory-matching-world';
 import { apiBehaviour } from '../suites/api-suite';
 
 describe('API route handlers on the in-memory stores (C8)', () => {
   let world: MemoryWorld;
   apiBehaviour({
     stores: () => {
-      world = new MemoryWorld();
+      const matching = memoryMatchingWorld();
+      world = matching.world;
       return {
         identityRepo: world,
-        roundStore: world,
+        matchingStore: matching.store,
+        venueLookup: matching.venues,
         ticketStore: world,
+        llm: new FakeLlm(),
         pingDb: async () => true,
       };
     },
