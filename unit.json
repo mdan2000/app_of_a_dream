@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "status": "claimed",
+  "unit": "u1-walking-skeleton",
+  "intent_uuid": "01a269a7-539e-745d-90d4-a7829e7cdf51",
+  "owner": "default",
+  "taken_by": "mdan2000",
+  "generation": 1,
+  "nonce": "7987c9eb-d59d-43a0-9496-bdc0e2528a04",
+  "base_oid": "25eb75c7127c6b43d74ac29a5d61ad3d101478e8",
+  "integration_ref": "refs/aidlc/home/9e7cdf51/7383796524ed/plan",
+  "predecessor_oid": null,
+  "lead_builds": true
+}
