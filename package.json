@@ -21,6 +21,7 @@
     "seed": "tsx prisma/seed.ts",
     "spend": "tsx scripts/spend.ts",
     "warm-up": "tsx scripts/warm-up.ts",
+    "email:test": "tsx scripts/email-test.ts",
     "vercel-build": "sh scripts/vercel-build.sh",
     "postinstall": "prisma generate",
     "verify": "npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build && npm run e2e",
