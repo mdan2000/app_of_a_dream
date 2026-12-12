@@ -4,12 +4,15 @@ import type { Venue } from '@/contracts/venues';
 import { withDb } from '@/lib/db';
 import { ValidationError } from '@/lib/errors';
 import type {
+  CancelledBy,
   InvitationAnswer,
   InvitationRecord,
-  InvitationView,
-  LatestInvitation,
+  LiveGroup,
   MeetingsStore,
+  ParticipantInvitation,
+  StoredInvitation,
   StoredTicket,
+  TicketStatus,
 } from './types';
 
 type TicketRow = {
@@ -17,6 +20,7 @@ type TicketRow = {
   groupId: string;
   venueId: string | null;
   status: 'pending' | 'approved' | 'cancelled';
+  cancelledBy: CancelledBy | null;
   group: {
     city: City | 'Other';
     memberIds: string[];
@@ -53,6 +57,7 @@ export class PrismaMeetingsStore implements MeetingsStore {
       slotDateTime: row.group.slotDateTime.toISOString(),
       budgetCap: row.group.budgetCap,
       reason: row.group.reason,
+      cancelledBy: row.cancelledBy,
     };
   }
 
@@ -63,7 +68,7 @@ export class PrismaMeetingsStore implements MeetingsStore {
     return row ? this.toStored(row) : null;
   }
 
-  async listTickets(status: 'pending' | 'approved'): Promise<StoredTicket[]> {
+  async listTickets(status: TicketStatus): Promise<StoredTicket[]> {
     const rows = await withDb(() =>
       this.db.meetingTicket.findMany({
         where: { status },
@@ -132,13 +137,13 @@ export class PrismaMeetingsStore implements MeetingsStore {
       this.db.invitation.findMany({
         where: { ticketId },
         orderBy: { createdAt: 'asc' },
-        select: { invitationId: true, participantId: true, response: true },
+        select: { invitationId: true, participantId: true, response: true, removedAt: true },
       }),
     );
-    return rows;
+    return rows.map(({ removedAt, ...row }) => ({ ...row, removed: removedAt !== null }));
   }
 
-  async getInvitation(invitationId: string): Promise<InvitationView | null> {
+  async getInvitation(invitationId: string): Promise<StoredInvitation | null> {
     const row = await withDb(() =>
       this.db.invitation.findUnique({
         where: { invitationId },
@@ -155,45 +160,106 @@ export class PrismaMeetingsStore implements MeetingsStore {
       address: row.ticket.venue.address,
       city: row.ticket.venue.city as City,
       hostName: row.ticket.venue.hostName,
+      pricePerPerson: row.ticket.venue.pricePerPerson,
+      reason: row.ticket.group.reason,
       response: row.response,
+      respondedAt: row.respondedAt?.toISOString() ?? null,
+      updatedAt: row.updatedAt?.toISOString() ?? null,
+      removed: row.removedAt !== null,
       cancelled: row.ticket.status === 'cancelled',
     };
   }
 
-  async latestInvitation(participantId: string): Promise<LatestInvitation | null> {
-    const row = await withDb(() =>
-      this.db.invitation.findFirst({
+  async invitationsOf(participantId: string): Promise<ParticipantInvitation[]> {
+    const rows = await withDb(() =>
+      this.db.invitation.findMany({
         where: { participantId },
-        orderBy: { createdAt: 'desc' },
-        include: { ticket: { select: { status: true } } },
+        orderBy: { createdAt: 'asc' },
+        include: {
+          ticket: { select: { status: true, group: { select: { slotDateTime: true } } } },
+        },
       }),
     );
-    return row
-      ? {
-          invitationId: row.invitationId,
-          response: row.response,
-          ticketStatus: row.ticket.status,
-        }
-      : null;
+    return rows.map((row) => ({
+      invitationId: row.invitationId,
+      ticketId: row.ticketId,
+      response: row.response,
+      ticketStatus: row.ticket.status,
+      slotDateTime: row.ticket.group.slotDateTime.toISOString(),
+      respondedAt: row.respondedAt?.toISOString() ?? null,
+      updatedAt: row.updatedAt?.toISOString() ?? null,
+    }));
   }
 
-  async recordResponse(invitationId: string, response: InvitationAnswer): Promise<boolean> {
-    // `response: null` makes the first answer win when two requests race; the ticket filter keeps
-    // an answer from landing on a meeting that was cancelled after the caller read it.
+  async recordResponse(
+    invitationId: string,
+    response: InvitationAnswer,
+    expected: InvitationAnswer | null = null,
+  ): Promise<boolean> {
+    // Compare-and-set on the answer the caller read: of two racing changes only one lands. The
+    // ticket filter keeps an answer from landing on a meeting cancelled after the caller read it.
     const { count } = await withDb(() =>
       this.db.invitation.updateMany({
-        where: { invitationId, response: null, ticket: { status: 'approved' } },
+        where: {
+          invitationId,
+          response: expected,
+          removedAt: null,
+          ticket: { status: 'approved' },
+        },
         data: { response, respondedAt: new Date() },
       }),
     );
     return count > 0;
   }
 
-  async cancelTicket(ticketId: string): Promise<boolean> {
+  async cancelTicket(ticketId: string, by: CancelledBy = 'too_few'): Promise<boolean> {
+    const from: TicketStatus[] = by === 'approver' ? ['pending', 'approved'] : ['approved'];
     const { count } = await withDb(() =>
       this.db.meetingTicket.updateMany({
-        where: { ticketId, status: 'approved' },
-        data: { status: 'cancelled' },
+        where: { ticketId, status: { in: from } },
+        data: { status: 'cancelled', cancelledAt: new Date(), cancelledBy: by },
+      }),
+    );
+    return count > 0;
+  }
+
+  async liveGroupsOf(participantIds: string[]): Promise<LiveGroup[]> {
+    if (participantIds.length === 0) return [];
+    const rows = await withDb(() =>
+      this.db.matchGroup.findMany({
+        where: { status: { in: ['pending', 'approved'] }, memberIds: { hasSome: participantIds } },
+        select: { groupId: true, memberIds: true, slotDateTime: true },
+      }),
+    );
+    return rows.map((r) => ({ ...r, slotDateTime: r.slotDateTime.toISOString() }));
+  }
+
+  async changeVenue(ticketId: string, venueId: string): Promise<boolean> {
+    return withDb(() =>
+      this.db.$transaction(async (tx) => {
+        const { count } = await tx.meetingTicket.updateMany({
+          where: { ticketId, status: 'approved' },
+          data: { venueId },
+        });
+        if (count === 0) return false;
+        await tx.invitation.updateMany({ where: { ticketId }, data: { updatedAt: new Date() } });
+        return true;
+      }),
+    );
+  }
+
+  async markUpdated(ticketId: string): Promise<void> {
+    await withDb(() =>
+      this.db.invitation.updateMany({ where: { ticketId }, data: { updatedAt: new Date() } }),
+    );
+  }
+
+  async removeInvitee(invitationId: string): Promise<boolean> {
+    const now = new Date();
+    const { count } = await withDb(() =>
+      this.db.invitation.updateMany({
+        where: { invitationId, removedAt: null, ticket: { status: 'approved' } },
+        data: { response: 'no', respondedAt: now, removedAt: now },
       }),
     );
     return count > 0;

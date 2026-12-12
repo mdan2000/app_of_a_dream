@@ -33,13 +33,13 @@ export function StatusCard({
 
   return (
     <Card data-testid="status-card" aria-live="polite">
-      {status.state === 'invited' && status.invitationId ? (
+      {(status.state === 'invited' || status.state === 'updated') && status.invitationId ? (
         <a
           href={`/invitation/${encodeURIComponent(status.invitationId)}`}
           data-testid="status-invitation-link"
           className="font-semibold underline"
         >
-          {t('status.invited')}
+          {t(status.state === 'updated' ? 'status.updated' : 'status.invited')}
         </a>
       ) : (
         <p>{t(`status.${status.state}`)}</p>

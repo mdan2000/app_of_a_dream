@@ -26,9 +26,10 @@ function prismaWorld(): MeetingsWorld {
             city: overrides.city ?? 'Madrid',
             memberIds,
             sharedSlot: 'weekday_evening',
-            slotDateTime: new Date('2026-12-15T18:30:00.000Z'),
+            slotDateTime: new Date(overrides.slotDateTime ?? '2026-12-15T18:30:00.000Z'),
             budgetCap: overrides.budgetCap ?? 10,
             reason: 'You share evenings',
+            status: overrides.status ?? 'pending',
           },
         })
       ).groupId,

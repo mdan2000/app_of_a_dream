@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { City } from '@/contracts/identity';
+import type { City, Slot } from '@/contracts/identity';
 import type { Venue, VenueLookup } from '@/contracts/venues';
 import { NotFound } from '@/lib/errors';
 import {
@@ -128,6 +128,10 @@ export class MemoryMatchingStore implements MatchingStore {
     );
   }
 
+  async liveGroups() {
+    return this.world.groups.filter((g) => g.status !== 'cancelled').map((g) => this.view(g));
+  }
+
   async listPendingGroups(city: City) {
     return this.world.groups
       .filter((g) => g.city === city && g.status === 'pending')
@@ -149,6 +153,18 @@ export class MemoryMatchingStore implements MatchingStore {
   async removeMember(groupId: string, participantId: string) {
     const row = this.world.groups.find((g) => g.groupId === groupId);
     if (row) row.memberIds = row.memberIds.filter((id) => id !== participantId);
+  }
+
+  async reschedule(groupId: string, sharedSlot: Slot, slotDateTime: string) {
+    const row = this.world.groups.find((g) => g.groupId === groupId);
+    if (row && row.status !== 'cancelled') Object.assign(row, { sharedSlot, slotDateTime });
+  }
+
+  async addMember(groupId: string, participantId: string) {
+    const row = this.world.groups.find((g) => g.groupId === groupId);
+    if (row && !row.memberIds.includes(participantId)) {
+      row.memberIds = [...row.memberIds, participantId];
+    }
   }
 
   async listPool(city: City) {

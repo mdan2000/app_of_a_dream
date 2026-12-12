@@ -22,10 +22,10 @@ function memoryWorld(): MeetingsWorld {
         city: overrides.city ?? 'Madrid',
         memberIds,
         sharedSlot: 'weekday-evening',
-        slotDateTime: '2026-12-15T18:30:00.000Z',
+        slotDateTime: overrides.slotDateTime ?? '2026-12-15T18:30:00.000Z',
         budgetCap: overrides.budgetCap ?? 10,
         reason: 'You share evenings',
-        status: 'pending',
+        status: overrides.status ?? 'pending',
         roundId: null,
         createdAt: new Date(),
       });

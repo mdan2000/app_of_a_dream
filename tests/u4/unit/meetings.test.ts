@@ -327,20 +327,20 @@ describe('respond (US7.1)', () => {
   });
 });
 
-describe('answers are final and safe under concurrency (US7.1, NFR10)', () => {
-  it('keeps the first answer: "yes" cannot be turned into "Can\'t go" and back', async () => {
-    const { members, invitation } = await approvedMeeting(4);
+describe('answers are safe under concurrency (US7.1, NFR10)', () => {
+  it('an answer can change before the start: yes -> no leaves, no -> yes rejoins (plan step 2)', async () => {
+    const { members, invitation } = await approvedMeeting(5);
     const [a, b] = members;
     const yes = await service.respond(invitation(a!).invitationId, a!.participantId, 'yes');
     expect(yes).toEqual({ outcome: 'recorded', response: 'yes', meetingCancelled: false });
     const changed = await service.respond(invitation(a!).invitationId, a!.participantId, 'no');
-    expect(changed).toEqual({ outcome: 'recorded', response: 'yes', meetingCancelled: false });
-    expect(events.released).toEqual([]);
+    expect(changed).toEqual({ outcome: 'left', response: 'no', meetingCancelled: false });
+    expect(events.released).toHaveLength(1);
 
     await service.respond(invitation(b!).invitationId, b!.participantId, 'no');
     const back = await service.respond(invitation(b!).invitationId, b!.participantId, 'yes');
-    expect(back).toEqual({ outcome: 'left', response: 'no', meetingCancelled: false });
-    expect(events.released).toHaveLength(1);
+    expect(back).toEqual({ outcome: 'recorded', response: 'yes', meetingCancelled: false });
+    expect(events.released).toHaveLength(2);
   });
 
   it('a double-submitted "Can\'t go" releases the member only once', async () => {

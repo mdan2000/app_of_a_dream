@@ -9,7 +9,7 @@ const variants: Record<Variant, string> = {
   ghost: 'hover:bg-muted',
 };
 
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ComponentProps<'button'> {
   variant?: Variant;
 }
 

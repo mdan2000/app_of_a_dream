@@ -92,6 +92,7 @@ export function buildServices(stores: AppStores, now?: () => Date): AppServices 
     store: stores.ticketStore,
     identity,
     notifications: stores.notifications ?? loggingNotifications,
+    now,
   });
   subscribe('group.formed', (payload) => tickets.handleGroupFormed(payload));
   registerStatusProvider(tickets);

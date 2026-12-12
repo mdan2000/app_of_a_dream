@@ -6,7 +6,7 @@ import type {
   Prisma,
   PrismaClient,
 } from '@prisma/client';
-import type { City } from '@/contracts/identity';
+import type { City, Slot } from '@/contracts/identity';
 import { isUniqueViolation, withDb } from '@/lib/db';
 import { slotFromRow, slotToRow } from '@/modules/identity/repository';
 import {
@@ -205,6 +205,13 @@ export class PrismaMatchingStore implements MatchingStore {
     return new Set(rows.flatMap((r) => r.memberIds));
   }
 
+  async liveGroups(): Promise<StoredGroup[]> {
+    const rows = await withDb(() =>
+      this.db.matchGroup.findMany({ where: { status: { in: ['pending', 'approved'] } } }),
+    );
+    return rows.map(toStoredGroup);
+  }
+
   async listPendingGroups(city: City): Promise<StoredGroup[]> {
     const rows = await withDb(() =>
       this.db.matchGroup.findMany({
@@ -239,6 +246,23 @@ export class PrismaMatchingStore implements MatchingStore {
       () =>
         this.db
           .$executeRaw`UPDATE "match_group" SET "member_ids" = array_remove("member_ids", ${participantId}) WHERE "group_id" = ${groupId}`,
+    );
+  }
+
+  async reschedule(groupId: string, sharedSlot: Slot, slotDateTime: string): Promise<void> {
+    await withDb(() =>
+      this.db.matchGroup.updateMany({
+        where: { groupId, status: { in: ['pending', 'approved'] } },
+        data: { sharedSlot: slotToRow(sharedSlot), slotDateTime: new Date(slotDateTime) },
+      }),
+    );
+  }
+
+  async addMember(groupId: string, participantId: string): Promise<void> {
+    await withDb(
+      () =>
+        this.db
+          .$executeRaw`UPDATE "match_group" SET "member_ids" = array_append("member_ids", ${participantId}) WHERE "group_id" = ${groupId} AND NOT (${participantId} = ANY("member_ids"))`,
     );
   }
 

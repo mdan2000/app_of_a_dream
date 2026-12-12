@@ -4,11 +4,13 @@ import type { Venue } from '@/contracts/venues';
 import { ValidationError } from '@/lib/errors';
 import type { StoredGroup } from '@/modules/matching/types';
 import type {
+  CancelledBy,
   InvitationAnswer,
   InvitationRecord,
-  InvitationView,
-  LatestInvitation,
+  LiveGroup,
   MeetingsStore,
+  ParticipantInvitation,
+  StoredInvitation,
   StoredTicket,
   TicketStatus,
 } from '@/modules/meetings/types';
@@ -22,6 +24,8 @@ interface TicketRow {
   venueId: string | null;
   status: TicketStatus;
   createdAt: Date;
+  cancelledAt?: Date;
+  cancelledBy?: CancelledBy;
 }
 interface InvitationRow {
   invitationId: string;
@@ -29,6 +33,9 @@ interface InvitationRow {
   participantId: string;
   response: InvitationAnswer | null;
   createdAt: Date;
+  respondedAt?: Date;
+  updatedAt?: Date;
+  removedAt?: Date;
 }
 
 /**
@@ -79,6 +86,7 @@ export class MemoryWorld extends MemoryIdentityRepository implements MeetingsSto
       slotDateTime: group.slotDateTime,
       budgetCap: group.budgetCap,
       reason: group.reason,
+      cancelledBy: ticket.cancelledBy ?? null,
     };
   }
 
@@ -87,7 +95,7 @@ export class MemoryWorld extends MemoryIdentityRepository implements MeetingsSto
     return ticket ? this.view(ticket) : null;
   }
 
-  async listTickets(status: 'pending' | 'approved') {
+  async listTickets(status: TicketStatus) {
     return this.tickets.filter((t) => t.status === status).map((t) => this.view(t));
   }
 
@@ -127,41 +135,72 @@ export class MemoryWorld extends MemoryIdentityRepository implements MeetingsSto
   async invitationsForTicket(ticketId: string): Promise<InvitationRecord[]> {
     return this.invitations
       .filter((i) => i.ticketId === ticketId)
-      .map(({ invitationId, participantId, response }) => ({
+      .map(({ invitationId, participantId, response, removedAt }) => ({
         invitationId,
         participantId,
         response,
+        removed: removedAt !== undefined,
       }));
   }
 
-  async latestInvitation(participantId: string): Promise<LatestInvitation | null> {
-    const mine = this.invitations.filter((i) => i.participantId === participantId).at(-1);
-    if (!mine) return null;
-    const ticket = this.tickets.find((t) => t.ticketId === mine.ticketId)!;
-    return {
-      invitationId: mine.invitationId,
-      response: mine.response,
-      ticketStatus: ticket.status,
-    };
+  async invitationsOf(participantId: string): Promise<ParticipantInvitation[]> {
+    return this.invitations
+      .filter((i) => i.participantId === participantId)
+      .map((i) => {
+        const ticket = this.tickets.find((t) => t.ticketId === i.ticketId)!;
+        const group = this.groups.find((g) => g.groupId === ticket.groupId)!;
+        return {
+          invitationId: i.invitationId,
+          ticketId: i.ticketId,
+          response: i.response,
+          ticketStatus: ticket.status,
+          slotDateTime: group.slotDateTime,
+          respondedAt: i.respondedAt?.toISOString() ?? null,
+          updatedAt: i.updatedAt?.toISOString() ?? null,
+        };
+      });
   }
 
-  async recordResponse(invitationId: string, response: InvitationAnswer) {
+  async recordResponse(
+    invitationId: string,
+    response: InvitationAnswer,
+    expected: InvitationAnswer | null = null,
+  ) {
     const invitation = this.invitations.find((i) => i.invitationId === invitationId);
-    if (!invitation || invitation.response !== null) return false;
+    if (!invitation || invitation.response !== expected || invitation.removedAt) return false;
     const ticket = this.tickets.find((t) => t.ticketId === invitation.ticketId);
     if (ticket?.status !== 'approved') return false;
     invitation.response = response;
+    // Strictly later than any earlier change, even within the same millisecond.
+    invitation.respondedAt = new Date(
+      Math.max(Date.now(), (invitation.updatedAt?.getTime() ?? 0) + 1),
+    );
     return true;
   }
 
-  async cancelTicket(ticketId: string) {
+  async cancelTicket(ticketId: string, by: CancelledBy = 'too_few') {
     const ticket = this.tickets.find((t) => t.ticketId === ticketId);
-    if (!ticket || ticket.status !== 'approved') return false;
+    const from: TicketStatus[] = by === 'approver' ? ['pending', 'approved'] : ['approved'];
+    if (!ticket || !from.includes(ticket.status)) return false;
     ticket.status = 'cancelled';
+    ticket.cancelledAt = new Date();
+    ticket.cancelledBy = by;
     return true;
   }
 
-  async getInvitation(invitationId: string): Promise<InvitationView | null> {
+  async liveGroupsOf(participantIds: string[]): Promise<LiveGroup[]> {
+    return this.groups
+      .filter(
+        (g) => g.status !== 'cancelled' && g.memberIds.some((id) => participantIds.includes(id)),
+      )
+      .map((g) => ({
+        groupId: g.groupId,
+        memberIds: [...g.memberIds],
+        slotDateTime: g.slotDateTime,
+      }));
+  }
+
+  async getInvitation(invitationId: string): Promise<StoredInvitation | null> {
     const invitation = this.invitations.find((i) => i.invitationId === invitationId);
     if (!invitation) return null;
     const ticket = this.tickets.find((t) => t.ticketId === invitation.ticketId)!;
@@ -176,8 +215,38 @@ export class MemoryWorld extends MemoryIdentityRepository implements MeetingsSto
       address: venue.address,
       city: venue.city,
       hostName: venue.hostName,
+      pricePerPerson: venue.pricePerPerson,
+      reason: group.reason,
       response: invitation.response,
+      respondedAt: invitation.respondedAt?.toISOString() ?? null,
+      updatedAt: invitation.updatedAt?.toISOString() ?? null,
+      removed: invitation.removedAt !== undefined,
       cancelled: ticket.status === 'cancelled',
     };
+  }
+
+  async changeVenue(ticketId: string, venueId: string) {
+    const ticket = this.tickets.find((t) => t.ticketId === ticketId);
+    if (ticket?.status !== 'approved') return false;
+    ticket.venueId = venueId;
+    await this.markUpdated(ticketId);
+    return true;
+  }
+
+  async markUpdated(ticketId: string) {
+    for (const i of this.invitations.filter((x) => x.ticketId === ticketId)) {
+      // Strictly later than the last answer, even within the same millisecond.
+      i.updatedAt = new Date(Math.max(Date.now(), (i.respondedAt?.getTime() ?? 0) + 1));
+    }
+  }
+
+  async removeInvitee(invitationId: string) {
+    const invitation = this.invitations.find((i) => i.invitationId === invitationId);
+    if (!invitation || invitation.removedAt) return false;
+    const ticket = this.tickets.find((t) => t.ticketId === invitation.ticketId);
+    if (ticket?.status !== 'approved') return false;
+    invitation.response = 'no';
+    invitation.respondedAt = invitation.removedAt = new Date();
+    return true;
   }
 }

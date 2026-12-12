@@ -9,10 +9,11 @@ import { DEMO_CITIES, type City, type IdentityPort, type Participant } from '@/c
 import type { VenueLookup } from '@/contracts/venues';
 import { publish } from '@/lib/events';
 import { log } from '@/lib/log';
+import { joinBlocker } from '@/lib/meeting-time';
 import type { ClaudeGrouper } from './claude-grouper';
 import type { MatchingConfig } from './config';
 import { budgetCap, checkGroup, hasUsableVenue, sharedSlots } from './filters';
-import { earliestSlot } from './slot-time';
+import { earliestSlot, nextSlotDateTime } from './slot-time';
 import type { MatchingStore, PlusOne } from './store';
 import type {
   Candidate,
@@ -55,6 +56,25 @@ export function roundDeadline(
   config: Pick<MatchingConfig, 'roundBudgetMs'>,
 ): number {
   return startMs + config.roundBudgetMs - Math.round(config.roundBudgetMs / 6);
+}
+
+/**
+ * Meetings plan step 6 (FR6.6 as changed): a person can join a new group only while they are in
+ * fewer than 3 upcoming meetings, at a time that does not overlap any of them. Keeps the free
+ * slots whose next date passes that check; null when none does.
+ */
+export function availableCandidate(
+  participant: Participant,
+  city: City,
+  busy: readonly string[],
+  now: Date,
+): Candidate | null {
+  const candidate = toCandidate(participant, city);
+  if (!candidate || busy.length === 0) return candidate;
+  const freeSlots = candidate.freeSlots.filter(
+    (slot) => joinBlocker(busy, nextSlotDateTime(slot, now), now) === null,
+  );
+  return freeSlots.length > 0 ? { ...candidate, freeSlots } : null;
 }
 
 export function toCandidate(participant: Participant, city: City): Candidate | null {
@@ -217,11 +237,16 @@ export class RoundService {
       });
     }
 
+    // Step 6: people already in groups take part too, limited to times that fit their meetings.
+    const now = this.now();
     const eligible = await this.deps.identity.listEligible(city);
-    const grouped = await store.groupedIds(city);
+    const busy = new Map<string, string[]>();
+    for (const group of await store.liveGroups()) {
+      for (const id of group.memberIds) busy.set(id, [...(busy.get(id) ?? []), group.slotDateTime]);
+    }
+    const busyOf = (id: string) => busy.get(id) ?? [];
     const candidates = eligible
-      .filter((p) => !grouped.has(p.participantId))
-      .map((p) => toCandidate(p, city))
+      .map((p) => availableCandidate(p, city, busyOf(p.participantId), now))
       .filter((c): c is Candidate => c !== null);
     const venues = await this.deps.venues.usableVenues({ city, budgetCap: MAX_BUDGET });
     const groupingCtx: GroupingContext = {
@@ -244,7 +269,7 @@ export class RoundService {
       (group): NewGroup => {
         const members = group.memberIds.map((id) => byId.get(id)!);
         for (const id of group.memberIds) placed.add(id);
-        const { slot, slotDateTime } = earliestSlot(sharedSlots(members), this.now());
+        const { slot, slotDateTime } = earliestSlot(sharedSlots(members), now);
         return {
           city,
           memberIds: group.memberIds,
@@ -269,6 +294,9 @@ export class RoundService {
     const notPlaced: NotPlaced[] = [];
 
     for (const person of candidates.filter((c) => !placed.has(c.participantId))) {
+      // Someone already in a meeting is not waiting: no missed round, no +1 (so a +1 can never
+      // clash with their meetings), and their S5 status stays as it was.
+      if (busyOf(person.participantId).length > 0) continue;
       const roundsMissed = (pool.get(person.participantId)?.roundsMissed ?? 0) + 1;
       const cause = explainNotPlaced(person, candidates, groupingCtx);
       const entry = { participantId: person.participantId, city, roundsMissed };
