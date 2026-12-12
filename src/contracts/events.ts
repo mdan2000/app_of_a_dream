@@ -18,9 +18,20 @@ export interface EventMap {
     ticketId: string;
     groupId: string;
     participantId: string;
-    reason: 'declined';
+    /** declined: S6 "Can't go"; removed: by the approver; conflict: over the limit at approval. */
+    reason: 'declined' | 'removed' | 'conflict';
   };
   'meeting.cancelled': { ticketId: string; groupId: string; remainingMemberIds: string[] };
+  /** A member who had said "Can't go" says "I'll be there" again (meetings plan step 2). */
+  'member.rejoined': { ticketId: string; groupId: string; participantId: string };
+  /** The approver moved the meeting to another slot (meetings plan step 5). */
+  'meeting.rescheduled': {
+    ticketId: string;
+    groupId: string;
+    sharedSlot: Slot;
+    /** ISO-8601 */
+    slotDateTime: string;
+  };
 }
 
 export type EventName = keyof EventMap;

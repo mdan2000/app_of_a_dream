@@ -24,6 +24,24 @@ describe('U5 demo data', () => {
     expect(data.people.find((p) => p.participantId === 'kit-r001')?.freeSlots).toHaveLength(2);
     expect(data.report.defaults).toEqual({});
   });
+  it('preserves career changes, goals and introduction preferences for all 114 people', () => {
+    const { people } = buildDataset('live', rows);
+    for (const person of people) {
+      const source = rows.find((row) => 'kit-' + row.id.toLowerCase() === person.participantId)!;
+      for (const field of [
+        source.trayectoria,
+        source.cambios_recientes,
+        source.p09_reto_profesional,
+        source.p11_conexiones_que_buscas,
+        source.p25_que_te_hace_contestar,
+      ]) {
+        expect(person.interestsGoals).toContain(field.trim());
+      }
+      expect(person.helpWith).toContain(source.p22_tema_mentoria.trim());
+      expect(person.interestsGoals!.length).toBeLessThanOrEqual(2000);
+      expect(person.helpWith!.length).toBeLessThanOrEqual(1000);
+    }
+  });
   it('adds six Madrid peers but leaves Alex for onboarding', () => {
     const { people } = buildDataset('recorded', rows);
     expect(people).toHaveLength(120);

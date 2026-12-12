@@ -5,11 +5,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EventMap } from '@/contracts/events';
 import { LlmTimeout, type LlmRequest, type LlmResponse } from '@/contracts/llm';
+import { SLOTS } from '@/contracts/identity';
 import { NotFound } from '@/lib/errors';
 import { resetBus, subscribe } from '@/lib/events';
 import { FakeLlm } from '@/lib/llm/fake';
 import { ExtractionUnavailable } from '@/modules/agent-gateway/extract';
 import { FOLLOW_UP_QUESTIONS } from '@/modules/agent-gateway/follow-ups';
+import { ANSWER_YOURSELF_NOTE, CITY_ONLY_NOTE } from '@/modules/agent-gateway/instructions';
 import {
   InvalidLinkCode,
   UNUSED_CODE_MS,
@@ -119,6 +121,10 @@ export function gatewayBehaviour(makeWorld: () => AgentWorld | Promise<AgentWorl
         FOLLOW_UP_QUESTIONS.freeSlots,
         FOLLOW_UP_QUESTIONS.budgetMax,
       ]);
+      // Addressed to the agent: it answers for the person, never asks them.
+      expect(outcome.note).toBe(ANSWER_YOURSELF_NOTE);
+      // introduce_person never fills defaults: the agent always gets one chance to answer.
+      expect((await world.agentStore.findLink(linkCode))!.defaultedFields).toEqual([]);
       expect(await identity.getParticipant(marta.participantId)).toMatchObject({
         interestsGoals: 'Design meetups',
         city: 'Sevilla',
@@ -135,25 +141,201 @@ export function gatewayBehaviour(makeWorld: () => AgentWorld | Promise<AgentWorl
       claudeSays({ interestsGoals: 'Design meetups', city: 'Sevilla' });
       await gateway.introduce({ linkCode, description: 'Design, Sevilla' });
 
-      claudeSays({ comfortLevel: 2, preferredGroupSize: 'small' });
-      const half = await gateway.answer({
-        linkCode,
-        answers: [{ question: FOLLOW_UP_QUESTIONS.comfortLevel, answer: '2, small groups' }],
-      });
-      expect(half.questions).toEqual([
-        FOLLOW_UP_QUESTIONS.freeSlots,
-        FOLLOW_UP_QUESTIONS.budgetMax,
-      ]);
-
       advance(2 * 60 * 60_000); // past the unused window: a used code stays valid for 24 h
-      claudeSays({ freeSlots: ['weekend-morning'], budgetMax: 10 });
+      claudeSays({
+        comfortLevel: 2,
+        preferredGroupSize: 'small',
+        freeSlots: ['weekend-morning'],
+        budgetMax: 10,
+      });
       const done = await gateway.answer({
         linkCode,
-        answers: [{ question: FOLLOW_UP_QUESTIONS.budgetMax, answer: 'Saturday mornings, 10' }],
+        answers: [{ question: FOLLOW_UP_QUESTIONS.comfortLevel, answer: '2, small, Sat am, 10' }],
       });
       expect(done).toEqual({ status: 'complete', questions: [] });
+      expect(await identity.getParticipant(marta.participantId)).toMatchObject({
+        comfortLevel: 2,
+        preferredGroupSize: 'small',
+        freeSlots: ['weekend-morning'],
+        budgetMax: 10,
+      });
+      expect((await world.agentStore.findLink(linkCode))!.defaultedFields).toEqual([]);
       expect(await gateway.linkStatus(marta.participantId)).toBe('connected');
       expect(completed).toHaveLength(1);
+    });
+  });
+
+  describe('defaults after one answer round (the agent answers for the person)', () => {
+    const introducePartial = async (known: Record<string, unknown>) => {
+      const marta = await person();
+      const { linkCode } = await gateway.createLink(marta.participantId, 'muse');
+      claudeSays(known);
+      const first = await gateway.introduce({ linkCode, description: 'Some of it' });
+      expect(first.status).toBe('needs_more');
+      return { marta, linkCode };
+    };
+
+    it('fills every missing field but the city with a default and completes', async () => {
+      const { marta, linkCode } = await introducePartial({
+        interestsGoals: 'Board games',
+        city: 'Valencia',
+      });
+      claudeSays({ comfortLevel: 4 });
+      const outcome = await gateway.answer({
+        linkCode,
+        answers: [{ question: FOLLOW_UP_QUESTIONS.comfortLevel, answer: 'About 4' }],
+      });
+
+      expect(outcome).toEqual({ status: 'complete', questions: [] });
+      expect(await identity.getParticipant(marta.participantId)).toMatchObject({
+        interestsGoals: 'Board games',
+        comfortLevel: 4,
+        preferredGroupSize: 'medium',
+        freeSlots: [...SLOTS],
+        budgetMax: 0,
+        city: 'Valencia',
+        profileStatus: 'complete',
+      });
+      expect((await world.agentStore.findLink(linkCode))!.defaultedFields).toEqual([
+        'preferredGroupSize',
+        'freeSlots',
+        'budgetMax',
+      ]);
+      expect(completed).toEqual([{ participantId: marta.participantId, city: 'Valencia' }]);
+      expect(await gateway.linkStatus(marta.participantId)).toBe('connected');
+    });
+
+    it('"unknown" answers get the defaults: comfort 3, medium group, every slot, 0 EUR', async () => {
+      const { marta, linkCode } = await introducePartial({
+        interestsGoals: 'Hiking',
+        city: 'Madrid',
+        budgetMax: 20,
+      });
+      claudeSays({ comfortLevel: null, preferredGroupSize: null, freeSlots: [] });
+      const outcome = await gateway.answer({
+        linkCode,
+        answers: [
+          { question: FOLLOW_UP_QUESTIONS.comfortLevel, answer: 'unknown' },
+          { question: FOLLOW_UP_QUESTIONS.preferredGroupSize, answer: 'unknown' },
+          { question: FOLLOW_UP_QUESTIONS.freeSlots, answer: 'unknown' },
+        ],
+      });
+
+      expect(outcome.status).toBe('complete');
+      expect(await identity.getParticipant(marta.participantId)).toMatchObject({
+        comfortLevel: 3,
+        preferredGroupSize: 'medium',
+        freeSlots: [...SLOTS],
+        budgetMax: 20, // the agent's own value is kept
+      });
+      expect(await gateway.estimatedFields(marta.participantId)).toEqual([
+        'comfortLevel',
+        'preferredGroupSize',
+        'freeSlots',
+      ]);
+    });
+
+    it('gives interests a default only when nothing at all is known about them', async () => {
+      const { marta, linkCode } = await introducePartial({ city: 'Sevilla' });
+      claudeSays({});
+      const outcome = await gateway.answer({
+        linkCode,
+        answers: [{ question: FOLLOW_UP_QUESTIONS.interestsGoals, answer: 'unknown' }],
+      });
+      expect(outcome.status).toBe('complete');
+      expect(await identity.getParticipant(marta.participantId)).toMatchObject({
+        interestsGoals: 'Open to meeting new people',
+      });
+      expect(await gateway.estimatedFields(marta.participantId)).toEqual([
+        'interestsGoals',
+        'comfortLevel',
+        'preferredGroupSize',
+        'freeSlots',
+        'budgetMax',
+      ]);
+    });
+
+    it('never defaults the city: asks only for it, with a note that it may need the person', async () => {
+      const { marta, linkCode } = await introducePartial({ interestsGoals: 'Design' });
+      claudeSays({ comfortLevel: 2 });
+      const outcome = await gateway.answer({
+        linkCode,
+        answers: [{ question: FOLLOW_UP_QUESTIONS.comfortLevel, answer: '2' }],
+      });
+
+      expect(outcome).toEqual({
+        status: 'needs_more',
+        questions: [FOLLOW_UP_QUESTIONS.city],
+        note: CITY_ONLY_NOTE,
+      });
+      expect(await identity.getParticipant(marta.participantId)).toMatchObject({
+        city: null,
+        comfortLevel: 2,
+        budgetMax: 0,
+        profileStatus: 'incomplete',
+      });
+      expect(await gateway.linkStatus(marta.participantId)).toBe('waiting');
+      expect(completed).toEqual([]);
+
+      claudeSays({ city: 'Barcelona' });
+      const done = await gateway.answer({
+        linkCode,
+        answers: [{ question: FOLLOW_UP_QUESTIONS.city, answer: 'Barcelona' }],
+      });
+      expect(done).toEqual({ status: 'complete', questions: [] });
+      expect(completed).toEqual([{ participantId: marta.participantId, city: 'Barcelona' }]);
+      expect((await world.agentStore.findLink(linkCode))!.defaultedFields).toEqual([
+        'preferredGroupSize',
+        'freeSlots',
+        'budgetMax',
+      ]);
+    });
+
+    it('a later real value replaces an estimate, and a field the person edits is no longer estimated', async () => {
+      const { marta, linkCode } = await introducePartial({
+        interestsGoals: 'Chess',
+        city: 'Madrid',
+      });
+      claudeSays({});
+      await gateway.answer({
+        linkCode,
+        answers: [{ question: FOLLOW_UP_QUESTIONS.budgetMax, answer: '' }],
+      });
+      expect(await gateway.estimatedFields(marta.participantId)).toEqual([
+        'comfortLevel',
+        'preferredGroupSize',
+        'freeSlots',
+        'budgetMax',
+      ]);
+
+      // The agent sends a real comfort level later: no longer estimated.
+      claudeSays({ comfortLevel: 5 });
+      await gateway.introduce({ linkCode, description: 'Very outgoing' });
+      expect((await world.agentStore.findLink(linkCode))!.defaultedFields).toEqual([
+        'preferredGroupSize',
+        'freeSlots',
+        'budgetMax',
+      ]);
+
+      // The person edits the budget on S5: it is theirs now.
+      await identity.updateProfile({
+        participantId: marta.participantId,
+        patch: { budgetMax: 25 },
+        source: 'edit',
+      });
+      expect(await gateway.estimatedFields(marta.participantId)).toEqual([
+        'preferredGroupSize',
+        'freeSlots',
+      ]);
+    });
+
+    it('nothing is estimated without a link or for a complete first description', async () => {
+      const marta = await person();
+      expect(await gateway.estimatedFields(marta.participantId)).toEqual([]);
+      const { linkCode } = await gateway.createLink(marta.participantId, 'dots');
+      claudeSays(fullExtraction());
+      await gateway.introduce({ linkCode, description: 'All of it' });
+      expect(await gateway.estimatedFields(marta.participantId)).toEqual([]);
     });
   });
 

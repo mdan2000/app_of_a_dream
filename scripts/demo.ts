@@ -28,14 +28,25 @@ async function main() {
   if (
     (command !== 'reset' && command !== 'preview') ||
     !['live', 'recorded'].includes(dataset ?? '') ||
-    extra.length
+    extra.length > (command === 'preview' ? 1 : 0)
   ) {
     throw new Error(
-      'Usage: npm run demo:reset live|recorded or npm run demo:preview live|recorded',
+      'Usage: npm run demo:reset live|recorded or npm run demo:preview live|recorded [profile-id]',
     );
   }
   const rows = JSON.parse(readFileSync('kit_hackathon_networking/json/respuestas.json', 'utf8'));
   const data = buildDataset(dataset === 'live' ? 'live' : 'recorded', rows);
+  if (command === 'preview' && extra.length) {
+    const id = extra[0]!.toLowerCase();
+    const person = data.people.find(
+      (p) => p.participantId === id || p.participantId === 'kit-' + id,
+    );
+    if (!person) throw new Error('Unknown profile in ' + dataset + ': ' + id);
+    console.log(person.name, person.city, person.freeSlots.join(', '), person.budgetMax + ' €');
+    console.log(person.interestsGoals);
+    console.log(person.helpWith);
+    return;
+  }
   const { original, extra: added, excluded, defaults, coverage } = data.report;
   console.log(dataset, {
     original,

@@ -106,7 +106,7 @@ export function buildServices(stores: AppStores, now?: () => Date): AppServices 
       : loggingNotifications);
 
   // U4 Meetings: tickets, approve, invitations, responses and the invited/cancelled status.
-  const tickets = new MeetingsService({ store: stores.ticketStore, identity, notifications });
+  const tickets = new MeetingsService({ store: stores.ticketStore, identity, notifications, now });
   subscribe('group.formed', (payload) => tickets.handleGroupFormed(payload));
   registerStatusProvider(tickets);
 

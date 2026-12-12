@@ -19,6 +19,16 @@ const prices = new Map([
 ]);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
+// Keep the survey's wording. A preferred introduction is not a personality diagnosis.
+function sections(fields: [string, unknown][]) {
+  return fields
+    .flatMap(([label, value]) => {
+      const answer = text(value);
+      return answer ? [label + ': ' + answer] : [];
+    })
+    .join('\n');
+}
+
 export function buildDataset(dataset: Dataset, rows: Row[]) {
   const defaults: Record<string, number> = {};
   function fallback<T>(key: string, value: T) {
@@ -68,19 +78,19 @@ export function buildDataset(dataset: Dataset, rows: Row[]) {
         typeof comfort === 'number' && Number.isInteger(comfort) && comfort >= 1 && comfort <= 5
           ? comfort
           : fallback('comfort', 3);
-      const interestsGoals = [
-        row.rol_actual,
-        row.sector,
-        row.p10_objetivos,
-        row.p11_conexiones_que_buscas,
-      ]
-        .map(text)
-        .filter(Boolean)
-        .join(' · ');
-      const helpWith = [row.p22_puede_ayudar, row.p22_tema_mentoria]
-        .map(text)
-        .filter(Boolean)
-        .join(' · ');
+      const interestsGoals = sections([
+        ['Ahora', [row.rol_actual, row.sector].map(text).filter(Boolean).join(' · ')],
+        ['Reto actual', row.p09_reto_profesional],
+        ['Busco', row.p11_conexiones_que_buscas],
+        ['Objetivos', row.p10_objetivos],
+        ['Qué me hace responder', row.p25_que_te_hace_contestar],
+        ['Trayectoria', row.trayectoria],
+        ['Cambios recientes', row.cambios_recientes],
+      ]);
+      const helpWith = sections([
+        ['Puedo ayudar', row.p22_puede_ayudar],
+        ['Mentoría', row.p22_tema_mentoria],
+      ]);
       people.push({
         ...identity(
           'kit-' + id.toLowerCase(),
@@ -102,7 +112,7 @@ export function buildDataset(dataset: Dataset, rows: Row[]) {
   if (new Set(people.map((p) => p.participantId)).size !== original)
     throw new Error('Duplicate kit ID');
   if (dataset === 'recorded') {
-    for (const [name, interestsGoals, helpWith] of founders) {
+    for (const { name, interestsGoals, helpWith, comfortLevel, preferredGroupSize } of founders) {
       people.push({
         ...identity(
           'founder-' + name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(),
@@ -111,8 +121,8 @@ export function buildDataset(dataset: Dataset, rows: Row[]) {
         ),
         interestsGoals,
         helpWith,
-        comfortLevel: 2,
-        preferredGroupSize: 'small',
+        comfortLevel,
+        preferredGroupSize,
         budgetMax: 30,
         freeSlots: ['weekday-evening'],
       });

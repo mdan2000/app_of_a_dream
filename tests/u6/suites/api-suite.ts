@@ -27,12 +27,18 @@ const INVITE = {
 
 export function agentApiBehaviour(harness: AgentApiHarness): void {
   let app: AppServices;
+  /** Scripted Claude extractions, in turn; a full profile once they run out. */
+  let extractions: unknown[];
 
   beforeEach(async () => {
+    extractions = [];
     delete process.env.AGENT_GATEWAY_ENABLED;
     const stores = await harness.stores();
     app = buildServices(
-      { ...stores, llm: new FakeLlm(() => extractionReply(fullExtraction())) },
+      {
+        ...stores,
+        llm: new FakeLlm(() => extractionReply(extractions.shift() ?? fullExtraction())),
+      },
       () => NOW,
     );
     useServices(app);
@@ -141,6 +147,20 @@ export function agentApiBehaviour(harness: AgentApiHarness): void {
       const connected = await connectedMarta();
       expect(await (await getLink(connected.cookie)).json()).toEqual({ status: 'connected' });
       expect((await getLink()).status).toBe(401);
+    });
+
+    it('lists the estimated fields once the platform filled defaults for the agent', async () => {
+      const marta = await signIn();
+      const res = await postLink({ agentType: 'muse' }, { cookie: marta.cookie });
+      const { linkCode } = (await res.json()) as { linkCode: string };
+      extractions.push({ interestsGoals: 'Design', city: 'Sevilla', comfortLevel: 2 }, {});
+      await app.agentGateway.introduce({ linkCode, description: 'Design, Sevilla' });
+      await app.agentGateway.answer({ linkCode, answers: [{ question: 'q', answer: 'unknown' }] });
+
+      expect(await (await getLink(marta.cookie)).json()).toEqual({
+        status: 'connected',
+        estimatedFields: ['preferredGroupSize', 'freeSlots', 'budgetMax'],
+      });
     });
   });
 

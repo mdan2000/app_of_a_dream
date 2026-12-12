@@ -9,10 +9,17 @@ import type { LlmPort } from '@/contracts/llm';
 import { ValidationError } from '@/lib/errors';
 import { agentInvitationContentSchema } from '@/lib/schemas';
 import { extractProfile, type ExtractionInput } from './extract';
-import { missingFields, questionsFor } from './follow-ups';
+import { defaultsFor, missingFields, questionsFor, stillDefault } from './follow-ups';
+import { ANSWER_YOURSELF_NOTE, CITY_ONLY_NOTE } from './instructions';
 import { USED_CODE_MS, findUsableLink, issueLink } from './link-codes';
 import type { AgentGatewayStore } from './store';
-import type { AgentLink, InvitationContent, ToolOutcome } from './types';
+import {
+  PROFILE_FIELDS,
+  type AgentLink,
+  type InvitationContent,
+  type ProfileField,
+  type ToolOutcome,
+} from './types';
 
 export interface AgentGatewayDeps {
   store: AgentGatewayStore;
@@ -48,7 +55,18 @@ export class AgentGatewayService {
       : 'waiting';
   }
 
-  /** C7 introduce_person. */
+  /**
+   * The fields the platform estimated for the person and that still hold that estimate (S4/S5
+   * "estimated" badge). A field the person or the agent has since changed is theirs again.
+   */
+  async estimatedFields(participantId: string): Promise<ProfileField[]> {
+    const link = await this.deps.store.latestLink(participantId);
+    if (!link || link.defaultedFields.length === 0) return [];
+    const participant = await this.deps.identity.getParticipant(participantId);
+    return link.defaultedFields.filter((field) => stillDefault(participant, field));
+  }
+
+  /** C7 introduce_person: never fills defaults, so the agent always gets one chance to answer. */
   introduce(
     input: { linkCode: string; description: string },
     ctx: CallContext = {},
@@ -60,7 +78,11 @@ export class AgentGatewayService {
     );
   }
 
-  /** C7 answer_questions: the answers go through the same extraction. */
+  /**
+   * C7 answer_questions: the answers go through the same extraction. After this round every field
+   * still missing except the city gets a default, so the profile completes (only the city may
+   * still need the person).
+   */
   answer(
     input: { linkCode: string; answers: Array<{ question: string; answer: string }> },
     ctx: CallContext = {},
@@ -110,10 +132,20 @@ export class AgentGatewayService {
     const link = await findUsableLink(this.deps.store, rawCode, this.now());
     // Throws ExtractionUnavailable before anything is written.
     const patch = await extractProfile(this.deps.llm, input, ctx);
+    // After the agent's answer round, the gaps (an "unknown" or empty answer included) get defaults.
+    const defaults =
+      input.kind === 'answers'
+        ? defaultsFor(
+            missingFields({
+              ...(await this.deps.identity.getParticipant(link.participantId)),
+              ...patch,
+            }),
+          )
+        : {};
     // Always the link's own participant: nothing in the agent's text can pick another one.
     const after = await this.deps.identity.updateProfile({
       participantId: link.participantId,
-      patch,
+      patch: { ...patch, ...defaults },
       source: 'agent',
       agentType: link.agentType,
     });
@@ -123,11 +155,26 @@ export class AgentGatewayService {
     await this.deps.store.updateLink(link.linkCode, {
       status: 'connected',
       missingFields: missing,
+      defaultedFields: nextDefaulted(link.defaultedFields, patch, defaults),
       ...(firstUse ? { connectedAt: now, expiresAt: new Date(now.getTime() + USED_CODE_MS) } : {}),
     });
+    if (missing.length === 0) return { status: 'complete', questions: [] };
+    const cityOnly = input.kind === 'answers' && missing.every((field) => field === 'city');
     return {
-      status: missing.length === 0 ? 'complete' : 'needs_more',
+      status: 'needs_more',
       questions: questionsFor(missing),
+      note: cityOnly ? CITY_ONLY_NOTE : ANSWER_YOURSELF_NOTE,
     };
   }
+}
+
+/** Estimated fields after a call: a real value from the agent replaces an estimate. */
+function nextDefaulted(
+  before: readonly ProfileField[],
+  patch: object,
+  defaults: object,
+): ProfileField[] {
+  const estimated = new Set(before.filter((field) => !(field in patch)));
+  for (const field of Object.keys(defaults)) estimated.add(field as ProfileField);
+  return PROFILE_FIELDS.filter((field) => estimated.has(field));
 }

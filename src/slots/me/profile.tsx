@@ -4,8 +4,25 @@ import { useI18n } from '@/components/i18n-provider';
 import { CITY_VALUES, GROUP_SIZES, SLOTS, type Participant, type Slot } from '@/contracts/identity';
 import { Editable, control } from '@/modules/profile-agent/editable';
 
-export function ProfileSummary({ participant: p }: { participant: Participant }) {
+export function ProfileSummary({
+  participant: p,
+  estimatedFields = [],
+}: {
+  participant: Participant;
+  /** U6: fields the platform estimated for the person's agent, marked "estimated". */
+  estimatedFields?: readonly string[];
+}) {
   const { t, lang } = useI18n();
+  const badge = (field: keyof Participant) =>
+    estimatedFields.includes(field) ? (
+      <span
+        data-testid="profile-estimated"
+        data-field={field}
+        className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900"
+      >
+        {t('me.estimated')}
+      </span>
+    ) : undefined;
   const contribution = lang === 'es' ? 'En qué puedo ayudar' : 'How I can help';
   const cityName = (city: string) => (city === 'Other' && lang === 'es' ? 'Otra' : city);
   return (
@@ -31,6 +48,7 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
       <div className="divide-y divide-border px-5">
         <Editable
           label={lang === 'es' ? 'Intereses y objetivos' : 'Interests and goals'}
+          badge={badge('interestsGoals')}
           value={p.interestsGoals || '—'}
           patch={([v]) => (v?.trim() ? { interestsGoals: v.trim() } : null)}
         >
@@ -58,6 +76,7 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
         </Editable>
         <Editable
           label={lang === 'es' ? 'Comodidad al conocer gente' : 'Comfort meeting new people'}
+          badge={badge('comfortLevel')}
           value={p.comfortLevel ? p.comfortLevel + ' / 5' : '—'}
           patch={([v]) => ({ comfortLevel: Number(v) })}
         >
@@ -74,6 +93,7 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
         </Editable>
         <Editable
           label={lang === 'es' ? 'Tamaño del grupo' : 'Group size'}
+          badge={badge('preferredGroupSize')}
           value={p.preferredGroupSize ? t(`size.${p.preferredGroupSize}`) : '—'}
           patch={([v]) => ({ preferredGroupSize: GROUP_SIZES.find((s) => s === v) })}
         >
@@ -92,6 +112,7 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
         </Editable>
         <Editable
           label={lang === 'es' ? 'Disponibilidad' : 'Availability'}
+          badge={badge('freeSlots')}
           value={p.freeSlots.map((s) => t(`slot.${s}`)).join(', ') || '—'}
           patch={(values) => (values.length ? { freeSlots: values as Slot[] } : null)}
         >
@@ -109,6 +130,7 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
         </Editable>
         <Editable
           label={lang === 'es' ? 'Presupuesto por encuentro' : 'Budget per meeting'}
+          badge={badge('budgetMax')}
           value={p.budgetMax === null ? '—' : p.budgetMax + ' EUR'}
           patch={([v]) => ({ budgetMax: Number(v) })}
         >
@@ -126,6 +148,7 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
         </Editable>
         <Editable
           label={lang === 'es' ? 'Ciudad' : 'City'}
+          badge={badge('city')}
           value={cityName(p.city ?? '—')}
           patch={([v]) => ({ city: CITY_VALUES.find((c) => c === v) })}
         >

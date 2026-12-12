@@ -5,6 +5,7 @@ export const STATUS_STATES = [
   'not_this_round',
   'out_of_area',
   'invited',
+  'updated',
   'cancelled',
 ] as const;
 export type StatusState = (typeof STATUS_STATES)[number];
@@ -19,9 +20,13 @@ export interface StatusProvider {
   getStatus(participantId: string): Promise<Status | null>;
 }
 
-/** Highest first: cancelled > invited > not_this_round > waiting (W4). */
+/**
+ * Highest first: cancelled > updated > invited > not_this_round > waiting (W4). `updated` is an
+ * invitation whose venue or time changed since the person's answer (meetings plan step 5).
+ */
 export const STATUS_PRECEDENCE: readonly StatusState[] = [
   'cancelled',
+  'updated',
   'invited',
   'not_this_round',
   'waiting',

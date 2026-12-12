@@ -40,6 +40,16 @@ export const matchingRoundSchema = z.object({
 
 export const approveSchema = z.object({ venueId: z.string().min(1).max(100) });
 
+/** Meetings plan step 5: POST /api/meetings/{ticketId}/time. */
+export const meetingTimeSchema = z.object({
+  slot: z.enum(SLOTS, { error: 'Choose one of the time slots' }),
+});
+
+/** Meetings plan step 3: GET /api/meetings?scope= (S7 tabs). */
+export const meetingScopeSchema = z.object({
+  scope: z.enum(['upcoming', 'current', 'past'], { error: 'Choose upcoming, current or past' }),
+});
+
 export const agentInvitationSchema = z.object({
   participantId: z.string().min(1),
   invitationId: z.string().min(1),

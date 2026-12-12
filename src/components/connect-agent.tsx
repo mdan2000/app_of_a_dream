@@ -3,7 +3,8 @@
 /**
  * S4 Connect Muse / Dots (U6, US2.2): numbered steps, the MCP server address (read-only, Copy),
  * the one-time code in a large badge, and a live status line that polls /api/agent-link every
- * 2 s (FR3.4: under 5 s). On "Connected" S5 opens after 1.5 s.
+ * 2 s (FR3.4: under 5 s). On "Connected" S5 opens after 1.5 s, saying so when some details
+ * were estimated for the person (they can check them on S5).
  */
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,6 +28,16 @@ interface Link {
   mcpUrl: string;
 }
 
+/** The text the person pastes into their agent (English: the agent reads it). */
+export function agentMessage(link: Link): string {
+  return (
+    `Please introduce me to Connect, a platform that sets up small in-person meetups. ` +
+    `Connect to its MCP server at ${link.mcpUrl} and call introduce_person with my code ` +
+    `${link.linkCode}. Fill in my profile yourself from what you know about me and give your ` +
+    `best guess where unsure; don't ask me, unless you don't know which city I live in.`
+  );
+}
+
 type Phase = 'loading' | 'error' | 'waiting' | 'connected';
 
 export function ConnectAgent({
@@ -45,6 +56,7 @@ export function ConnectAgent({
   const [link, setLink] = useState<Link | null>(null);
   const [phase, setPhase] = useState<Phase>('loading');
   const [copied, setCopied] = useState(false);
+  const [estimated, setEstimated] = useState(false);
   const router = useRouter();
   const requested = useRef(false);
   const connectedRef = useRef(onConnected ?? (() => router.push(S5_PATH)));
@@ -81,8 +93,14 @@ export function ConnectAgent({
       try {
         const response = await fetch('/api/agent-link', { cache: 'no-store' });
         if (!response.ok) return;
-        const body = (await response.json()) as { status: 'waiting' | 'connected' };
-        if (body.status === 'connected') setPhase('connected');
+        const body = (await response.json()) as {
+          status: 'waiting' | 'connected';
+          estimatedFields?: string[];
+        };
+        if (body.status === 'connected') {
+          setEstimated((body.estimatedFields?.length ?? 0) > 0);
+          setPhase('connected');
+        }
       } catch {
         // Keep waiting; the next poll retries.
       }
@@ -96,14 +114,18 @@ export function ConnectAgent({
     return () => clearTimeout(timer);
   }, [phase, connectedDelayMs]);
 
+  // One ready message the person pastes into their agent: it carries the address and the code,
+  // and tells the agent to answer for the person. Kept in English: agents read it, not people.
+  const message = link ? agentMessage(link) : '';
+
   const copy = async () => {
     if (!link) return;
     try {
-      await navigator.clipboard.writeText(link.mcpUrl);
+      await navigator.clipboard.writeText(message);
       setCopied(true);
       setTimeout(() => setCopied(false), COPIED_MS);
     } catch {
-      // Clipboard blocked: the address stays selectable in the read-only field.
+      // Clipboard blocked: the message stays selectable in the read-only field.
     }
   };
 
@@ -124,38 +146,64 @@ export function ConnectAgent({
       {link && (phase === 'waiting' || phase === 'connected') && (
         <Card className="mt-6 space-y-4">
           <ol className="list-decimal space-y-2 pl-5">
-            <li>{t('agentConnect.step1', { agent })}</li>
-            <li>{t('agentConnect.step2')}</li>
-            <li>{t('agentConnect.step3', { code: link.linkCode })}</li>
+            <li>{t('agentConnect.step1')}</li>
+            <li>{t('agentConnect.step2', { agent })}</li>
+            <li>{t('agentConnect.step3')}</li>
           </ol>
           <div>
-            <Label htmlFor="agent-mcp-url">{t('agentConnect.address')}</Label>
-            <div className="mt-1 flex gap-2">
-              <Input
-                id="agent-mcp-url"
-                data-testid="agent-mcp-url"
-                readOnly
-                value={link.mcpUrl}
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <Button variant="outline" data-testid="agent-copy-url" onClick={() => void copy()}>
-                {copied ? t('agentConnect.copied') : t('agentConnect.copy')}
-              </Button>
-            </div>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">{t('agentConnect.code')}</p>
-            <span
-              data-testid="agent-link-code"
-              className="mt-1 inline-block rounded-md border border-border px-4 py-2 font-mono text-3xl tracking-widest"
+            <Label htmlFor="agent-message">{t('agentConnect.message')}</Label>
+            <textarea
+              id="agent-message"
+              data-testid="agent-message"
+              readOnly
+              rows={5}
+              value={message}
+              onFocus={(event) => event.currentTarget.select()}
+              className="mt-1 w-full rounded-md border border-border bg-background p-3 text-sm"
+            />
+            <Button
+              className="mt-2 w-full"
+              data-testid="agent-copy-message"
+              onClick={() => void copy()}
             >
-              {link.linkCode}
-            </span>
+              {copied ? t('agentConnect.copied') : t('agentConnect.copyMessage')}
+            </Button>
             <p className="mt-1 text-sm text-muted-foreground">{t('agentConnect.expiry')}</p>
           </div>
+          <details className="text-sm">
+            <summary className="cursor-pointer">{t('agentConnect.byHand')}</summary>
+            <div className="mt-3 space-y-3">
+              <p className="text-muted-foreground">{t('agentConnect.byHandHelp', { agent })}</p>
+              <div>
+                <Label htmlFor="agent-mcp-url">{t('agentConnect.address')}</Label>
+                <Input
+                  id="agent-mcp-url"
+                  data-testid="agent-mcp-url"
+                  readOnly
+                  className="mt-1"
+                  value={link.mcpUrl}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+              </div>
+              <div>
+                <p className="text-muted-foreground">{t('agentConnect.code')}</p>
+                <span
+                  data-testid="agent-link-code"
+                  className="mt-1 inline-block rounded-md border border-border px-3 py-1 font-mono text-xl tracking-widest"
+                >
+                  {link.linkCode}
+                </span>
+              </div>
+            </div>
+          </details>
           <p data-testid="agent-link-status" aria-live="polite" className="font-semibold">
             {phase === 'connected' ? t('agentConnect.connected') : t('agentConnect.waiting')}
           </p>
+          {phase === 'connected' && estimated && (
+            <p data-testid="agent-link-estimated" className="text-sm text-muted-foreground">
+              {t('agentConnect.estimated')}
+            </p>
+          )}
         </Card>
       )}
       <a

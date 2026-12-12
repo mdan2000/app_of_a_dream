@@ -1,5 +1,5 @@
 /** U3 Matching data access over matching_round, match_group and pool_entry (C1). */
-import type { City } from '@/contracts/identity';
+import type { City, Slot } from '@/contracts/identity';
 import type {
   CoverageReport,
   GroupStatus,
@@ -80,6 +80,8 @@ export interface MatchingStore {
   cancelGroupsWithoutTicket(city: City): Promise<string[]>;
   /** Members of pending or approved groups in the city (FR6.6). */
   groupedIds(city: City): Promise<Set<string>>;
+  /** Every pending or approved group, any city (meetings plan step 6: each person's meetings). */
+  liveGroups(): Promise<StoredGroup[]>;
   listPendingGroups(city: City): Promise<StoredGroup[]>;
   getGroup(groupId: string): Promise<StoredGroup | null>;
   /** Moves a group whose status is one of `from` to `to`; null when nothing changed. */
@@ -89,6 +91,10 @@ export interface MatchingStore {
     to: GroupStatus,
   ): Promise<StoredGroup | null>;
   removeMember(groupId: string, participantId: string): Promise<void>;
+  /** Moves a pending or approved group to another slot and start (meetings plan step 5). */
+  reschedule(groupId: string, sharedSlot: Slot, slotDateTime: string): Promise<void>;
+  /** Adds a member back (no-op when already in): a no -> yes rejoin (meetings plan step 2). */
+  addMember(groupId: string, participantId: string): Promise<void>;
   listPool(city: City): Promise<PoolEntry[]>;
   getPoolEntry(participantId: string): Promise<PoolEntry | null>;
   /** Adds waiting entries for people not in the pool yet; existing entries are kept. */

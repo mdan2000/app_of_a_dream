@@ -5,18 +5,50 @@ Muse, Instinct and Grokbot are examples of personal agents.
 
 The recommended flow is **participant ↔ personal agent ↔ DEGE**. The personal agent
 shares the participant’s profile, answers follow-up questions and retrieves meeting
-invitations through the web app’s MCP server (U6, C7). If it needs more information,
-the personal agent asks the participant.
+invitations through the web app’s MCP server (U6, C7). The personal agent answers **by
+itself**, from what it already knows about the participant, and estimates when unsure: the
+point of connecting it is that the participant does not type their profile again. Only the
+city may need the participant, when the agent genuinely does not know it.
 
 Direct chat with DEGE (“Talk to our agent”) is reserved for exceptions, such as when
 a personal agent cannot connect. The demo offers two connectors, Muse and Dots.
 
+- **What the participant does:** on S4 they press **Copy message** and paste it into a chat
+  with their agent. The message holds the MCP address, the code and the instruction to answer
+  for them. The address and code alone are under "Set it up by hand", for agents that need a
+  connector added in their settings first.
 - **MCP address:** `https://<project>.vercel.app/api/mcp` (Streamable HTTP, stateless, POST only).
-  S4 shows the exact address with a Copy button.
 - **No OAuth.** The person is identified by the one-time link code shown on S4, which the agent
   passes as the `linkCode` argument of every tool.
 - **Tools:** `introduce_person` (linkCode, description), `answer_questions` (linkCode, answers),
   `get_updates` (linkCode), plus the always-on `health` tool.
+
+## The agent answers for the person
+
+- The server's `instructions` (sent in the MCP `initialize` result) tell the agent: you act for the
+  person and already know them; fill in their profile from your memory and past conversations;
+  give your best estimate when unsure; do not ask the person; follow-up questions are for you to
+  answer.
+- `introduce_person` asks for a complete profile in one go, with a checklist of the 6 parts and
+  their allowed values: interests and goals; comfort meeting strangers (1-5); group size (small,
+  medium or large); free slots (`weekday-morning` ... `weekend-evening`); budget per meeting in
+  whole euros; city (Madrid, Barcelona, Valencia, Sevilla or another one).
+- Follow-up questions read "From what you know about them, ...?". A `needs_more` result carries a
+  `note`: "Answer these yourself, on the person's behalf, from what you know about them. Give your
+  best estimate if unsure. Do not ask the person."
+
+### Estimates and defaults
+
+- `introduce_person` never fills defaults: the agent always gets one chance to answer.
+- After one `answer_questions` call (an answer of "unknown" or an empty answer included), every
+  field still missing except the city gets a default, and the profile completes:
+  comfort 3, group size medium, budget 0 EUR, every free slot, and interests "Open to meeting new
+  people" (only when nothing at all is known about them).
+- The city is never defaulted (matching needs a real city). If it is still missing, the result
+  asks only for the city, with a `note` saying this one may need the person.
+- Defaulted fields are recorded on the link (`agent_link.defaulted_fields`). S4's "Connected"
+  message then adds "Some details were estimated. You can check them on your profile.", and S5
+  marks those fields "estimated" until the person (or the agent) changes them.
 
 ## Link codes
 
@@ -34,7 +66,9 @@ a personal agent cannot connect. The demo offers two connectors, Muse and Dots.
    from S4 (transport: Streamable HTTP; no authentication).
 3. Tell Muse: _"Use code ABCD-EFGH and tell the platform about me."_ (with the code from S4).
 4. Muse calls `introduce_person`. If the platform asks follow-up questions, Muse answers them
-   with `answer_questions` (it may ask you first).
+   itself with `answer_questions`, from what it knows about you; it should not ask you. If Muse
+   still asks you, tell it: _"Answer the platform's questions yourself from what you know about
+   me; estimate if unsure."_ Only the city may need you, if Muse does not know it.
 5. When every field is filled, S4 shows "Connected. Your agent shared your profile." within a
    few seconds and opens S5.
 
@@ -61,7 +95,8 @@ part).
 2. Sign in as a new participant, choose **Connect Muse** (or Dots), and note the code on S4.
 3. Add the MCP address to the agent (above) and say: _"Use code <code> and tell the platform
    about me."_
-4. Expect: the agent reports follow-up questions or completion; S4 changes to "Connected. Your
+4. Expect: the agent answers any follow-up questions itself (without asking you, except possibly
+   for the city) and reports completion; S4 changes to "Connected. Your
    agent shared your profile." within 5 seconds of completion and opens S5 with the profile's
    fields filled.
 5. Ask the agent to use a made-up code (`ZZZZ-ZZZZ`): it must report "This code is invalid or

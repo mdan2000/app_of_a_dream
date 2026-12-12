@@ -13,7 +13,15 @@ export interface MeetingsWorld {
   addParticipant(name: string): Promise<Participant>;
   addVenue(venue: Omit<Venue, 'venueId'>): Promise<Venue>;
   /** A pending group of the given members in Madrid (what U3 stores before group.formed). */
-  addGroup(memberIds: string[], overrides?: { budgetCap?: number; city?: City }): Promise<string>;
+  addGroup(
+    memberIds: string[],
+    overrides?: {
+      budgetCap?: number;
+      city?: City;
+      slotDateTime?: string;
+      status?: 'pending' | 'approved' | 'cancelled';
+    },
+  ): Promise<string>;
   /** The participant edits their profile city (S2) after the meeting was booked. */
   moveParticipant(participantId: string, city: City): Promise<void>;
 }
@@ -142,7 +150,12 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
         address: v.address,
         city: 'Madrid',
         hostName: v.hostName,
+        pricePerPerson: 0,
+        reason: 'You share evenings',
         response: null,
+        respondedAt: null,
+        updatedAt: null,
+        removed: false,
         cancelled: false,
       });
       expect(JSON.stringify(view)).not.toContain(members[1]!.participantId);
@@ -179,19 +192,25 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
       expect((await store.getInvitation(id))!.response).toBeNull();
     });
 
-    it('reports the latest invitation of a person with the ticket state', async () => {
+    it("lists a person's invitations, oldest first, with the ticket state and time", async () => {
       const { members, of, ticket } = await approved(3);
       const mine = of(members[0]!.participantId);
-      expect(await store.latestInvitation(members[0]!.participantId)).toEqual({
-        invitationId: mine.invitationId,
-        response: null,
-        ticketStatus: 'approved',
-      });
+      expect(await store.invitationsOf(members[0]!.participantId)).toEqual([
+        {
+          invitationId: mine.invitationId,
+          ticketId: ticket.ticketId,
+          response: null,
+          ticketStatus: 'approved',
+          slotDateTime: '2026-12-15T18:30:00.000Z',
+          respondedAt: null,
+          updatedAt: null,
+        },
+      ]);
       expect(await store.cancelTicket(ticket.ticketId)).toBe(true);
-      expect((await store.latestInvitation(members[0]!.participantId))!.ticketStatus).toBe(
+      expect((await store.invitationsOf(members[0]!.participantId))[0]!.ticketStatus).toBe(
         'cancelled',
       );
-      expect(await store.latestInvitation('nobody')).toBeNull();
+      expect(await store.invitationsOf('nobody')).toEqual([]);
     });
 
     it('cancels an approved ticket once and shows it as cancelled on the invitation', async () => {
@@ -207,6 +226,118 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
     it('cannot cancel a ticket that is still pending', async () => {
       const { ticket } = await pendingTicket(3);
       expect(await store.cancelTicket(ticket.ticketId)).toBe(false);
+    });
+  });
+
+  describe('changing an answer (meetings plan step 2)', () => {
+    async function approved(size = 4) {
+      const base = await pendingTicket(size);
+      const free = await venue('Madrid', 'Biblioteca', 0);
+      await store.approveTicket(base.ticket.ticketId, free.venueId);
+      const invitations = await store.invitationsForTicket(base.ticket.ticketId);
+      return { ...base, id: (i: number) => invitations[i]!.invitationId };
+    }
+
+    it('changes an answer only from the answer the caller read (compare-and-set)', async () => {
+      const { id } = await approved(4);
+      expect(await store.recordResponse(id(0), 'yes')).toBe(true);
+      const first = (await store.getInvitation(id(0)))!;
+      expect(first.respondedAt).toEqual(expect.any(String));
+      expect(await store.recordResponse(id(0), 'no', null)).toBe(false);
+      const raced = await Promise.all([
+        store.recordResponse(id(0), 'no', 'yes'),
+        store.recordResponse(id(0), 'no', 'yes'),
+      ]);
+      expect(raced.filter(Boolean)).toHaveLength(1);
+      expect((await store.getInvitation(id(0)))!.response).toBe('no');
+      expect(await store.recordResponse(id(0), 'yes', 'no')).toBe(true);
+      expect((await store.getInvitation(id(0)))!.response).toBe('yes');
+      // The same answer again only refreshes the time it was given.
+      expect(await store.recordResponse(id(0), 'yes', 'yes')).toBe(true);
+    });
+
+    it('lists the live (pending or approved) groups each person is in', async () => {
+      const { members, groupId } = await approved(3);
+      const me = members[0]!.participantId;
+      const other = await world.addGroup([me], {
+        slotDateTime: '2026-12-16T10:00:00.000Z',
+        status: 'approved',
+      });
+      await world.addGroup([me], { slotDateTime: '2026-12-17T10:00:00.000Z', status: 'cancelled' });
+      const live = await store.liveGroupsOf([me]);
+      expect(live.map((g) => g.groupId).sort()).toEqual([groupId, other].sort());
+      expect(live.find((g) => g.groupId === other)).toEqual({
+        groupId: other,
+        memberIds: [me],
+        slotDateTime: '2026-12-16T10:00:00.000Z',
+      });
+      expect(await store.liveGroupsOf([])).toEqual([]);
+      expect(await store.liveGroupsOf(['nobody'])).toEqual([]);
+    });
+  });
+
+  describe('cancelling (meetings plan step 4)', () => {
+    it('the approver cancels a pending or an approved ticket, once, recording who', async () => {
+      const pending = await pendingTicket(3);
+      expect(await store.cancelTicket(pending.ticket.ticketId, 'approver')).toBe(true);
+      expect(await store.cancelTicket(pending.ticket.ticketId, 'approver')).toBe(false);
+      expect(await store.getTicket(pending.ticket.ticketId)).toMatchObject({
+        status: 'cancelled',
+        cancelledBy: 'approver',
+      });
+      const approved = await pendingTicket(3);
+      const free = await venue('Madrid', 'Free', 0);
+      await store.approveTicket(approved.ticket.ticketId, free.venueId);
+      expect(await store.cancelTicket(approved.ticket.ticketId, 'approver')).toBe(true);
+      expect((await store.listTickets('cancelled')).map((t) => t.ticketId).sort()).toEqual(
+        [pending.ticket.ticketId, approved.ticket.ticketId].sort(),
+      );
+    });
+
+    it('declines cancel an approved ticket as too_few', async () => {
+      const { ticket } = await pendingTicket(3);
+      expect((await store.getTicket(ticket.ticketId))!.cancelledBy).toBeNull();
+      const free = await venue('Madrid', 'Free', 0);
+      await store.approveTicket(ticket.ticketId, free.venueId);
+      expect(await store.cancelTicket(ticket.ticketId)).toBe(true);
+      expect((await store.getTicket(ticket.ticketId))!.cancelledBy).toBe('too_few');
+    });
+  });
+
+  describe('changing a meeting (meetings plan step 5)', () => {
+    async function approved(size = 3) {
+      const base = await pendingTicket(size);
+      const free = await venue('Madrid', 'Biblioteca', 0);
+      await store.approveTicket(base.ticket.ticketId, free.venueId);
+      const invitations = await store.invitationsForTicket(base.ticket.ticketId);
+      return { ...base, id: (i: number) => invitations[i]!.invitationId };
+    }
+
+    it('changes the venue of an approved ticket and marks its invitations updated', async () => {
+      const { ticket, id } = await approved();
+      const other = await venue('Madrid', 'Otro', 5);
+      expect(await store.changeVenue(ticket.ticketId, other.venueId)).toBe(true);
+      const view = (await store.getInvitation(id(0)))!;
+      expect(view.venueName).toBe('Otro');
+      expect(view.updatedAt).toEqual(expect.any(String));
+      const pending = await pendingTicket(3);
+      expect(await store.changeVenue(pending.ticket.ticketId, other.venueId)).toBe(false);
+    });
+
+    it('marks every invitation of a ticket updated after it was answered', async () => {
+      const { ticket, id } = await approved();
+      await store.recordResponse(id(0), 'yes');
+      await store.markUpdated(ticket.ticketId);
+      const view = (await store.getInvitation(id(0)))!;
+      expect(view.updatedAt! >= view.respondedAt!).toBe(true);
+    });
+
+    it('removes a member once: a "no" that cannot change', async () => {
+      const { id } = await approved();
+      expect(await store.removeInvitee(id(0))).toBe(true);
+      expect(await store.removeInvitee(id(0))).toBe(false);
+      expect(await store.getInvitation(id(0))).toMatchObject({ response: 'no', removed: true });
+      expect(await store.recordResponse(id(0), 'yes', 'no')).toBe(false);
     });
   });
 }

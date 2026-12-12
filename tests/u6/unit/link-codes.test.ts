@@ -24,6 +24,7 @@ function link(overrides: Partial<AgentLink> = {}): AgentLink {
     agentType: 'muse',
     status: 'waiting',
     missingFields: [],
+    defaultedFields: [],
     createdAt: NOW,
     expiresAt: later(UNUSED_CODE_MS),
     connectedAt: null,

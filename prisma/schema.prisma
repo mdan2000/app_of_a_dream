@@ -65,6 +65,12 @@ enum InvitationResponse {
   no
 }
 
+// U4 — who cancelled a meeting: the approver, or the declines that left fewer than 3.
+enum CancelledBy {
+  approver
+  too_few
+}
+
 // U3 — match_group.status mirrors the ticket (C3); FR6.6 counts pending and approved groups.
 enum GroupStatus {
   pending
@@ -229,12 +235,14 @@ model PoolEntry {
 
 // U4 (stub columns) — W3 step 3, C8 tickets
 model MeetingTicket {
-  ticketId   String       @id @default(cuid()) @map("ticket_id")
-  groupId    String       @unique @map("group_id")
-  venueId    String?      @map("venue_id")
-  status     TicketStatus @default(pending)
-  createdAt  DateTime     @default(now()) @map("created_at")
-  approvedAt DateTime?    @map("approved_at")
+  ticketId    String       @id @default(cuid()) @map("ticket_id")
+  groupId     String       @unique @map("group_id")
+  venueId     String?      @map("venue_id")
+  status      TicketStatus @default(pending)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  approvedAt  DateTime?    @map("approved_at")
+  cancelledAt DateTime?    @map("cancelled_at")
+  cancelledBy CancelledBy? @map("cancelled_by")
 
   group       MatchGroup   @relation(fields: [groupId], references: [groupId])
   venue       Venue?       @relation(fields: [venueId], references: [venueId])
@@ -251,6 +259,10 @@ model Invitation {
   createdAt     DateTime            @default(now()) @map("created_at")
   response      InvitationResponse?
   respondedAt   DateTime?           @map("responded_at")
+  /// When the meeting's venue or time last changed for this invitation (S5 "Meeting updated").
+  updatedAt     DateTime?           @map("updated_at")
+  /// The approver removed this member; the answer is stored as "no" and cannot be changed.
+  removedAt     DateTime?           @map("removed_at")
 
   ticket      MeetingTicket    @relation(fields: [ticketId], references: [ticketId])
   participant Participant      @relation(fields: [participantId], references: [participantId])
@@ -281,15 +293,17 @@ model DeliveryRecord {
 
 // U6 — one-time link code tying a Muse/Dots agent to one participant (FR3.3-FR3.5, C7).
 model AgentLink {
-  linkCode      String          @id @map("link_code") @db.VarChar(8)
-  participantId String          @map("participant_id")
-  agentType     AgentType       @map("agent_type")
-  status        AgentLinkStatus @default(waiting)
+  linkCode        String          @id @map("link_code") @db.VarChar(8)
+  participantId   String          @map("participant_id")
+  agentType       AgentType       @map("agent_type")
+  status          AgentLinkStatus @default(waiting)
   /// Follow-up questions still open between stateless MCP calls (FR3.3).
-  missingFields String[]        @default([]) @map("missing_fields")
-  createdAt     DateTime        @default(now()) @map("created_at")
-  expiresAt     DateTime        @map("expires_at")
-  connectedAt   DateTime?       @map("connected_at")
+  missingFields   String[]        @default([]) @map("missing_fields")
+  /// Fields filled with a default after the agent's answer round, shown as estimated on S4/S5.
+  defaultedFields String[]        @default([]) @map("defaulted_fields")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  expiresAt       DateTime        @map("expires_at")
+  connectedAt     DateTime?       @map("connected_at")
 
   participant Participant   @relation(fields: [participantId], references: [participantId])
   outbox      AgentOutbox[]

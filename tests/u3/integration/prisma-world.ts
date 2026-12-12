@@ -23,5 +23,20 @@ export function prismaMatchingWorld(): MatchingWorld {
     },
     listGroups: async () =>
       (await prisma.matchGroup.findMany({ orderBy: { createdAt: 'asc' } })).map(toStoredGroup),
+    addGroup: async ({ memberIds, sharedSlot, slotDateTime, status = 'pending' }) => {
+      const { groupId } = await prisma.matchGroup.create({
+        data: {
+          city: 'Madrid',
+          memberIds,
+          sharedSlot: slotToRow(sharedSlot),
+          slotDateTime: new Date(slotDateTime),
+          budgetCap: 10,
+          reason: 'Added by the test',
+          status,
+        },
+      });
+      await prisma.meetingTicket.create({ data: { groupId, status } });
+      return groupId;
+    },
   };
 }
