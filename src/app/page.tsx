@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { AgentGuide } from '@/components/agent-guide';
 import { SignInForm } from '@/components/sign-in-form';
 import { demoMode } from '@/modules/demo/config';
-import { agentGuide } from '@/modules/demo/join';
+import { agentGuide, looksLikeAgent, noteGuideRead } from '@/modules/demo/join';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +25,10 @@ async function siteOrigin(): Promise<string> {
 
 /** S1 Sign in (US1.1, US1.2). Demo mode also shows the guide for AI agents. */
 export default async function SignInPage() {
+  if (demoMode()) {
+    const agent = (await headers()).get('user-agent');
+    if (looksLikeAgent(agent)) await noteGuideRead('home page', agent).catch(() => undefined);
+  }
   return (
     <>
       <h1 className="sr-only">Connect</h1>
