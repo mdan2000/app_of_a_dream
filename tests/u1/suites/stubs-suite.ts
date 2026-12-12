@@ -19,14 +19,15 @@ import { nextSlotDateTime } from '@/modules/matching/slot-time';
 import type { MatchingStore } from '@/modules/matching/store';
 import { StatusService } from '@/modules/status/status-service';
 import { buildServices } from '@/stubs/register';
-import type { TicketStub, TicketStubStore } from '@/stubs/ticket-stub';
+import type { MeetingsService } from '@/modules/meetings/service';
+import type { MeetingsStore } from '@/modules/meetings/types';
 import { completeProfile, uniqueEmail } from '../factories';
 
 export interface StubWorld {
   identityRepo: IdentityRepository;
   matchingStore: MatchingStore;
   venueLookup: VenueLookup;
-  ticketStore: TicketStubStore;
+  ticketStore: MeetingsStore;
   agentStore: AgentGatewayStore;
   addParticipant(
     fields: Partial<Participant> & { name: string; email: string },
@@ -44,7 +45,7 @@ export function stubsBehaviour(makeWorld: () => StubWorld | Promise<StubWorld>):
   let identity: IdentityService;
   let formed: Array<EventMap['group.formed']>;
   let approved: Array<EventMap['meeting.approved']>;
-  let ticketStub: TicketStub;
+  let ticketStub: MeetingsService;
 
   const simulated = (name: string, overrides: Partial<Participant> = {}) =>
     world.addParticipant({

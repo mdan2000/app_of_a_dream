@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/components/i18n-provider';
 import { TicketList } from '@/slots/approver/ticket-list';
-import type { TicketView } from '@/stubs/ticket-stub';
+import type { TicketView } from '@/modules/meetings/types';
 
 const ticket: TicketView = {
   ticketId: 't1',

@@ -11,12 +11,15 @@ export default async function ApproverPage() {
   const session = await requireRole('approver');
   const app = services();
   app.identity.requireApprover(session);
-  const tickets = await app.tickets.listPending();
+  const [pending, approved] = await Promise.all([
+    app.tickets.listPending(),
+    app.tickets.listApproved(),
+  ]);
   return (
     <>
       <PageTitle k="approver.title" />
       <CityRows />
-      <TicketList initialTickets={tickets} />
+      <TicketList initialTickets={[...pending, ...approved]} />
     </>
   );
 }

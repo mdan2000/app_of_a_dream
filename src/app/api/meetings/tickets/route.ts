@@ -9,5 +9,10 @@ export const maxDuration = 10;
 export const GET = withRequest(async (ctx) => {
   const app = services();
   app.identity.requireApprover(ctx.session);
-  return json(await app.tickets.listPending());
+  // S7: meetings waiting for approval first, then approved ones with their attendance.
+  const [pending, approved] = await Promise.all([
+    app.tickets.listPending(),
+    app.tickets.listApproved(),
+  ]);
+  return json([...pending, ...approved]);
 });

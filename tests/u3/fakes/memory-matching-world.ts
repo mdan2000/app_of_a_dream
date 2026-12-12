@@ -8,6 +8,7 @@ export function memoryMatchingWorld(): MatchingWorld & { world: MemoryWorld } {
   const store = new MemoryMatchingStore({
     groups: world.groups,
     hasTicket: (groupId) => world.tickets.some((t) => t.groupId === groupId),
+    ticketStatus: (groupId) => world.tickets.find((t) => t.groupId === groupId)?.status ?? null,
   });
   return {
     world,

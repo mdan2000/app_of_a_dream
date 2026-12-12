@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
 import { NotFound } from '@/lib/errors';
-import { PrismaVenueLookup } from '@/stubs/venue-lookup-stub';
+import { PrismaVenueLookup } from '@/modules/meetings/venues';
 
 const row = {
   venueId: 'v1',

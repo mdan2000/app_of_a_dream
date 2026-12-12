@@ -13,7 +13,7 @@ import type { ClaudeGrouper } from './claude-grouper';
 import type { MatchingConfig } from './config';
 import { budgetCap, checkGroup, hasUsableVenue, sharedSlots } from './filters';
 import { earliestSlot } from './slot-time';
-import type { MatchingStore } from './store';
+import type { MatchingStore, PlusOne } from './store';
 import type {
   Candidate,
   CoverageReport,
@@ -264,7 +264,7 @@ export class RoundService {
       memberIds: [...g.memberIds],
     }));
     const interests = new Map(eligible.map((p) => [p.participantId, p.interestsGoals]));
-    const plusOnes: Array<{ groupId: string; participantId: string; budgetCap: number }> = [];
+    const plusOnes: PlusOne[] = [];
     const missed: PoolEntry[] = [];
     const notPlaced: NotPlaced[] = [];
 
@@ -290,6 +290,11 @@ export class RoundService {
           groupId: target.groupId,
           participantId: person.participantId,
           budgetCap: target.budgetCap,
+          // U4 may approve the group before this round commits: then the person is not placed.
+          ifClosed: {
+            missed: { ...entry, status: 'not_this_round' },
+            notPlaced: { ...this.who(person), reason: 'no_group_fits', status: 'not_this_round' },
+          },
         });
         placed.add(person.participantId);
         continue;
@@ -310,7 +315,7 @@ export class RoundService {
       batches: grouping.batches,
       fallbackBatches: grouping.fallbackBatches,
     };
-    const groups = await store.commitRound({
+    const { groups, report: saved } = await store.commitRound({
       roundId,
       city,
       newGroups,
@@ -336,7 +341,7 @@ export class RoundService {
         ctx,
       );
     }
-    return { roundId, groups, report };
+    return { roundId, groups, report: saved };
   }
 
   /** Last line of FR6.7: a group that is unknown, repeated or breaks a filter is never saved. */

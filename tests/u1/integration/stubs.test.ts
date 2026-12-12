@@ -3,8 +3,8 @@ import { prisma } from '@/lib/db';
 import { PrismaAgentStore } from '@/modules/agent-gateway/prisma-store';
 import { PrismaIdentityRepository, slotToRow, toParticipant } from '@/modules/identity/repository';
 import { PrismaMatchingStore } from '@/modules/matching/prisma-store';
-import { PrismaTicketStubStore } from '@/stubs/ticket-stub';
-import { PrismaVenueLookup } from '@/stubs/venue-lookup-stub';
+import { PrismaMeetingsStore } from '@/modules/meetings/prisma-store';
+import { PrismaVenueLookup } from '@/modules/meetings/venues';
 import { stubsBehaviour } from '../suites/stubs-suite';
 
 describe('Skeleton stubs on real Postgres (W3, W4)', () => {
@@ -12,7 +12,7 @@ describe('Skeleton stubs on real Postgres (W3, W4)', () => {
     identityRepo: new PrismaIdentityRepository(prisma),
     matchingStore: new PrismaMatchingStore(prisma),
     venueLookup: new PrismaVenueLookup(prisma),
-    ticketStore: new PrismaTicketStubStore(prisma),
+    ticketStore: new PrismaMeetingsStore(prisma),
     agentStore: new PrismaAgentStore(prisma),
     addParticipant: async ({ freeSlots, participantId: _id, createdAt: _c, ...fields }) =>
       toParticipant(

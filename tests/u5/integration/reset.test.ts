@@ -51,10 +51,10 @@ it('starts the Madrid round on Alex’s profile completion and creates an approv
   });
   const group = await prisma.matchGroup.findFirstOrThrow({
     where: { memberIds: { has: participantId } },
-    include: { tickets: true },
+    include: { ticket: true },
   });
   expect(group.sharedSlot).toBe('weekday_evening');
-  expect(group.tickets).toHaveLength(1);
+  expect(group.ticket).not.toBeNull();
   expect(
     await prisma.venue.count({
       where: { city: 'Madrid', pricePerPerson: { lte: group.budgetCap } },

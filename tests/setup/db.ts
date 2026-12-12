@@ -3,6 +3,7 @@
  * Needs TEST_DATABASE_URL (Postgres 16 from docker-compose.test.yml, port 5433).
  */
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { loadTestEnvFile } from './load-env';
 
 export function requireTestDatabaseUrl(): string {
@@ -19,7 +20,12 @@ export function requireTestDatabaseUrl(): string {
 
 export default function setup(): void {
   const url = requireTestDatabaseUrl();
-  execFileSync('npx', ['prisma', 'migrate', 'reset', '--force', '--skip-seed'], {
+  // Run the Prisma CLI through node itself: `npx` is `npx.cmd` on Windows and cannot be spawned
+  // without a shell.
+  const prismaCli = fileURLToPath(
+    new URL('../../node_modules/prisma/build/index.js', import.meta.url),
+  );
+  execFileSync(process.execPath, [prismaCli, 'migrate', 'reset', '--force', '--skip-seed'], {
     stdio: 'inherit',
     env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
   });

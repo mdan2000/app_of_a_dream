@@ -4,6 +4,7 @@ import type {
   CoverageReport,
   GroupStatus,
   NewGroup,
+  NotPlaced,
   PoolEntry,
   RoundRecord,
   RoundStatus,
@@ -25,8 +26,12 @@ export interface RoundCommit {
   city: City;
   /** Saved as pending groups of this round. */
   newGroups: NewGroup[];
-  /** FR6.4 +1: a person added to an existing pending group, with the group's new cap. */
-  plusOnes: Array<{ groupId: string; participantId: string; budgetCap: number }>;
+  /**
+   * FR6.4 +1: a person added to an existing pending group, with the group's new cap. If U4
+   * approved (or cancelled) the group's ticket since the round read it, the +1 is skipped and
+   * `ifClosed` applies instead: the person stays in the pool and is reported as not placed.
+   */
+  plusOnes: PlusOne[];
   /** People placed this round: they leave the pool. */
   placedIds: string[];
   /** People not placed: their pool entries after this round. */
@@ -34,11 +39,41 @@ export interface RoundCommit {
   report: CoverageReport;
 }
 
+export interface PlusOne {
+  groupId: string;
+  participantId: string;
+  budgetCap: number;
+  ifClosed: { missed: PoolEntry; notPlaced: NotPlaced };
+}
+
+/** What was actually saved: the new groups and the report after any skipped +1. */
+export interface RoundCommitResult {
+  groups: StoredGroup[];
+  report: CoverageReport;
+}
+
+/** Turns +1s into groups that closed meanwhile back into "not placed" (FR6.4, C3). */
+export function withoutClosedPlusOnes(commit: RoundCommit, closed: PlusOne[]): RoundCommit {
+  if (closed.length === 0) return commit;
+  const skipped = new Set(closed.map((p) => p.participantId));
+  return {
+    ...commit,
+    plusOnes: commit.plusOnes.filter((p) => !closed.includes(p)),
+    placedIds: commit.placedIds.filter((id) => !skipped.has(id)),
+    missed: [...commit.missed, ...closed.map((p) => p.ifClosed.missed)],
+    report: {
+      ...commit.report,
+      placed: commit.report.placed - skipped.size,
+      notPlaced: [...commit.report.notPlaced, ...closed.map((p) => p.ifClosed.notPlaced)],
+    },
+  };
+}
+
 export interface MatchingStore {
   /** Claims the city's running lock; null when a round is already running there (AC4.1.2). */
   startRound(input: StartRoundInput): Promise<string | null>;
-  /** Saves the round's groups, +1s, pool changes and coverage report; returns the new groups. */
-  commitRound(commit: RoundCommit): Promise<StoredGroup[]>;
+  /** Saves the round's groups, +1s, pool changes and coverage report in one transaction. */
+  commitRound(commit: RoundCommit): Promise<RoundCommitResult>;
   finishRound(roundId: string, at: Date): Promise<void>;
   failRound(roundId: string, at: Date): Promise<void>;
   /** C3 recovery: pending groups in the city with no ticket become cancelled; their members. */

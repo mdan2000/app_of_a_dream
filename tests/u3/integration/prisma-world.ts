@@ -2,7 +2,7 @@ import { prisma } from '@/lib/db';
 import { slotToRow, toParticipant } from '@/modules/identity/repository';
 import { PrismaIdentityRepository } from '@/modules/identity/repository';
 import { PrismaMatchingStore, toStoredGroup } from '@/modules/matching/prisma-store';
-import { PrismaVenueLookup } from '@/stubs/venue-lookup-stub';
+import { PrismaVenueLookup } from '@/modules/meetings/venues';
 import type { MatchingWorld } from '../suites/world';
 
 /** The U3 suites' world on the real test Postgres (tables truncated before each test). */
