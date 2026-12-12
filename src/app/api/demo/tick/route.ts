@@ -1,9 +1,9 @@
 /** Demo only: advance the run by one step (POST) and read the run and its timeline (both). */
 import { json, withRequest } from '@/lib/http';
-import { demoMode } from '@/modules/demo/config';
+import { readCookie } from '@/lib/session';
+import { DEMO_COOKIE, demoKeyMatches, demoMode } from '@/modules/demo/config';
 import { tick } from '@/modules/demo/driver';
 import { latestRun, listEvents, type Run } from '@/modules/demo/store';
-import { services } from '@/stubs/register';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,13 +18,15 @@ async function view(run: Run | null): Promise<Response> {
 }
 
 export const GET = withRequest(async (ctx) => {
-  if (!demoMode()) return json({ error: 'not_found' }, { status: 404 });
-  services().identity.requireApprover(ctx.session);
+  if (!demoMode() || !demoKeyMatches(readCookie(ctx.request.headers.get('cookie'), DEMO_COOKIE))) {
+    return json({ error: 'not_found' }, { status: 404 });
+  }
   return view(await latestRun());
 });
 
 export const POST = withRequest(async (ctx) => {
-  if (!demoMode()) return json({ error: 'not_found' }, { status: 404 });
-  services().identity.requireApprover(ctx.session);
+  if (!demoMode() || !demoKeyMatches(readCookie(ctx.request.headers.get('cookie'), DEMO_COOKIE))) {
+    return json({ error: 'not_found' }, { status: 404 });
+  }
   return view(await tick());
 });
