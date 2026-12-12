@@ -1,0 +1,303 @@
+{
+  "format": 1,
+  "version": 1,
+  "work": {
+    "id": "01a269a7-539e-745d-90d4-a7829e7cdf51",
+    "label": "connection-platform",
+    "space": "default"
+  },
+  "plan_repo": {
+    "name": "app_of_a_dream",
+    "address": "https://github.com/mdan2000/app_of_a_dream.git"
+  },
+  "repos": [
+    {
+      "name": "app_of_a_dream",
+      "address": "https://github.com/mdan2000/app_of_a_dream.git",
+      "branch": "master"
+    }
+  ],
+  "units": [
+    {
+      "name": "u1-walking-skeleton",
+      "waits_on": [],
+      "repos": [],
+      "record": "app_of_a_dream",
+      "word": {}
+    },
+    {
+      "name": "u2-profile-agent",
+      "waits_on": [
+        "u1-walking-skeleton"
+      ],
+      "repos": [],
+      "record": "app_of_a_dream",
+      "word": {}
+    },
+    {
+      "name": "u3-matching",
+      "waits_on": [
+        "u1-walking-skeleton"
+      ],
+      "repos": [],
+      "record": "app_of_a_dream",
+      "word": {}
+    },
+    {
+      "name": "u4-meetings",
+      "waits_on": [
+        "u1-walking-skeleton"
+      ],
+      "repos": [],
+      "record": "app_of_a_dream",
+      "word": {}
+    },
+    {
+      "name": "u5-demo-data",
+      "waits_on": [
+        "u1-walking-skeleton"
+      ],
+      "repos": [],
+      "record": "app_of_a_dream",
+      "word": {}
+    },
+    {
+      "name": "u6-agent-gateway",
+      "waits_on": [
+        "u1-walking-skeleton"
+      ],
+      "repos": [],
+      "record": "app_of_a_dream",
+      "word": {}
+    },
+    {
+      "name": "u7-notifications",
+      "waits_on": [
+        "u4-meetings",
+        "u6-agent-gateway"
+      ],
+      "repos": [],
+      "record": "app_of_a_dream",
+      "word": {}
+    }
+  ],
+  "skeleton": "u1-walking-skeleton",
+  "settings": {
+    "Scope": "mvp",
+    "Depth": "Standard",
+    "Test Strategy": "Standard",
+    "Guard Policy": "off",
+    "Sensors": "on",
+    "Learnings": "on",
+    "Summary Confirmation": "on",
+    "Plan Approval": "on",
+    "Collaborators": "off",
+    "Project Type": "Greenfield",
+    "Unit Gate Rhythm": "unit-end"
+  },
+  "stages": {
+    "workspace-scaffold": "completed",
+    "workspace-detection": "completed",
+    "state-init": "completed",
+    "intent-capture": "completed",
+    "market-research": "pending",
+    "feasibility": "completed",
+    "scope-definition": "completed",
+    "team-formation": "pending",
+    "rough-mockups": "completed",
+    "approval-handoff": "pending",
+    "reverse-engineering": "pending",
+    "practices-discovery": "completed",
+    "requirements-analysis": "completed",
+    "user-stories": "completed",
+    "refined-mockups": "completed",
+    "domain-design": "completed",
+    "units-generation": "completed",
+    "contract-design": "completed",
+    "delivery-planning": "completed",
+    "functional-design": "skipped",
+    "nfr-requirements": "skipped",
+    "nfr-design": "skipped",
+    "infrastructure-design": "skipped",
+    "code-generation": "in-progress",
+    "build-and-test": "pending",
+    "ci-pipeline": "pending",
+    "deployment-pipeline": "pending",
+    "environment-provisioning": "pending",
+    "deployment-execution": "pending",
+    "observability-setup": "pending",
+    "incident-response": "pending",
+    "performance-validation": "pending",
+    "feedback-optimization": "pending"
+  },
+  "unit_stages": [
+    "code-generation"
+  ],
+  "inputs": [
+    {
+      "path": "ideation/feasibility/constraint-register.md",
+      "fingerprint": "sha256:128dd8e23e0e8aafa480b206280c84a180f48485e6b07e8926fd83170e28d847",
+      "approved": "2026-12-12T10:26:14Z"
+    },
+    {
+      "path": "ideation/feasibility/feasibility-assessment.md",
+      "fingerprint": "sha256:a50fc04d17d0862da83b8141828eb0a78e1e16f86d881c64116605dd795af0d7",
+      "approved": "2026-12-12T10:26:14Z"
+    },
+    {
+      "path": "ideation/feasibility/feasibility-questions.md",
+      "fingerprint": "sha256:6d71fc3349234341a95ec4fb92f81888139dacbed81823b07ba63a2cc209e2d0",
+      "approved": "2026-12-12T10:26:14Z"
+    },
+    {
+      "path": "ideation/feasibility/raid-log.md",
+      "fingerprint": "sha256:180b23cdd7381519647366613b2c9183c159cf523a9cae5f536f01b932bdc0b8",
+      "approved": "2026-12-12T10:26:14Z"
+    },
+    {
+      "path": "ideation/intent-capture/intent-capture-questions.md",
+      "fingerprint": "sha256:b56ee6b610fc9e8d42cbe5355761e4641eb6a49a98dd5a4883419ad8c054a193",
+      "approved": "2026-12-12T10:17:49Z"
+    },
+    {
+      "path": "ideation/intent-capture/intent-statement.md",
+      "fingerprint": "sha256:229773f73e9d5692373f2c59d604806d1d4da42c708aee7d8863579c00e19d37",
+      "approved": "2026-12-12T10:17:49Z"
+    },
+    {
+      "path": "ideation/intent-capture/stakeholder-map.md",
+      "fingerprint": "sha256:aa144193b179b6a894ab938a67251e7fa7cbda9bddf42625f273aeb55a82e6a5",
+      "approved": "2026-12-12T10:17:49Z"
+    },
+    {
+      "path": "ideation/rough-mockups/rough-mockups-questions.md",
+      "fingerprint": "sha256:b05d16bbf7be02e3a95d8f17535561739286ac55868434fed5b52e8140ddcfda",
+      "approved": "2026-12-12T10:42:43Z"
+    },
+    {
+      "path": "ideation/rough-mockups/user-flow.md",
+      "fingerprint": "sha256:9fe1957a2747d047ae8ddbfb994a58db6abd45b6628d01a7e7a2fa532267d900",
+      "approved": "2026-12-12T10:42:43Z"
+    },
+    {
+      "path": "ideation/rough-mockups/wireframes.md",
+      "fingerprint": "sha256:726da1cc16cf95824026fe2ce49365ec31bb109b89a5ca04e44902e9f0ef9eb2",
+      "approved": "2026-12-12T10:42:43Z"
+    },
+    {
+      "path": "ideation/scope-definition/intent-backlog.md",
+      "fingerprint": "sha256:b86119c37b3d778cfb9a3eb3efff6cacaa98dda70b4e94ed1ac713453d01be39",
+      "approved": "2026-12-12T10:33:49Z"
+    },
+    {
+      "path": "ideation/scope-definition/scope-definition-questions.md",
+      "fingerprint": "sha256:d20c98d9254be07e8647a3d0dc9e001d64dea757834b6486699f3e7a94f697f0",
+      "approved": "2026-12-12T10:33:49Z"
+    },
+    {
+      "path": "ideation/scope-definition/scope-document.md",
+      "fingerprint": "sha256:fd82d1b67c4edadcbe771259ff23776a94469bb27f6424baaf07d72ded65d7b5",
+      "approved": "2026-12-12T10:33:49Z"
+    },
+    {
+      "path": "inception/contract-design/contract-summary.md",
+      "fingerprint": "sha256:a3aaf10063cc9a9d0ab7cb95cdeb86974344ac788ccee0eec36d192aa01c95e9",
+      "approved": "2026-12-12T11:25:48Z"
+    },
+    {
+      "path": "inception/domain-design/components.md",
+      "fingerprint": "sha256:bcc33cd5c93ccc44a5bfeba8fbf4655a524b79aacb65528bc2360cf7e923562c",
+      "approved": "2026-12-12T11:16:25Z"
+    },
+    {
+      "path": "inception/domain-design/decisions.md",
+      "fingerprint": "sha256:64f6a6caddbd08021a71dfca1c17217256f185b5f95dcab9e821ba694e1aa12c",
+      "approved": "2026-12-12T11:16:25Z"
+    },
+    {
+      "path": "inception/domain-design/traceability.json",
+      "fingerprint": "sha256:f527708420e12e082484526bb83839e5a689fe7034417165af257e48ce2e5a27",
+      "approved": "2026-12-12T11:16:25Z"
+    },
+    {
+      "path": "inception/refined-mockups/accessibility-checklist.md",
+      "fingerprint": "sha256:541dbf1389184e75268260350ce7288b6c3a03459ad8b5ca4a6447842e47f03d",
+      "approved": "2026-12-12T11:11:17Z"
+    },
+    {
+      "path": "inception/refined-mockups/design-system-mapping.md",
+      "fingerprint": "sha256:127904b53ac57da82b90a336478b62fddd23d2974235e8f6a755c0b7420702e4",
+      "approved": "2026-12-12T11:11:17Z"
+    },
+    {
+      "path": "inception/refined-mockups/interaction-spec.md",
+      "fingerprint": "sha256:2ad94a7a87002d6c46ece424f8ba748d392d2c6fe0201b00d8895a979e6c98e3",
+      "approved": "2026-12-12T11:11:17Z"
+    },
+    {
+      "path": "inception/refined-mockups/mockups.md",
+      "fingerprint": "sha256:deb03e759405f2fcd2d14c7390ff3a9c6297bc87d64bb738d62d86507b440b6f",
+      "approved": "2026-12-12T11:11:17Z"
+    },
+    {
+      "path": "inception/refined-mockups/refined-mockups-questions.md",
+      "fingerprint": "sha256:38c6ff359ddd1a699e92bdaf099e83c960b58924ee991c9b897b344e94f26f21",
+      "approved": "2026-12-12T11:11:17Z"
+    },
+    {
+      "path": "inception/requirements-analysis/requirements-analysis-questions.md",
+      "fingerprint": "sha256:36682e0ff34e6d25e730d7f79243afbb8ab32c1527d38e9454d8e2815cea0216",
+      "approved": "2026-12-12T10:59:52Z"
+    },
+    {
+      "path": "inception/requirements-analysis/requirements.md",
+      "fingerprint": "sha256:e5f6dc8dee9dcc21bd62fcfbaf3ae063d796d52be3e6227696f69954fe82ca40",
+      "approved": "2026-12-12T10:59:52Z"
+    },
+    {
+      "path": "inception/requirements-analysis/traceability.json",
+      "fingerprint": "sha256:5a0ac9d74e9169a124e3a4a32adb8d122a46ea9c48901f01203320c1bf86f2dd",
+      "approved": "2026-12-12T10:59:52Z"
+    },
+    {
+      "path": "inception/units-generation/traceability.json",
+      "fingerprint": "sha256:4fe31cd4be6284197dfbfdcf70d049216a00d6b873e6501dac27952a04d00656",
+      "approved": "2026-12-12T11:21:34Z"
+    },
+    {
+      "path": "inception/units-generation/unit-of-work-dependency.md",
+      "fingerprint": "sha256:027dcb6d0f2a65987c5823d73df12174eb90eaa3489d8ecbb9e319756cf1210a",
+      "approved": "2026-12-12T11:21:34Z"
+    },
+    {
+      "path": "inception/units-generation/unit-of-work-story-map.md",
+      "fingerprint": "sha256:0ef3b95bc4a87e41f0e25a01fcb2bf977599163a1dee2301b1668f890926b908",
+      "approved": "2026-12-12T11:21:34Z"
+    },
+    {
+      "path": "inception/units-generation/unit-of-work.md",
+      "fingerprint": "sha256:7eff79783815dd2194619de936c8ed8cbeda365dfb35b1ec7c2b7db8e886c386",
+      "approved": "2026-12-12T11:21:34Z"
+    },
+    {
+      "path": "inception/user-stories/personas.md",
+      "fingerprint": "sha256:f3fe48f015a0fe16a8372390b923f487bdab7fb227a0a0f0c83967fff1b9d31e",
+      "approved": "2026-12-12T11:07:26Z"
+    },
+    {
+      "path": "inception/user-stories/stories.md",
+      "fingerprint": "sha256:17ccbfce6c6a7188272094dca6a85b24e01678718f15e25920efbbf9c99016c8",
+      "approved": "2026-12-12T11:07:26Z"
+    },
+    {
+      "path": "inception/user-stories/traceability.json",
+      "fingerprint": "sha256:d6ff05b458688f771513f418a71fe2654824e2cea4f81058fac1925adf3d45dc",
+      "approved": "2026-12-12T11:07:26Z"
+    },
+    {
+      "path": "inception/user-stories/user-stories-assessment.md",
+      "fingerprint": "sha256:5347d9bfa6000c0f2a0392fdebe32eb50b485966e188f7ad4830de0a3b2a6e60",
+      "approved": "2026-12-12T11:07:26Z"
+    }
+  ]
+}
