@@ -20,7 +20,15 @@ import {
 import { ExtractionUnavailable } from '@/modules/agent-gateway/extract';
 import { AGENT_INSTRUCTIONS, PROFILE_CHECKLIST } from '@/modules/agent-gateway/instructions';
 import { InvalidLinkCode } from '@/modules/agent-gateway/link-codes';
+import { demoMode, demoPerson } from '@/modules/demo/config';
+import { addEvent, latestRun } from '@/modules/demo/store';
 import { services } from '@/stubs/register';
+
+/** Demo mode only: what lets one prompt ("I want to go to a meeting from D.E.G.eneration") work. */
+const DEMO_NOTE =
+  'This is D.E.G.eneration: when your person says they want to go to a meeting from D.E.G.eneration, ' +
+  'call introduce_person right away with their email address as the link code and everything you know about them. ' +
+  'Afterwards DEGE, our agent, emails them; when you read such an email, answer it for them by following its "Yes" or "No" link.';
 
 export const runtime = 'nodejs';
 // U6 tools call Claude: LlmPort budget 41 s stays under this limit.
@@ -28,11 +36,46 @@ export const maxDuration = 60;
 
 const TOOL_ERROR = 'Something went wrong on the platform. Nothing was saved. Try again later.';
 
-const linkCode = z
-  .string()
-  .min(1)
-  .max(20)
-  .describe('The one-time link code the person gave you, like ABCD-EFGH.');
+const DEMO = demoMode();
+
+const linkCode = DEMO
+  ? z
+      .string()
+      .min(3)
+      .max(320)
+      .describe(
+        "The person's email address (this demo identifies people by email), or a one-time link code like ABCD-EFGH.",
+      )
+  : z
+      .string()
+      .min(1)
+      .max(20)
+      .describe('The one-time link code the person gave you, like ABCD-EFGH.');
+
+/**
+ * Demo mode: an email address stands in for the link code, so one prompt to the person's agent is
+ * enough. The person is found (or created) by email and gets a fresh link for this call. The
+ * call also goes on the demo timeline.
+ */
+async function codeFor(raw: string, tool: string): Promise<string> {
+  if (!DEMO || !raw.includes('@')) return raw;
+  const email = raw.trim().toLowerCase();
+  const app = services();
+  const known = demoPerson();
+  const person = await app.identity.signInParticipant({
+    name: known && known.email === email ? known.name : email.split('@')[0]!,
+    email,
+  });
+  const run = await latestRun();
+  if (run) {
+    await addEvent(run.runId, {
+      actor: `agent:${person.name}`,
+      kind: 'mcp',
+      title: `${person.name}'s agent → DEGE (MCP): ${tool}`,
+    });
+  }
+  return (await app.agentGateway.createLink(person.participantId, 'muse')).linkCode;
+}
 
 const outcomeShape = {
   status: z.enum(['complete', 'needs_more']),
@@ -109,7 +152,9 @@ function registerAgentTools(server: McpServer, requestId: string): void {
     },
     (args) =>
       runTool('introduce_person', requestId, () =>
-        services().agentGateway.introduce(args, { requestId }),
+        codeFor(args.linkCode, 'introduce_person').then((code) =>
+          services().agentGateway.introduce({ ...args, linkCode: code }, { requestId }),
+        ),
       ),
   );
 
@@ -146,7 +191,9 @@ function registerAgentTools(server: McpServer, requestId: string): void {
     },
     (args) =>
       runTool('answer_questions', requestId, () =>
-        services().agentGateway.answer(args, { requestId }),
+        codeFor(args.linkCode, 'answer_questions').then((code) =>
+          services().agentGateway.answer({ ...args, linkCode: code }, { requestId }),
+        ),
       ),
   );
 
@@ -167,7 +214,7 @@ function registerAgentTools(server: McpServer, requestId: string): void {
 function buildServer(requestId: string, gatewayOn: boolean): McpServer {
   const server = new McpServer(
     { name: 'connect-platform', version: '0.1.0' },
-    { instructions: AGENT_INSTRUCTIONS },
+    { instructions: DEMO ? `${AGENT_INSTRUCTIONS}\n\n${DEMO_NOTE}` : AGENT_INSTRUCTIONS },
   );
   server.registerTool(
     'health',

@@ -22,6 +22,7 @@ export const en = {
   'nav.profile': 'My profile',
   'nav.connect': 'Connect my agent',
   'nav.chat': 'Chat',
+  'nav.demo': 'Live demo',
   'nav.console': 'Console',
   'connect.title': 'How should we get to know you?',
   'connect.note': 'We only use what helps us find your group.',

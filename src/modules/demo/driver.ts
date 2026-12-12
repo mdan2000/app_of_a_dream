@@ -1,0 +1,526 @@
+/**
+ * The demo story, one step per tick. The control room calls tick() every ~2 s; each call does at
+ * most one step and saves where it stopped, so it fits Vercel's short functions and survives a
+ * reload. The steps:
+ *
+ *   await_profile  the person's own agent (Muse) fills their profile over MCP
+ *   matching       DEGE adds the city's people and groups everyone (Claude)
+ *   booking        DEGE picks a place and asks the place's agent (mocked)
+ *   venue_reply    the place confirms; DEGE books it and emails the group
+ *   deciding       every agent answers each email; a change sends a new email to the rest
+ *   confirmed      everyone left said yes: the final email, the headcount to the place
+ *   meeting        the meeting happens (fast-forwarded)
+ */
+import type { Slot as PrismaSlot } from '@prisma/client';
+import type { City } from '@/contracts/identity';
+import { getLlm } from '@/lib/llm/port';
+import { runtimeConfig } from '@/lib/config';
+import { prisma, withDb } from '@/lib/db';
+import { log } from '@/lib/log';
+import { notificationsConfig } from '@/modules/notifications/config';
+import { services } from '@/stubs/register';
+import { signAnswer } from './answer-links';
+import { decide } from './agents';
+import { demoPerson, personWaitMs } from './config';
+import { demoEmail, emailText, type EmailKind, type MeetingDetails } from './emails';
+import { personaFor, SIM_PEOPLE, SIM_SLOTS, type Role } from './people';
+import { addEvent, claimRun, latestRun, saveRun, type Run, type RunData, type Step } from './store';
+
+export const STEP_PAUSE_MS = 2_500;
+const VENUE_THINK_MS = 3_000;
+
+interface Member {
+  participantId: string;
+  name: string;
+  email: string;
+  isSimulated: boolean;
+  invitationId: string;
+  response: 'yes' | 'no' | null;
+}
+
+function appOrigin(): string {
+  return (process.env.APP_ORIGIN ?? 'http://localhost:3000').replace(/\/+$/, '');
+}
+
+function whenText(date: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    dateStyle: 'full',
+    timeStyle: 'short',
+    timeZone: 'Europe/Madrid',
+  }).format(date);
+}
+
+async function members(ticketId: string): Promise<Member[]> {
+  const rows = await withDb(() =>
+    prisma.invitation.findMany({
+      where: { ticketId },
+      include: { participant: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+  );
+  return rows.map((r) => ({
+    participantId: r.participantId,
+    name: r.participant.name,
+    email: r.participant.email,
+    isSimulated: r.participant.isSimulated,
+    invitationId: r.invitationId,
+    response: (r.removedAt ? 'no' : r.response) as Member['response'],
+  }));
+}
+
+async function meetingDetails(ticketId: string): Promise<MeetingDetails> {
+  const ticket = await withDb(() =>
+    prisma.meetingTicket.findUniqueOrThrow({
+      where: { ticketId },
+      include: { venue: true, group: true },
+    }),
+  );
+  const venue = ticket.venue!;
+  return {
+    when: whenText(ticket.group.slotDateTime),
+    venueName: venue.name,
+    address: venue.address,
+    mapUrl:
+      venue.mapUrl ??
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address}`)}`,
+    pricePerPerson: venue.pricePerPerson,
+  };
+}
+
+/** Everyone who has not said no in an earlier round (this round's "no" still gets the email). */
+function stillIn(all: Member[], data: RunData): Member[] {
+  const declined = new Set<string>();
+  for (let r = 0; r < data.round; r += 1) {
+    for (const [id, a] of Object.entries(data.answers[String(r)] ?? {}))
+      if (a === 'no') declined.add(id);
+  }
+  return all.filter((m) => !declined.has(m.participantId));
+}
+
+/** DEGE emails everyone still in: a real email to the real person, the inbox log for the rest. */
+async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[]): Promise<void> {
+  const data = run.data;
+  const meeting = await meetingDetails(data.ticketId!);
+  const recipients = stillIn(all, data);
+  const going = recipients.map((m) => m.name);
+  const secret = runtimeConfig().sessionSecret;
+  const { email: sender } = notificationsConfig();
+  for (const m of recipients) {
+    const link = (answer: 'yes' | 'no') =>
+      `${appOrigin()}/a/${signAnswer(
+        {
+          runId: run.runId,
+          invitationId: m.invitationId,
+          participantId: m.participantId,
+          answer,
+          round: data.round,
+        },
+        secret,
+      )}`;
+    const input = {
+      kind,
+      to: { email: m.email, name: m.name },
+      meeting,
+      going,
+      left,
+      links: kind === 'final' ? undefined : { yes: link('yes'), no: link('no') },
+    };
+    if (m.isSimulated) continue;
+    try {
+      await sender.send(demoEmail(input), { timeoutMs: 8_000 });
+      await addEvent(run.runId, {
+        actor: 'email',
+        kind: 'email',
+        title: `DEGE emailed ${m.name} (real inbox): ${demoEmail(input).subject}`,
+        body: emailText(input),
+      });
+    } catch (error) {
+      log.error('demo.email_failed', { detail: { error } });
+      await addEvent(run.runId, {
+        actor: 'system',
+        kind: 'error',
+        title: `The email to ${m.name} could not be sent; their agent can still answer in the app`,
+        body: emailText(input),
+      });
+    }
+  }
+  const sims = recipients.filter((m) => m.isSimulated).map((m) => m.name);
+  if (sims.length) {
+    await addEvent(run.runId, {
+      actor: 'email',
+      kind: 'email',
+      title: `DEGE emailed ${sims.join(', ')} (their agents' inboxes)`,
+      body: emailText({ kind, to: { email: '', name: sims[0]! }, meeting, going, left }),
+    });
+  }
+}
+
+function assignRoles(all: Member[]): RunData['roles'] {
+  const sims = all.filter((m) => m.isSimulated);
+  const roles: RunData['roles'] = {};
+  // Two can leave only if at least 3 stay, the minimum for a meeting.
+  const leavers = Math.max(0, Math.min(2, all.length - 3));
+  sims.forEach((m, i) => {
+    roles[m.participantId] =
+      i === 0 && leavers >= 1 ? 'decliner' : i === 1 && leavers >= 2 ? 'follower' : 'keen';
+  });
+  return roles;
+}
+
+// ---------------------------------------------------------------------------------------------
+
+async function stepAwaitProfile(run: Run): Promise<Step> {
+  const person = demoPerson();
+  const row = person
+    ? await withDb(() => prisma.participant.findUnique({ where: { email: person.email } }))
+    : null;
+  if (!row || row.profileStatus !== 'complete' || !row.city || row.city === 'Other')
+    return 'await_profile';
+  run.data.personId = row.participantId;
+  run.data.city = row.city;
+  await addEvent(run.runId, {
+    actor: `agent:${row.name}`,
+    kind: 'profile',
+    title: `${row.name}'s agent filled in the profile`,
+    body: [
+      `City: ${row.city}`,
+      `Interests: ${row.interestsGoals ?? '-'}`,
+      `Can help with: ${row.helpWith ?? '-'}`,
+      `Free: ${row.freeSlots.map((slot) => slot.replace('_', ' ')).join(', ')}`,
+      `Budget: ${row.budgetMax ?? '-'} EUR`,
+    ].join('\n'),
+  });
+  // The city's other people (simulated): free at every slot, so they can join the person.
+  await withDb(() =>
+    prisma.participant.createMany({
+      data: SIM_PEOPLE.map((p) => ({
+        name: p.name,
+        email: `${p.name
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[^a-z]/g, '')}@sim.degeneration.test`,
+        city: row.city!,
+        interestsGoals: p.interestsGoals,
+        helpWith: p.helpWith,
+        comfortLevel: 4,
+        preferredGroupSize: 'medium',
+        freeSlots: SIM_SLOTS.map((slot) => slot.replace('-', '_') as PrismaSlot),
+        budgetMax: 30,
+        invitationChannel: 'app',
+        profileSource: 'import',
+        profileStatus: 'complete',
+        isSimulated: true,
+        datasetTag: 'demo',
+      })),
+      skipDuplicates: true,
+    }),
+  );
+  await addEvent(run.runId, {
+    actor: 'dege',
+    kind: 'matching',
+    title: `DEGE is grouping ${SIM_PEOPLE.length + 1} people in ${row.city}`,
+    body: SIM_PEOPLE.map((p) => `${p.name}: ${p.interestsGoals}`).join('\n'),
+  });
+  return 'matching';
+}
+
+async function personTicket(personId: string) {
+  return withDb(() =>
+    prisma.meetingTicket.findFirst({
+      where: { status: 'pending', group: { memberIds: { has: personId } } },
+      include: { group: true },
+      orderBy: { createdAt: 'desc' },
+    }),
+  );
+}
+
+async function stepMatching(run: Run): Promise<Step> {
+  const personId = run.data.personId!;
+  let ticket = await personTicket(personId);
+  if (!ticket) {
+    const result = await services().matching.runRound(run.data.city as City, 'manual');
+    if (!result) return 'matching'; // a round is already running: look again next tick
+    ticket = await personTicket(personId);
+  }
+  if (!ticket) {
+    await addEvent(run.runId, {
+      actor: 'dege',
+      kind: 'error',
+      title: 'DEGE could not place the person in a group this round. Reset and try again.',
+    });
+    return 'failed';
+  }
+  const groups = await withDb(() =>
+    prisma.matchGroup.findMany({ where: { roundId: ticket!.group.roundId ?? undefined } }),
+  );
+  const names = new Map(
+    (
+      await withDb(() =>
+        prisma.participant.findMany({
+          where: { participantId: { in: groups.flatMap((g) => g.memberIds) } },
+          select: { participantId: true, name: true },
+        }),
+      )
+    ).map((p) => [p.participantId, p.name]),
+  );
+  for (const g of groups) {
+    await addEvent(run.runId, {
+      actor: 'dege',
+      kind: 'group',
+      title: `Group formed: ${g.memberIds.map((id) => names.get(id) ?? '?').join(', ')}`,
+      body: g.reason,
+    });
+  }
+  run.data.ticketId = ticket.ticketId;
+  return 'booking';
+}
+
+async function stepBooking(run: Run): Promise<Step> {
+  const ticket = await withDb(() =>
+    prisma.meetingTicket.findUniqueOrThrow({
+      where: { ticketId: run.data.ticketId! },
+      include: { group: true },
+    }),
+  );
+  const venues = await withDb(() =>
+    prisma.venue.findMany({
+      where: { city: ticket.group.city, pricePerPerson: { lte: ticket.group.budgetCap } },
+      orderBy: [{ pricePerPerson: 'desc' }, { name: 'asc' }],
+    }),
+  );
+  const venue = venues[0];
+  if (!venue) {
+    await addEvent(run.runId, {
+      actor: 'dege',
+      kind: 'error',
+      title: 'No place fits the group budget.',
+    });
+    return 'failed';
+  }
+  run.data.venueId = venue.venueId;
+  await addEvent(run.runId, {
+    actor: 'dege',
+    kind: 'venue',
+    title: `DEGE → ${venue.name}'s agent: booking request`,
+    body: `Hello ${venue.hostName}, could you host a table for ${ticket.group.memberIds.length} people on ${whenText(
+      ticket.group.slotDateTime,
+    )} for 2 hours? Budget up to ${ticket.group.budgetCap} EUR per person.`,
+  });
+  run.data.nextAt = Date.now() + VENUE_THINK_MS;
+  return 'venue_reply';
+}
+
+async function stepVenueReply(run: Run): Promise<Step> {
+  const venue = await withDb(() =>
+    prisma.venue.findUniqueOrThrow({ where: { venueId: run.data.venueId! } }),
+  );
+  await addEvent(run.runId, {
+    actor: 'venue',
+    kind: 'venue',
+    title: `${venue.name}'s agent → DEGE: confirmed`,
+    body: `Confirmed. ${venue.hostName} will welcome the group and keep a table for you. ${
+      venue.pricePerPerson === 0 ? 'Entry is free.' : `${venue.pricePerPerson} EUR per person.`
+    }`,
+  });
+  const result = await services().tickets.approveMeeting(run.data.ticketId!, venue.venueId);
+  if (result.status !== 'approved') {
+    await addEvent(run.runId, {
+      actor: 'dege',
+      kind: 'error',
+      title: `Booking failed: ${result.status}`,
+    });
+    return 'failed';
+  }
+  const all = await members(run.data.ticketId!);
+  run.data.roles = assignRoles(all);
+  run.data.round = 0;
+  run.data.answers = { '0': {} };
+  run.data.personDeadline = Date.now() + personWaitMs();
+  await addEvent(run.runId, {
+    actor: 'dege',
+    kind: 'booked',
+    title: `Booked ${venue.name}. No approver needed.`,
+  });
+  await sendRound(run, 'invite', all, []);
+  return 'deciding';
+}
+
+async function stepDeciding(run: Run): Promise<Step> {
+  const data = run.data;
+  const key = String(data.round);
+  const answers = (data.answers[key] ??= {});
+  const all = await members(data.ticketId!);
+  const current = stillIn(all, data);
+  const person = current.find((m) => m.participantId === data.personId);
+  const nameOf = (id: string) => all.find((m) => m.participantId === id)?.name ?? '?';
+
+  // The simulated agents still to answer this round, one per tick so the timeline reads well.
+  const next = current.find((m) => m.isSimulated && !answers[m.participantId]);
+  if (next) {
+    const role: Role = data.roles[next.participantId] ?? 'keen';
+    const declinerId = Object.keys(data.roles).find((id) => data.roles[id] === 'decliner') ?? null;
+    // What the email said: who was still coming when DEGE sent it (this round's answers come later).
+    const declinerGoing = declinerId ? current.some((m) => m.participantId === declinerId) : false;
+    const meeting = await meetingDetails(data.ticketId!);
+    const email = emailText({
+      kind: data.round === 0 ? 'invite' : 'update',
+      to: { email: '', name: next.name },
+      meeting,
+      going: current.map((m) => m.name),
+      left: [],
+    });
+    const decision = await decide(process.env.LLM_MODE === 'fake' ? null : getLlm(), {
+      name: next.name,
+      persona: personaFor(role, next.name, declinerId ? nameOf(declinerId) : null),
+      email,
+      role,
+      declinerGoing,
+    });
+    await services().tickets.respond(next.invitationId, next.participantId, decision.answer);
+    answers[next.participantId] = decision.answer;
+    await addEvent(run.runId, {
+      actor: `agent:${next.name}`,
+      kind: decision.answer === 'yes' ? 'yes' : 'no',
+      title: `${next.name}'s agent → DEGE: ${decision.answer === 'yes' ? "I'm in" : "can't go"}`,
+      body: decision.reason + (decision.scripted ? ' (scripted)' : ''),
+    });
+    return 'deciding';
+  }
+
+  // The real person: their agent answers through the email link (or in the app).
+  if (person && !answers[person.participantId]) {
+    if (Date.now() < (data.personDeadline ?? 0)) {
+      data.nextAt = Date.now() + 1_000;
+      return 'deciding';
+    }
+    answers[person.participantId] = 'yes';
+    await addEvent(run.runId, {
+      actor: 'system',
+      kind: 'wait',
+      title: `No answer from ${person.name}'s agent yet: DEGE keeps their place and carries on`,
+    });
+  }
+
+  if (person && answers[person.participantId] === 'no') {
+    await addEvent(run.runId, {
+      actor: 'dege',
+      kind: 'done',
+      title: `${person.name} can't go. DEGE will look for another group next round.`,
+    });
+    return 'done';
+  }
+
+  const left = current.filter((m) => answers[m.participantId] === 'no');
+  const ticket = await withDb(() =>
+    prisma.meetingTicket.findUniqueOrThrow({ where: { ticketId: data.ticketId! } }),
+  );
+  if (ticket.status === 'cancelled') {
+    await addEvent(run.runId, {
+      actor: 'dege',
+      kind: 'done',
+      title: 'Fewer than 3 people are left, so DEGE cancelled the meeting and told everyone.',
+    });
+    return 'done';
+  }
+  if (left.length > 0) {
+    data.round += 1;
+    data.answers[String(data.round)] = {};
+    data.personDeadline = Date.now() + personWaitMs();
+    await addEvent(run.runId, {
+      actor: 'dege',
+      kind: 'update',
+      title: `${left.map((m) => m.name).join(' and ')} cancelled. DEGE asks everyone else again.`,
+    });
+    await sendRound(
+      run,
+      'update',
+      all,
+      left.map((m) => m.name),
+    );
+    return 'deciding';
+  }
+  return 'confirmed';
+}
+
+async function stepConfirmed(run: Run): Promise<Step> {
+  const all = await members(run.data.ticketId!);
+  const going = stillIn(all, run.data);
+  const venue = await withDb(() =>
+    prisma.venue.findUniqueOrThrow({ where: { venueId: run.data.venueId! } }),
+  );
+  await addEvent(run.runId, {
+    actor: 'dege',
+    kind: 'confirmed',
+    title: `Everyone left is in: ${going.map((m) => m.name).join(', ')}`,
+  });
+  await addEvent(run.runId, {
+    actor: 'dege',
+    kind: 'venue',
+    title: `DEGE → ${venue.name}'s agent: final headcount ${going.length}`,
+    body: `Final headcount: ${going.length} people. Thank you, ${venue.hostName}!`,
+  });
+  await sendRound(run, 'final', all, []);
+  return 'meeting';
+}
+
+async function stepMeeting(run: Run): Promise<Step> {
+  const all = await members(run.data.ticketId!);
+  const going = stillIn(all, run.data);
+  const meeting = await meetingDetails(run.data.ticketId!);
+  await addEvent(run.runId, {
+    actor: 'system',
+    kind: 'meeting',
+    title: `⏩ ${meeting.when}: the meeting happened at ${meeting.venueName}`,
+    body: `${going.map((m) => m.name).join(', ')} met for 2 hours. The person sent one message to their agent; the agents did the rest.`,
+  });
+  return 'done';
+}
+
+const STEPS: Partial<Record<Step, (run: Run) => Promise<Step>>> = {
+  await_profile: stepAwaitProfile,
+  matching: stepMatching,
+  booking: stepBooking,
+  venue_reply: stepVenueReply,
+  deciding: stepDeciding,
+  confirmed: stepConfirmed,
+  meeting: stepMeeting,
+};
+
+/** Does the next step of the latest run, if it is due and no other tick holds it. */
+export async function tick(): Promise<Run | null> {
+  const run = await latestRun();
+  if (!run) return null;
+  const work = STEPS[run.step];
+  const now = Date.now();
+  if (!work || (run.data.nextAt && now < run.data.nextAt)) return run;
+  if (!(await claimRun(run, now))) return run;
+  // Answers that arrived through links meanwhile are in the row we claimed.
+  let step: Step = run.step;
+  try {
+    run.data.nextAt = undefined;
+    step = await work(run);
+    if (step !== run.step && run.data.nextAt === undefined)
+      run.data.nextAt = Date.now() + STEP_PAUSE_MS;
+    if (step === 'deciding' && run.step === 'deciding' && run.data.nextAt === undefined) {
+      run.data.nextAt = Date.now() + STEP_PAUSE_MS;
+    }
+  } catch (error) {
+    log.error('demo.step_failed', { detail: { step: run.step, error } });
+    await addEvent(run.runId, {
+      actor: 'system',
+      kind: 'error',
+      title: `Step "${run.step}" failed; it will be tried again`,
+      body: error instanceof Error ? error.message : String(error),
+    });
+    run.data.nextAt = Date.now() + STEP_PAUSE_MS;
+  }
+  // Re-read answers recorded by links during this tick, so they are not overwritten.
+  const fresh = await latestRun();
+  if (fresh && fresh.runId === run.runId) {
+    for (const [round, byPerson] of Object.entries(fresh.data.answers ?? {})) {
+      run.data.answers[round] = { ...byPerson, ...(run.data.answers[round] ?? {}) };
+    }
+  }
+  await saveRun(run.runId, step, run.data);
+  return { ...run, step };
+}

@@ -24,6 +24,7 @@ export const es: Record<MessageKey, string> = {
   'nav.profile': 'Mi perfil',
   'nav.connect': 'Conectar mi agente',
   'nav.chat': 'Chat',
+  'nav.demo': 'Demo en vivo',
   'nav.console': 'Consola',
   'connect.title': '¿Cómo quieres que te conozcamos?',
   'connect.note': 'Solo usamos lo que nos ayuda a encontrar tu grupo.',

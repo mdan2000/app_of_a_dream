@@ -3,7 +3,7 @@
  * can truncate in this order (reverse FK order) and then load the dataset.
  * A table that is listed but not yet created is added by its owning unit's migration.
  */
-export type UnitId = 'U1' | 'U2' | 'U3' | 'U4' | 'U5' | 'U6' | 'U7';
+export type UnitId = 'U1' | 'U2' | 'U3' | 'U4' | 'U5' | 'U6' | 'U7' | 'Demo';
 
 export interface RegisteredTable {
   readonly name: string;
@@ -16,6 +16,15 @@ export interface RegisteredTable {
 }
 
 export const tableRegistry: readonly RegisteredTable[] = [
+  // Demo mode only (DEMO_MODE=true): the scripted run and its timeline.
+  {
+    name: 'demo_event',
+    owner: 'Demo',
+    key: 'event_id',
+    references: ['demo_run'],
+    keptOnReset: false,
+  },
+  { name: 'demo_run', owner: 'Demo', key: 'run_id', references: [], keptOnReset: false },
   {
     name: 'delivery_record',
     owner: 'U7',

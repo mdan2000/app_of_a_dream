@@ -27,6 +27,9 @@ const NAV: Record<'participant' | 'approver', NavItem[]> = {
   approver: [{ id: 'console', href: '/approver', label: 'nav.console', match: '/approver' }],
 };
 
+/** Demo mode only: the control room. */
+const DEMO_ITEM: NavItem = { id: 'demo', href: '/demo', label: 'nav.demo', match: '/demo' };
+
 const HOME: Record<'participant' | 'approver', string> = {
   participant: '/me',
   approver: '/approver',
@@ -41,10 +44,10 @@ function isCurrent(item: NavItem, pathname: string): boolean {
  * App name (to the person's home), main navigation for the signed-in role, Sign out and the
  * EN | ES toggle, on every screen. Signed out: no navigation, the name leads to sign-in (S1).
  */
-export function AppHeader({ role = null }: { role?: Role }) {
+export function AppHeader({ role = null, demo = false }: { role?: Role; demo?: boolean }) {
   const { lang, setLang, t } = useI18n();
   const pathname = usePathname() ?? '/';
-  const items = role ? NAV[role] : [];
+  const items = role ? [...NAV[role], ...(demo && role === 'approver' ? [DEMO_ITEM] : [])] : [];
 
   const signOut = async () => {
     await fetch('/api/auth/sign-out', { method: 'POST' });
