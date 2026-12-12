@@ -65,6 +65,12 @@ enum InvitationResponse {
   no
 }
 
+// U4 — who cancelled a meeting: the approver, or the declines that left fewer than 3.
+enum CancelledBy {
+  approver
+  too_few
+}
+
 // U3 — match_group.status mirrors the ticket (C3); FR6.6 counts pending and approved groups.
 enum GroupStatus {
   pending
@@ -217,12 +223,14 @@ model PoolEntry {
 
 // U4 (stub columns) — W3 step 3, C8 tickets
 model MeetingTicket {
-  ticketId   String       @id @default(cuid()) @map("ticket_id")
-  groupId    String       @unique @map("group_id")
-  venueId    String?      @map("venue_id")
-  status     TicketStatus @default(pending)
-  createdAt  DateTime     @default(now()) @map("created_at")
-  approvedAt DateTime?    @map("approved_at")
+  ticketId    String       @id @default(cuid()) @map("ticket_id")
+  groupId     String       @unique @map("group_id")
+  venueId     String?      @map("venue_id")
+  status      TicketStatus @default(pending)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  approvedAt  DateTime?    @map("approved_at")
+  cancelledAt DateTime?    @map("cancelled_at")
+  cancelledBy CancelledBy? @map("cancelled_by")
 
   group       MatchGroup   @relation(fields: [groupId], references: [groupId])
   venue       Venue?       @relation(fields: [venueId], references: [venueId])
@@ -239,6 +247,10 @@ model Invitation {
   createdAt     DateTime            @default(now()) @map("created_at")
   response      InvitationResponse?
   respondedAt   DateTime?           @map("responded_at")
+  /// When the meeting's venue or time last changed for this invitation (S5 "Meeting updated").
+  updatedAt     DateTime?           @map("updated_at")
+  /// The approver removed this member; the answer is stored as "no" and cannot be changed.
+  removedAt     DateTime?           @map("removed_at")
 
   ticket      MeetingTicket @relation(fields: [ticketId], references: [ticketId])
   participant Participant   @relation(fields: [participantId], references: [participantId])

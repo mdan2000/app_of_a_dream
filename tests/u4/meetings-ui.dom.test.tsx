@@ -20,8 +20,17 @@ const invitation: InvitationView = {
   address: 'Calle de Atocha 10',
   city: 'Madrid',
   hostName: 'Lucía',
+  pricePerPerson: 0,
+  reason: 'You share evenings.',
   response: null,
   cancelled: false,
+  respondedAt: null,
+  updatedAt: null,
+  removed: false,
+  started: false,
+  updated: false,
+  durationMin: 120,
+  mapUrl: 'https://www.google.com/maps/search/?api=1&query=Biblioteca',
 };
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
 function mount(view: Partial<InvitationView> = {}, lang: 'en' | 'es' = 'en') {
@@ -58,7 +67,7 @@ it('sends yes for "I\'ll be there" and confirms; double click sends once', async
   );
 });
 
-it('"Can\'t go" shows the thank-you message and hides the answers', async () => {
+it('"Can\'t go" shows the thank-you message and only offers to rejoin (meetings plan step 2)', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn().mockResolvedValue(ok({ outcome: 'left', response: 'no', meetingCancelled: false })),
@@ -68,7 +77,8 @@ it('"Can\'t go" shows the thank-you message and hides the answers', async () => 
   expect(
     await screen.findByText("Thanks for telling us. We'll find you another group."),
   ).toBeTruthy();
-  expect(screen.queryByRole('button', { name: "I'll be there" })).toBeNull();
+  expect(screen.queryByRole('button', { name: "Can't go" })).toBeNull();
+  expect(screen.getByRole('button', { name: "I'll be there" })).toBeTruthy();
 });
 
 it('keeps the buttons and shows an alert when saving fails, then retries', async () => {
@@ -140,9 +150,10 @@ it('shows the city of the booked venue, not the participant profile', () => {
 it('resumes the earlier answer and speaks Spanish', () => {
   mount({ response: 'yes' }, 'es');
   expect(screen.getByText('¡Nos vemos allí!')).toBeTruthy();
-  // The answer cannot be undone: neither button is offered any more.
+  // After a yes only "Cancel my place" is offered (meetings plan step 2).
   expect(screen.queryByRole('button', { name: 'No puedo ir' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Allí estaré' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Cancelar mi plaza' })).toBeTruthy();
 });
 
 it('S7 lists approved meetings with attendance counts', () => {
@@ -164,14 +175,14 @@ it('S7 lists approved meetings with attendance counts', () => {
       <TicketList initialTickets={[approved]} />
     </I18nProvider>,
   );
+  // Nothing is pending, so S7 says so; approved meetings are under the Upcoming tab (plan step 3).
+  expect(screen.getByText('No meetings waiting. Matching runs automatically.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'Upcoming (1)' }));
   const row = screen.getByTestId('ticket-row-t9');
   expect(row.textContent).toContain('Biblioteca Café');
   expect(row.textContent).toContain('2 going');
   expect(row.textContent).toContain("1 can't go");
   expect(row.textContent).toContain('2 no answer');
-  // Nothing is pending, so S7 says so, with the approved section still below it.
-  expect(screen.getByText('No meetings waiting. Matching runs automatically.')).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Approved meetings (1)' })).toBeTruthy();
 });
 
 it('shows the S5 cancelled wording on a cancelled meeting', () => {
@@ -312,6 +323,7 @@ describe('S7 approve feedback', () => {
           <TicketList initialTickets={[approved]} />
         </I18nProvider>,
       );
+      fireEvent.click(screen.getByRole('tab', { name: 'Upcoming (1)' }));
       expect(screen.getByTestId('ticket-row-t1').textContent).toContain('4 no answer');
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5_100);

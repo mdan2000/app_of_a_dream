@@ -3,7 +3,7 @@
  * (tests/u3/unit/round-memory.test.ts) and the real-Postgres integration run
  * (tests/u3/integration/round.test.ts).
  */
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { EventMap } from '@/contracts/events';
 import type { City, Participant } from '@/contracts/identity';
 import { resetBus, subscribe } from '@/lib/events';
@@ -107,7 +107,7 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
     });
   });
 
-  it('never puts a person in two pending or approved groups (FR6.6, AC4.2.5)', async () => {
+  it('adds a grouped person to another group only at a time that does not overlap (FR6.6 as changed by the meetings plan)', async () => {
     await venue('Madrid');
     await people(6);
     const first = await rounds().runRound('Madrid', 'auto');
@@ -127,6 +127,93 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
       const live = (await groupOf(p.participantId)).filter((g) => g.status !== 'cancelled');
       expect(live).toHaveLength(1);
     }
+  });
+
+  describe('meetings plan step 6: up to 3 upcoming meetings, none overlapping', () => {
+    const live = async (participantId: string) =>
+      (await groupOf(participantId)).filter((g) => g.status !== 'cancelled');
+
+    it('places people already in a group into a second one at another time', async () => {
+      await venue('Madrid');
+      const six = await people(6, { freeSlots: ['weekday-evening', 'weekend-morning'] });
+      const first = await rounds().runRound('Madrid', 'auto');
+      // Earliest shared slot from Friday: Saturday morning.
+      expect(first!.groups[0]!.slotDateTime).toBe('2026-12-12T09:00:00.000Z');
+      const second = await rounds().runRound('Madrid', 'auto');
+      expect(second!.report).toMatchObject({ eligible: 6, placed: 6 });
+      expect(second!.groups[0]!.slotDateTime).toBe('2026-12-15T18:30:00.000Z');
+      // Both of their free times are taken now: nobody is left to place.
+      const third = await rounds().runRound('Madrid', 'auto');
+      expect(third!.report).toMatchObject({ eligible: 0, placed: 0 });
+      for (const p of six) {
+        const times = (await live(p.participantId)).map((g) => g.slotDateTime).sort();
+        expect(times).toEqual(['2026-12-12T09:00:00.000Z', '2026-12-15T18:30:00.000Z']);
+      }
+    });
+
+    it('stops at 3 upcoming or pending meetings per person', async () => {
+      await venue('Madrid');
+      const slots = ['weekday-morning', 'weekday-afternoon', 'weekday-evening', 'weekend-morning'];
+      const six = await people(6, { freeSlots: slots as Participant['freeSlots'] });
+      for (const placed of [6, 6, 6, 0]) {
+        const r = await rounds().runRound('Madrid', 'auto');
+        expect(r!.report.placed).toBe(placed);
+      }
+      for (const p of six) expect(await live(p.participantId)).toHaveLength(3);
+    });
+
+    it('a meeting ending exactly when the new one starts does not block it; a minute later does', async () => {
+      await venue('Madrid');
+      const three = await people(3);
+      const ids = three.map((p) => p.participantId);
+      // weekday-evening from Friday is Tuesday 18:30Z; this one ends at exactly 18:30Z.
+      const earlier = await world.addGroup({
+        memberIds: ids,
+        sharedSlot: 'weekday-afternoon',
+        slotDateTime: '2026-12-15T16:30:00.000Z',
+        status: 'approved',
+      });
+      const fits = await rounds().runRound('Madrid', 'manual');
+      expect(fits!.report).toMatchObject({ eligible: 3, placed: 3 });
+      expect(fits!.groups[0]!.slotDateTime).toBe('2026-12-15T18:30:00.000Z');
+
+      const others = await people(3);
+      await world.addGroup({
+        memberIds: others.map((p) => p.participantId),
+        sharedSlot: 'weekday-afternoon',
+        slotDateTime: '2026-12-15T16:31:00.000Z',
+        status: 'approved',
+      });
+      const blocked = await rounds().runRound('Madrid', 'manual');
+      expect(blocked!.report.placed).toBe(0);
+      for (const p of others) expect(await live(p.participantId)).toHaveLength(1);
+      expect(earlier).toEqual(expect.any(String));
+    });
+
+    it('someone already in a meeting is not waiting: never counted as missing a round or +1', async () => {
+      await venue('Madrid');
+      const lone = await person('Lone', { freeSlots: ['weekday-evening', 'weekend-morning'] });
+      const pair = await people(2, { freeSlots: ['weekend-afternoon'] });
+      const mine = await world.addGroup({
+        memberIds: [lone.participantId, ...pair.map((p) => p.participantId)],
+        sharedSlot: 'weekday-evening',
+        slotDateTime: '2026-12-15T18:30:00.000Z',
+      });
+      const trio = await people(3, { freeSlots: ['weekend-afternoon'] });
+      const open = await world.addGroup({
+        memberIds: trio.map((p) => p.participantId),
+        sharedSlot: 'weekend-morning',
+        slotDateTime: '2026-12-12T09:00:00.000Z',
+      });
+      for (let i = 0; i < 3; i += 1) {
+        const r = await rounds().runRound('Madrid', 'auto');
+        expect(r!.report.notPlaced.map((n) => n.participantId)).not.toContain(lone.participantId);
+      }
+      expect(await world.store.getPoolEntry(lone.participantId)).toBeNull();
+      const groups = await world.listGroups();
+      expect(groups.find((g) => g.groupId === mine)!.memberIds).toHaveLength(3);
+      expect(groups.find((g) => g.groupId === open)!.memberIds).toHaveLength(3);
+    });
   });
 
   it('runs one round at a time per city (AC4.1.2)', async () => {

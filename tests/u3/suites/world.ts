@@ -1,4 +1,4 @@
-import type { Participant } from '@/contracts/identity';
+import type { Participant, Slot } from '@/contracts/identity';
 import type { Venue, VenueLookup } from '@/contracts/venues';
 import type { IdentityRepository } from '@/modules/identity/repository';
 import type { MatchingStore } from '@/modules/matching/store';
@@ -17,4 +17,11 @@ export interface MatchingWorld {
   createTicket(groupId: string): Promise<void>;
   /** Every group, any status, oldest first. */
   listGroups(): Promise<StoredGroup[]>;
+  /** A live group with a ticket (as U3 + U4 would leave it), for the step 6 rules. */
+  addGroup(input: {
+    memberIds: string[];
+    sharedSlot: Slot;
+    slotDateTime: string;
+    status?: 'pending' | 'approved';
+  }): Promise<string>;
 }

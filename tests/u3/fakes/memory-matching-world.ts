@@ -19,5 +19,22 @@ export function memoryMatchingWorld(): MatchingWorld & { world: MemoryWorld } {
     addVenue: (venue) => world.addVenue(venue),
     createTicket: (groupId) => world.createTicketIfAbsent(groupId),
     listGroups: async () => world.groups.map(({ createdAt: _c, ...g }) => ({ ...g })),
+    addGroup: async ({ memberIds, sharedSlot, slotDateTime, status = 'pending' }) => {
+      const groupId = `added-${world.groups.length + 1}`;
+      world.groups.push({
+        groupId,
+        city: 'Madrid',
+        memberIds,
+        sharedSlot,
+        slotDateTime,
+        budgetCap: 10,
+        reason: 'Added by the test',
+        status,
+        roundId: null,
+        createdAt: new Date(),
+      });
+      await world.createTicketIfAbsent(groupId);
+      return groupId;
+    },
   };
 }

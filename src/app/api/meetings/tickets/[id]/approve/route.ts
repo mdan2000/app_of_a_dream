@@ -11,6 +11,9 @@ export const POST = withRequest<{ params: Promise<{ id: string }> }>(async (ctx,
   app.identity.requireApprover(ctx.session);
   const { id } = await params;
   const { venueId } = await parseBody(ctx.request, approveSchema);
-  const status = await app.tickets.approve(id, venueId, { requestId: ctx.requestId });
-  return json({ status });
+  const { status, removed } = await app.tickets.approveMeeting(id, venueId, {
+    requestId: ctx.requestId,
+  });
+  // Meetings plan step 6: name the members left out because of their other meetings.
+  return json(removed.length > 0 ? { status, removed } : { status });
 });

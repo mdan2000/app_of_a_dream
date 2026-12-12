@@ -109,10 +109,50 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
   await expect(page.getByTestId('invitation-where')).toContainText('Madrid');
   await expect(page.getByTestId('invitation-host')).not.toBeEmpty();
 
-  // U4: the answer is recorded and cannot be undone.
-  await page.getByRole('button', { name: "I'll be there" }).click();
+  // Meetings plan step 1: why we matched you, price, 2 hours, map and calendar.
+  await expect(page.getByTestId('invitation-reason')).not.toBeEmpty();
+  await expect(page.getByTestId('invitation-duration')).toHaveText('2 hours');
+  await expect(page.getByTestId('invitation-calendar')).toHaveAttribute('href', /calendar\.ics$/);
+
+  // U4 + meetings plan step 2: accept, then cancel the place (after confirming), then rejoin.
+  await page.getByTestId('invitation-accept').click();
   await expect(page.getByText('See you there!')).toBeVisible();
+  await expect(page.getByTestId('invitation-going')).toHaveText("You're going");
   await expect(page.getByRole('button', { name: "Can't go" })).toHaveCount(0);
+  await page.getByTestId('invitation-cancel-place').click();
+  await expect(page.getByRole('alertdialog')).toContainText('Cancel your place?');
+  await page.getByTestId('confirm-dialog-confirm').click();
+  await expect(
+    page.getByText("Thanks for telling us. We'll find you another group."),
+  ).toBeVisible();
+  await page.getByTestId('invitation-rejoin').click();
+  await expect(page.getByText('See you there!')).toBeVisible();
+
+  // Meetings plan steps 3-4: the approver finds it under Upcoming and cancels it.
+  const managerContext = await browser.newContext();
+  const manager = await managerContext.newPage();
+  await manager.goto('/');
+  await manager.getByTestId('sign-in-approver-toggle').click();
+  await manager.getByTestId('sign-in-email').fill(process.env.SEED_APPROVER_EMAIL!);
+  await manager.getByTestId('sign-in-password').fill(process.env.SEED_APPROVER_PASSWORD!);
+  await manager.getByTestId('sign-in-submit-approver').click();
+  await expect(manager).toHaveURL(/\/approver$/);
+  await manager.getByTestId('meetings-tab-upcoming').click();
+  const meeting = manager.locator('[data-testid^="ticket-row-"]', { hasText: 'Rafael' }).first();
+  await expect(meeting).toContainText('Madrid');
+  await meeting.locator('[data-testid^="meeting-cancel-"]').click();
+  await expect(manager.getByRole('alertdialog')).toContainText('Cancel this meeting?');
+  await manager.getByTestId('confirm-dialog-confirm').click();
+  await expect(manager.getByText('Meeting cancelled. Members were told.')).toBeVisible();
+  await managerContext.close();
+
+  // S6 and S5 now say the meeting was cancelled.
+  await page.reload();
+  await expect(page.getByText(/was cancelled/)).toBeVisible();
+  await page.goto('/me');
+  await expect(page.getByTestId('status-card')).toContainText('was cancelled', {
+    timeout: 15_000,
+  });
 });
 
 test('S3 Spanish short answers, invalid budget, other city and restored conversation', async ({

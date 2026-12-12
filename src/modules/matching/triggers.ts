@@ -25,6 +25,8 @@ export class MatchingTriggers {
     subscribe('member.released', (p, ctx) => this.onMemberReleased(p, ctx));
     subscribe('meeting.cancelled', (p, ctx) => this.onMeetingCancelled(p, ctx));
     subscribe('meeting.approved', (p, ctx) => this.onMeetingApproved(p, ctx));
+    subscribe('member.rejoined', (p, ctx) => this.onMemberRejoined(p, ctx));
+    subscribe('meeting.rescheduled', (p, ctx) => this.onMeetingRescheduled(p, ctx));
   }
 
   async onProfileCompleted(
@@ -61,6 +63,33 @@ export class MatchingTriggers {
     if (!(await store.groupedIds(group.city)).has(payload.participantId)) {
       await store.returnToPool([payload.participantId], group.city);
     }
+  }
+
+  /** A no -> yes rejoin (meetings plan step 2): the person is a member again. */
+  async onMemberRejoined(
+    payload: EventMap['member.rejoined'],
+    ctx: EventContext = {},
+  ): Promise<void> {
+    const { store } = this.deps;
+    const group = await store.getGroup(payload.groupId);
+    if (!group) {
+      log.warn('matching.unknown_group', { requestId: ctx.requestId, detail: payload });
+      return;
+    }
+    await store.addMember(group.groupId, payload.participantId);
+  }
+
+  /** The approver moved the meeting (meetings plan step 5): the group follows. */
+  async onMeetingRescheduled(
+    payload: EventMap['meeting.rescheduled'],
+    ctx: EventContext = {},
+  ): Promise<void> {
+    const { store } = this.deps;
+    if (!(await store.getGroup(payload.groupId))) {
+      log.warn('matching.unknown_group', { requestId: ctx.requestId, detail: payload });
+      return;
+    }
+    await store.reschedule(payload.groupId, payload.sharedSlot, payload.slotDateTime);
   }
 
   async onMeetingCancelled(

@@ -169,6 +169,40 @@ export function triggersBehaviour(makeWorld: () => MatchingWorld | Promise<Match
       expect((await world.store.groupedIds('Madrid')).has(me.participantId)).toBe(false);
     });
 
+    it('member.rejoined puts the person back in the group, once (meetings plan step 2)', async () => {
+      const { me, group } = await formedGroup();
+      const ids = { ticketId: 't1', groupId: group.groupId, participantId: me.participantId };
+      await publish('member.released', { ...ids, reason: 'declined' });
+      await publish('member.rejoined', ids);
+      await publish('member.rejoined', ids);
+      const after = await world.store.getGroup(group.groupId);
+      expect(after!.memberIds.filter((id) => id === me.participantId)).toHaveLength(1);
+      expect(after!.memberIds).toHaveLength(6);
+      expect((await world.store.groupedIds('Madrid')).has(me.participantId)).toBe(true);
+      await publish('member.rejoined', { ...ids, groupId: 'nope' });
+    });
+
+    it('meeting.rescheduled moves a live group to the new slot and time (meetings plan step 5)', async () => {
+      const { group } = await formedGroup();
+      const moved = {
+        ticketId: 't1',
+        groupId: group.groupId,
+        sharedSlot: 'weekend-morning' as const,
+        slotDateTime: '2026-12-12T09:00:00.000Z',
+      };
+      await publish('meeting.rescheduled', moved);
+      expect(await world.store.getGroup(group.groupId)).toMatchObject({
+        sharedSlot: 'weekend-morning',
+        slotDateTime: '2026-12-12T09:00:00.000Z',
+      });
+      await world.store.setGroupStatus(group.groupId, ['pending'], 'cancelled');
+      await publish('meeting.rescheduled', { ...moved, slotDateTime: '2026-12-19T09:00:00.000Z' });
+      expect((await world.store.getGroup(group.groupId))!.slotDateTime).toBe(
+        '2026-12-12T09:00:00.000Z',
+      );
+      await publish('meeting.rescheduled', { ...moved, groupId: 'nope' });
+    });
+
     it('meeting.cancelled cancels the group and re-pools the remaining members', async () => {
       const { me, group } = await formedGroup();
       const remaining = group.memberIds.filter((id) => id !== me.participantId);
