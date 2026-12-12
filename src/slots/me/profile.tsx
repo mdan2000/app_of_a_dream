@@ -1,34 +1,122 @@
 'use client';
-
-/** C10 S5 `profile` slot — owned by U2. Skeleton: a read-only list of what was learned. */
 import { Card, CardTitle } from '@/components/ui/card';
 import { useI18n } from '@/components/i18n-provider';
-import type { Participant } from '@/contracts/identity';
+import { CITY_VALUES, GROUP_SIZES, SLOTS, type Participant, type Slot } from '@/contracts/identity';
+import { Editable, control } from '@/modules/profile-agent/editable';
 
-export function ProfileSummary({ participant }: { participant: Participant }) {
-  const { t } = useI18n();
-  const rows: Array<[string, string]> = [
-    [t('chat.interests'), participant.interestsGoals ?? '-'],
-    [t('chat.comfort'), participant.comfortLevel ? String(participant.comfortLevel) : '-'],
-    [
-      t('chat.groupSize'),
-      participant.preferredGroupSize ? t(`size.${participant.preferredGroupSize}`) : '-',
-    ],
-    [t('chat.slots'), participant.freeSlots.map((s) => t(`slot.${s}`)).join(', ') || '-'],
-    [t('chat.budget'), participant.budgetMax !== null ? `${participant.budgetMax} EUR` : '-'],
-    [t('chat.city'), participant.city ?? '-'],
-  ];
+export function ProfileSummary({ participant: p }: { participant: Participant }) {
+  const { t, lang } = useI18n();
+  const cityName = (city: string) => (city === 'Other' && lang === 'es' ? 'Otra' : city);
   return (
     <Card>
       <CardTitle>{t('me.profileTitle')}</CardTitle>
-      <dl className="mt-2 space-y-2">
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="divide-y divide-border">
+        <Editable
+          label={t('chat.interests')}
+          value={p.interestsGoals || '—'}
+          patch={([v]) => (v?.trim() ? { interestsGoals: v.trim() } : null)}
+        >
+          <textarea
+            name="value"
+            aria-label={t('chat.interests')}
+            className={control}
+            required
+            maxLength={2000}
+            defaultValue={p.interestsGoals ?? ''}
+          />
+        </Editable>
+        <Editable
+          label={t('chat.comfort')}
+          value={String(p.comfortLevel ?? '—')}
+          patch={([v]) => ({ comfortLevel: Number(v) })}
+        >
+          <select
+            name="value"
+            aria-label={t('chat.comfort')}
+            className={control}
+            defaultValue={p.comfortLevel ?? 3}
+          >
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </Editable>
+        <Editable
+          label={t('chat.groupSize')}
+          value={p.preferredGroupSize ? t(`size.${p.preferredGroupSize}`) : '—'}
+          patch={([v]) => ({ preferredGroupSize: GROUP_SIZES.find((s) => s === v) })}
+        >
+          <select
+            name="value"
+            aria-label={t('chat.groupSize')}
+            className={control}
+            defaultValue={p.preferredGroupSize ?? 'medium'}
+          >
+            {GROUP_SIZES.map((s) => (
+              <option key={s} value={s}>
+                {t(`size.${s}`)}
+              </option>
+            ))}
+          </select>
+        </Editable>
+        <Editable
+          label={t('chat.slots')}
+          value={p.freeSlots.map((s) => t(`slot.${s}`)).join(', ') || '—'}
+          patch={(values) => (values.length ? { freeSlots: values as Slot[] } : null)}
+        >
+          {SLOTS.map((s) => (
+            <label key={s} className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                name="value"
+                value={s}
+                defaultChecked={p.freeSlots.includes(s)}
+              />
+              {t(`slot.${s}`)}
+            </label>
+          ))}
+        </Editable>
+        <Editable
+          label={t('chat.budget')}
+          value={p.budgetMax === null ? '—' : p.budgetMax + ' EUR'}
+          patch={([v]) => ({ budgetMax: Number(v) })}
+        >
+          <input
+            name="value"
+            aria-label={t('chat.budget')}
+            className={control}
+            type="number"
+            min={0}
+            max={1000}
+            step={1}
+            required
+            defaultValue={p.budgetMax ?? ''}
+          />
+        </Editable>
+        <Editable
+          label={t('chat.city')}
+          value={cityName(p.city ?? '—')}
+          patch={([v]) => ({ city: CITY_VALUES.find((c) => c === v) })}
+        >
+          <select
+            name="value"
+            aria-label={t('chat.city')}
+            className={control}
+            defaultValue={p.city ?? ''}
+            required
+          >
+            <option disabled value="">
+              —
+            </option>
+            {CITY_VALUES.map((c) => (
+              <option key={c} value={c}>
+                {cityName(c)}
+              </option>
+            ))}
+          </select>
+        </Editable>
+        {p.city === 'Other' && <p role="status">{t('chat.outOfArea')}</p>}
+      </div>
     </Card>
   );
 }
