@@ -71,7 +71,15 @@ function look(event: TimelineEvent): { icon: React.ReactNode; tone: string } {
   return { icon: <SparklesIcon className="size-4" />, tone: 'bg-muted text-muted-foreground' };
 }
 
-export function ControlRoom({ personName, initial }: { personName: string; initial: State }) {
+export function ControlRoom({
+  personName,
+  initial,
+  email = { configured: true, sender: null },
+}: {
+  personName: string;
+  initial: State;
+  email?: { configured: boolean; sender: string | null };
+}) {
   const [state, setState] = useState<State>(initial);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +161,17 @@ export function ControlRoom({ personName, initial }: { personName: string; initi
           </Button>
         </div>
       </section>
+
+      <p
+        data-testid="demo-email-setup"
+        className={`rounded-xl px-4 py-3 text-sm font-semibold ${
+          email.configured ? 'bg-success-soft text-success' : 'bg-destructive-soft text-destructive'
+        }`}
+      >
+        {email.configured
+          ? `Real email is on: DEGE sends from ${email.sender}.`
+          : 'Real email is off on this deployment: BREVO_API_KEY or EMAIL_FROM is missing for Production. Set both, then redeploy.'}
+      </p>
 
       <ol className="grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label="Progress">
         {STAGES.map((stage, i) => (

@@ -1,7 +1,13 @@
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { ControlRoom } from '@/components/demo/control-room';
-import { DEMO_COOKIE, demoKeyMatches, demoMode, demoPerson } from '@/modules/demo/config';
+import {
+  DEMO_COOKIE,
+  demoKeyMatches,
+  demoMode,
+  demoPerson,
+  emailSetup,
+} from '@/modules/demo/config';
 import { latestRun, listEvents } from '@/modules/demo/store';
 
 export const dynamic = 'force-dynamic';
@@ -18,5 +24,7 @@ export default async function DemoPage() {
         events: await listEvents(run.runId),
       }
     : { run: null, events: [] };
-  return <ControlRoom personName={person?.name ?? 'the person'} initial={initial} />;
+  return (
+    <ControlRoom personName={person?.name ?? 'the person'} initial={initial} email={emailSetup()} />
+  );
 }
