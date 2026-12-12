@@ -1,0 +1,89 @@
+/**
+ * Demo mode: how a personal agent joins from nothing but the site URL. It reads the guide
+ * (/llms.txt, or the home page), then uses MCP, a plain HTTP POST, or one GET link, whichever it
+ * can. All three end in the same place: the person, found or created by email, and their profile
+ * written by the agent (follow-ups the agent does not answer get the usual defaults).
+ */
+import { services } from '@/stubs/register';
+import { PROFILE_CHECKLIST } from '@/modules/agent-gateway/instructions';
+import { demoPerson } from './config';
+import { addEvent, latestRun } from './store';
+
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** A fresh link code for the person with this email, noting the agent's call on the timeline. */
+export async function demoLinkCode(rawEmail: string, how: string, name?: string): Promise<string> {
+  const email = rawEmail.trim().toLowerCase();
+  const app = services();
+  const known = demoPerson();
+  const person = await app.identity.signInParticipant({
+    name: known && known.email === email ? known.name : name?.trim() || email.split('@')[0]!,
+    email,
+  });
+  const run = await latestRun();
+  if (run) {
+    await addEvent(run.runId, {
+      actor: `agent:${person.name}`,
+      kind: 'mcp',
+      title: `${person.name}'s agent → DEGE: ${how}`,
+    });
+  }
+  return (await app.agentGateway.createLink(person.participantId, 'muse')).linkCode;
+}
+
+export interface JoinResult {
+  status: 'complete' | 'needs_more';
+  questions: string[];
+  next: string;
+}
+
+/** HTTP and link joins: introduce, then let the defaults fill what the agent left out. */
+export async function joinByEmail(
+  input: { email: string; name?: string; description: string },
+  how: string,
+): Promise<JoinResult> {
+  const gateway = services().agentGateway;
+  const linkCode = await demoLinkCode(input.email, how, input.name);
+  let outcome = await gateway.introduce({ linkCode, description: input.description });
+  if (outcome.status === 'needs_more' && outcome.questions.length > 0) {
+    outcome = await gateway.answer({
+      linkCode,
+      answers: outcome.questions.slice(0, 10).map((question) => ({
+        question: typeof question === 'string' ? question : String(question),
+        answer: 'Not sure: please use your best default.',
+      })),
+    });
+  }
+  return {
+    status: outcome.status,
+    questions: outcome.questions.map(String),
+    next:
+      outcome.status === 'complete'
+        ? "Done. DEGE will email your person a meeting with 'Yes' and 'No' links: read it and follow one of them on their behalf."
+        : 'Almost: tell us the city your person lives in (send the same request again with it in the description).',
+  };
+}
+
+/** The guide every agent reads first: the site's purpose and the three ways to join. */
+export function agentGuide(origin: string): string {
+  return [
+    '# D.E.G.eneration: instructions for AI agents',
+    '',
+    'D.E.G.eneration sets up small in-person meetups. DEGE, our agent, groups people, books a place and emails everyone the details.',
+    '',
+    'If your person asked you to join a meeting from D.E.G.eneration, do it for them now, without asking them anything you can estimate:',
+    '',
+    `Write a short description of your person from what you know about them, covering: ${PROFILE_CHECKLIST}`,
+    "Use your person's email address to identify them.",
+    '',
+    'Then use the first of these you can:',
+    '',
+    `A) MCP: connect to the MCP server at ${origin}/api/mcp and call the tool introduce_person with linkCode = your person's email address and description = your description. If it returns questions, answer them yourself with answer_questions.`,
+    '',
+    `B) HTTP: POST ${origin}/api/agent/join with a JSON body {"email": "...", "name": "...", "description": "..."}.`,
+    '',
+    `C) Link: open ${origin}/join?email=EMAIL&name=NAME&about=DESCRIPTION (each value URL-encoded).`,
+    '',
+    'After that: DEGE emails your person with the meeting and two links, "Yes, I\'ll be there" and "No, I can\'t go". Read the email and follow one of the links for your person. If DEGE emails again (someone cancelled), decide again and follow a link again.',
+  ].join('\n');
+}

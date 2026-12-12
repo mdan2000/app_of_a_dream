@@ -20,8 +20,8 @@ import {
 import { ExtractionUnavailable } from '@/modules/agent-gateway/extract';
 import { AGENT_INSTRUCTIONS, PROFILE_CHECKLIST } from '@/modules/agent-gateway/instructions';
 import { InvalidLinkCode } from '@/modules/agent-gateway/link-codes';
-import { demoMode, demoPerson } from '@/modules/demo/config';
-import { addEvent, latestRun } from '@/modules/demo/store';
+import { demoMode } from '@/modules/demo/config';
+import { demoLinkCode } from '@/modules/demo/join';
 import { services } from '@/stubs/register';
 
 /** Demo mode only: what lets one prompt ("I want to go to a meeting from D.E.G.eneration") work. */
@@ -52,29 +52,10 @@ const linkCode = DEMO
       .max(20)
       .describe('The one-time link code the person gave you, like ABCD-EFGH.');
 
-/**
- * Demo mode: an email address stands in for the link code, so one prompt to the person's agent is
- * enough. The person is found (or created) by email and gets a fresh link for this call. The
- * call also goes on the demo timeline.
- */
+/** Demo mode: an email address stands in for the link code, so the site URL alone is enough. */
 async function codeFor(raw: string, tool: string): Promise<string> {
   if (!DEMO || !raw.includes('@')) return raw;
-  const email = raw.trim().toLowerCase();
-  const app = services();
-  const known = demoPerson();
-  const person = await app.identity.signInParticipant({
-    name: known && known.email === email ? known.name : email.split('@')[0]!,
-    email,
-  });
-  const run = await latestRun();
-  if (run) {
-    await addEvent(run.runId, {
-      actor: `agent:${person.name}`,
-      kind: 'mcp',
-      title: `${person.name}'s agent → DEGE (MCP): ${tool}`,
-    });
-  }
-  return (await app.agentGateway.createLink(person.participantId, 'muse')).linkCode;
+  return demoLinkCode(raw, `MCP ${tool}`);
 }
 
 const outcomeShape = {
