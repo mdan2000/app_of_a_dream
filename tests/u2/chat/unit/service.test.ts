@@ -1,3 +1,4 @@
+import { MemoryAgentStore } from '../../../u6/fakes/memory-agent-store';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LlmInvalidOutput, LlmTimeout, type LlmRequest } from '@/contracts/llm';
 import { FakeLlm } from '@/lib/llm/fake';
@@ -19,6 +20,7 @@ beforeEach(async () => {
     matchingStore: store,
     venueLookup: venues,
     ticketStore: world,
+    agentStore: new MemoryAgentStore(),
     pingDb: async () => true,
   }));
   id = (await identity.signInParticipant({ name: 'Rafa', email: 'rafa@example.org' }))

@@ -45,3 +45,16 @@ export const agentInvitationSchema = z.object({
   invitationId: z.string().min(1),
   content: z.record(z.string(), z.unknown()),
 });
+
+/** C8 POST /api/agent-link (U6): which agent the person connects. */
+export const agentLinkSchema = z.object({
+  agentType: z.enum(['muse', 'dots'], { error: 'Choose Muse or Dots' }),
+});
+
+/** C6 / C7 get_updates (U6): the invitation content offered to the person's agent. */
+export const agentInvitationContentSchema = z.object({
+  dateTime: z.string().min(1).max(100),
+  venueName: z.string().min(1).max(200),
+  address: z.string().min(1).max(300),
+  hostName: z.string().min(1).max(200),
+});

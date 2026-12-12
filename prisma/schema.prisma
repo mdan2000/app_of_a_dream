@@ -1,6 +1,6 @@
 // C1 shared schema, owned by U1. Each unit writes only its own tables.
-// Tables of other units (agent_link, agent_outbox, delivery_record, dataset)
-// are added by their owners' additive migrations; U3 added matching_round and pool_entry.
+// U2 owns chat_conversation, U3 matching_round and pool_entry, U6 agent_link and agent_outbox.
+// The owners of delivery_record and dataset add their tables in separate migrations.
 
 generator client {
   provider = "prisma-client-js"
@@ -82,6 +82,23 @@ enum RoundStatus {
   failed
 }
 
+// U6 — the person's own agent (FR3.5) and its link and outbox states (FR3.4, FR8.3).
+enum AgentType {
+  muse
+  dots
+}
+
+enum AgentLinkStatus {
+  waiting
+  connected
+  expired
+}
+
+enum OutboxStatus {
+  queued
+  delivered
+}
+
 // U1 — entities.md Participant (FR1.1, FR2.2, FR4.2)
 model Participant {
   participantId      String              @id @default(cuid()) @map("participant_id")
@@ -104,6 +121,7 @@ model Participant {
   conversation ChatConversation?
   invitations Invitation[]
   poolEntry   PoolEntry?
+  agentLinks  AgentLink[]
 
   // BR1.10 listEligible(city): complete profiles in one city.
   @@index([city, profileStatus])
@@ -215,6 +233,44 @@ model Invitation {
 
   @@unique([ticketId, participantId])
   @@map("invitation")
+}
+
+// U6 — one-time link code tying a Muse/Dots agent to one participant (FR3.3-FR3.5, C7).
+model AgentLink {
+  linkCode      String          @id @map("link_code") @db.VarChar(8)
+  participantId String          @map("participant_id")
+  agentType     AgentType       @map("agent_type")
+  status        AgentLinkStatus @default(waiting)
+  /// Follow-up questions still open between stateless MCP calls (FR3.3).
+  missingFields String[]        @default([]) @map("missing_fields")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  expiresAt     DateTime        @map("expires_at")
+  connectedAt   DateTime?       @map("connected_at")
+
+  participant Participant   @relation(fields: [participantId], references: [participantId])
+  outbox      AgentOutbox[]
+
+  // GET /api/agent-link and C6: the participant's latest link.
+  @@index([participantId, createdAt])
+  @@map("agent_link")
+}
+
+// U6 — invitations queued for the person's agent (C6 -> 202), fetched by get_updates (FR8.3).
+model AgentOutbox {
+  outboxId     String       @id @default(cuid()) @map("outbox_id")
+  linkCode     String       @map("link_code") @db.VarChar(8)
+  invitationId String       @map("invitation_id")
+  /// {dateTime, venueName, address, hostName}
+  content      Json
+  status       OutboxStatus @default(queued)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  deliveredAt  DateTime?    @map("delivered_at")
+
+  link AgentLink @relation(fields: [linkCode], references: [linkCode])
+
+  // C6 retries once: the same invitation is queued once per link.
+  @@unique([linkCode, invitationId])
+  @@map("agent_outbox")
 }
 
 // U1 — Claude spend (monitoring-design.md, review Major 2)

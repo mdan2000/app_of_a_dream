@@ -1,3 +1,4 @@
+import { MemoryAgentStore } from '../../../u6/fakes/memory-agent-store';
 import { vi, afterEach, beforeEach, expect, it } from 'vitest';
 import { POST } from '@/app/api/chat/messages/route';
 import { POST as signIn } from '@/app/api/auth/participant/route';
@@ -22,6 +23,7 @@ beforeEach(async () => {
       matchingStore: store,
       venueLookup: venues,
       ticketStore: world,
+      agentStore: new MemoryAgentStore(),
       pingDb: async () => true,
     }),
   );
