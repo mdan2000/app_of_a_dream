@@ -12,3 +12,5 @@ prisma/migrations/
 README.md
 reqs.txt
 .mcp.json
+# written by the gitleaks step in CI
+results.sarif
