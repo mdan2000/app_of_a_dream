@@ -10,9 +10,11 @@ interface FieldProps {
   value: string;
   children: ReactNode;
   patch: (values: string[]) => ProfilePatch | null;
+  /** Optional marker shown after the label (U6: "estimated"). */
+  badge?: ReactNode;
 }
 
-export function Editable({ label, value, children, patch }: FieldProps) {
+export function Editable({ label, value, children, patch, badge }: FieldProps) {
   const { lang, t } = useI18n();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -44,7 +46,10 @@ export function Editable({ label, value, children, patch }: FieldProps) {
     <section className="space-y-2 py-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm text-muted-foreground mb-1">{label}</h3>
+          <h3 className="text-sm text-muted-foreground mb-1">
+            {label}
+            {badge}
+          </h3>
           <p className="break-words font-medium">{value}</p>
         </div>
         {!editing && (

@@ -13,6 +13,7 @@ export interface NewLink {
 export interface LinkUpdate {
   status?: LinkStatus;
   missingFields?: ProfileField[];
+  defaultedFields?: ProfileField[];
   expiresAt?: Date;
   connectedAt?: Date | null;
 }

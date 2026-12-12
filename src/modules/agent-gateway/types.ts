@@ -24,6 +24,8 @@ export interface AgentLink {
   status: LinkStatus;
   /** Follow-up questions still open between tool calls (the MCP route is stateless). */
   missingFields: ProfileField[];
+  /** Fields the platform filled with a default after the agent's answer round (shown as estimated). */
+  defaultedFields: ProfileField[];
   createdAt: Date;
   expiresAt: Date;
   /** First successful use by the agent. */
@@ -54,4 +56,6 @@ export type ToolStatus = 'complete' | 'needs_more';
 export interface ToolOutcome {
   status: ToolStatus;
   questions: string[];
+  /** needs_more only: tells the agent to answer these itself (or that the city may need the person). */
+  note?: string;
 }

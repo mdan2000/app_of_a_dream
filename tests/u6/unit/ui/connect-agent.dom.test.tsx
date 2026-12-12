@@ -13,12 +13,13 @@ function respond(body: unknown, status = 200) {
 }
 
 /** Scripted /api/agent-link: POST gives the code, GET gives the statuses in turn. */
-function scriptFetch(statuses: string[], postOk = true) {
+function scriptFetch(statuses: Array<string | Record<string, unknown>>, postOk = true) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
       return postOk ? respond(LINK) : respond({ error: 'internal' }, 500);
     }
-    return respond({ status: statuses.length > 1 ? statuses.shift() : statuses[0] });
+    const next = statuses.length > 1 ? statuses.shift() : statuses[0];
+    return respond(typeof next === 'string' ? { status: next } : next);
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -92,6 +93,34 @@ describe('S4 Connect Muse / Dots (US2.2, FR3.1, FR3.4)', () => {
       expect(status.textContent).toBe('Connected. Your agent shared your profile.'),
     );
     await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
+  });
+
+  it('says some details were estimated when the platform filled defaults', async () => {
+    scriptFetch(['waiting', { status: 'connected', estimatedFields: ['budgetMax'] }]);
+    const onConnected = renderS4();
+    const note = await screen.findByTestId('agent-link-estimated');
+    expect(note.textContent).toBe(
+      'Some details were estimated. You can check them on your profile.',
+    );
+    expect(screen.getByTestId('agent-link-status').textContent).toBe(
+      'Connected. Your agent shared your profile.',
+    );
+    await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
+  });
+
+  it('says nothing about estimates when none were made', async () => {
+    scriptFetch(['connected']);
+    const onConnected = renderS4();
+    await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('agent-link-estimated')).toBeNull();
+  });
+
+  it('says it in Spanish too', async () => {
+    scriptFetch([{ status: 'connected', estimatedFields: ['freeSlots'] }]);
+    renderS4({}, 'es');
+    expect((await screen.findByTestId('agent-link-estimated')).textContent).toBe(
+      'Algunos datos son estimados. Puedes revisarlos en tu perfil.',
+    );
   });
 
   it('opens S5 with the app router by default', async () => {

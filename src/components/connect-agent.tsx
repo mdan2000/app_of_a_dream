@@ -3,7 +3,8 @@
 /**
  * S4 Connect Muse / Dots (U6, US2.2): numbered steps, the MCP server address (read-only, Copy),
  * the one-time code in a large badge, and a live status line that polls /api/agent-link every
- * 2 s (FR3.4: under 5 s). On "Connected" S5 opens after 1.5 s.
+ * 2 s (FR3.4: under 5 s). On "Connected" S5 opens after 1.5 s, saying so when some details
+ * were estimated for the person (they can check them on S5).
  */
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -45,6 +46,7 @@ export function ConnectAgent({
   const [link, setLink] = useState<Link | null>(null);
   const [phase, setPhase] = useState<Phase>('loading');
   const [copied, setCopied] = useState(false);
+  const [estimated, setEstimated] = useState(false);
   const router = useRouter();
   const requested = useRef(false);
   const connectedRef = useRef(onConnected ?? (() => router.push(S5_PATH)));
@@ -81,8 +83,14 @@ export function ConnectAgent({
       try {
         const response = await fetch('/api/agent-link', { cache: 'no-store' });
         if (!response.ok) return;
-        const body = (await response.json()) as { status: 'waiting' | 'connected' };
-        if (body.status === 'connected') setPhase('connected');
+        const body = (await response.json()) as {
+          status: 'waiting' | 'connected';
+          estimatedFields?: string[];
+        };
+        if (body.status === 'connected') {
+          setEstimated((body.estimatedFields?.length ?? 0) > 0);
+          setPhase('connected');
+        }
       } catch {
         // Keep waiting; the next poll retries.
       }
@@ -156,6 +164,11 @@ export function ConnectAgent({
           <p data-testid="agent-link-status" aria-live="polite" className="font-semibold">
             {phase === 'connected' ? t('agentConnect.connected') : t('agentConnect.waiting')}
           </p>
+          {phase === 'connected' && estimated && (
+            <p data-testid="agent-link-estimated" className="text-sm text-muted-foreground">
+              {t('agentConnect.estimated')}
+            </p>
+          )}
         </Card>
       )}
       <a
