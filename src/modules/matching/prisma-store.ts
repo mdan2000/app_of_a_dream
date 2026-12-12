@@ -59,6 +59,8 @@ function toRound(row: RoundRow): RoundRecord {
             placed: row.placed,
             notPlaced: row.notPlaced as unknown as NotPlaced[],
             usedFallback: row.usedFallback,
+            batches: row.batches,
+            fallbackBatches: row.fallbackBatches,
           }
         : null,
   };
@@ -122,6 +124,8 @@ export class PrismaMatchingStore implements MatchingStore {
             placed: commit.report.placed,
             notPlaced: commit.report.notPlaced as unknown as Prisma.InputJsonValue,
             usedFallback: commit.report.usedFallback,
+            batches: commit.report.batches,
+            fallbackBatches: commit.report.fallbackBatches,
           },
         });
         return created;

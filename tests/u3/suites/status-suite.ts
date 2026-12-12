@@ -56,7 +56,14 @@ export function statusBehaviour(makeWorld: () => MatchingWorld | Promise<Matchin
           status: 'not_this_round',
         },
       ],
-      report: { eligible: 1, placed: 0, notPlaced: [], usedFallback: true },
+      report: {
+        eligible: 1,
+        placed: 0,
+        notPlaced: [],
+        usedFallback: true,
+        batches: 1,
+        fallbackBatches: 1,
+      },
     });
     expect(await provider.getStatus(p.participantId)).toEqual({ state: 'not_this_round' });
   });
@@ -93,7 +100,14 @@ export function statusBehaviour(makeWorld: () => MatchingWorld | Promise<Matchin
           status: 'not_this_round',
         },
       ],
-      report: { eligible: 1, placed: 0, notPlaced: [], usedFallback: false },
+      report: {
+        eligible: 1,
+        placed: 0,
+        notPlaced: [],
+        usedFallback: false,
+        batches: 0,
+        fallbackBatches: 0,
+      },
     });
     expect(await status.getStatus(p.participantId)).toEqual({ state: 'not_this_round' });
   });

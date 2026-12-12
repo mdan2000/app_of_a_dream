@@ -49,6 +49,14 @@ export interface RoundResult {
   report: CoverageReport;
 }
 
+/** When grouping must be done: the round budget minus a 1/6 reserve for saving (AC4.2.6). */
+export function roundDeadline(
+  startMs: number,
+  config: Pick<MatchingConfig, 'roundBudgetMs'>,
+): number {
+  return startMs + config.roundBudgetMs - Math.round(config.roundBudgetMs / 6);
+}
+
 export function toCandidate(participant: Participant, city: City): Candidate | null {
   if (participant.budgetMax === null || participant.freeSlots.length === 0) return null;
   return {
@@ -143,7 +151,7 @@ export class RoundService {
   ): Promise<RoundResult | null> {
     const { store, config } = this.deps;
     const startedAt = this.now();
-    const deadline = this.clock() + config.roundBudgetMs - Math.round(config.roundBudgetMs / 6);
+    const deadline = roundDeadline(this.clock(), config);
     const roundId = await store.startRound({
       city,
       trigger,
@@ -172,6 +180,8 @@ export class RoundService {
           eligible: result.report.eligible,
           placed: result.report.placed,
           usedFallback: result.report.usedFallback,
+          batches: result.report.batches,
+          fallbackBatches: result.report.fallbackBatches,
         },
       });
       return result;
@@ -297,6 +307,8 @@ export class RoundService {
       placed: placed.size,
       notPlaced,
       usedFallback: grouping.usedFallback,
+      batches: grouping.batches,
+      fallbackBatches: grouping.fallbackBatches,
     };
     const groups = await store.commitRound({
       roundId,
@@ -381,6 +393,8 @@ export class RoundService {
                 status: latest.status,
                 finishedAt: latest.finishedAt,
                 usedFallback: latest.report?.usedFallback ?? false,
+                batches: latest.report?.batches ?? 0,
+                fallbackBatches: latest.report?.fallbackBatches ?? 0,
               }
             : null,
         };

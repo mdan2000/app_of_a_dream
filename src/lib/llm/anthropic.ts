@@ -46,7 +46,10 @@ export interface AnthropicLlmOptions {
   client: MessagesClient;
   /** Persists one llm_call row (best effort). */
   recordCall: (call: LlmCallRecord) => Promise<void>;
-  /** Whole call, both attempts and the backoff (default 41 000 ms). */
+  /**
+   * Whole call, both attempts and the backoff (default 41 000 ms). Never below the request's own
+   * timeoutMs, so it cannot cut that attempt short.
+   */
   totalBudgetMs?: number;
   /** Per-attempt default when the request sets none (default 20 000 ms). */
   attemptTimeoutMs?: number;
@@ -112,11 +115,17 @@ export class AnthropicLlm implements LlmPort {
         : {}),
     };
     const perAttempt = request.timeoutMs ?? this.attemptTimeoutMs;
+    // A caller that sets its own timeout owns its time budget (U3 grouping: up to 40 s per batch
+    // inside the round's deadline): the total budget never cuts that attempt shorter.
+    const budget =
+      request.timeoutMs === undefined
+        ? this.totalBudgetMs
+        : Math.max(this.totalBudgetMs, request.timeoutMs);
     const started = Date.now();
     let lastError: unknown;
 
     for (let attempt = 1; attempt <= 2; attempt += 1) {
-      const remaining = this.totalBudgetMs - (Date.now() - started);
+      const remaining = budget - (Date.now() - started);
       if (remaining <= 0) throw new LlmTimeout();
       const reply = await this.attempt(params, Math.min(perAttempt, remaining)).catch(
         (error: unknown) => {
@@ -131,7 +140,7 @@ export class AnthropicLlm implements LlmPort {
       if (reply) return this.finish(model, reply, started, request);
       if (attempt === 1) {
         const wait = Math.round(this.backoffMs * (0.75 + this.random() * 0.5));
-        const left = this.totalBudgetMs - (Date.now() - started);
+        const left = budget - (Date.now() - started);
         if (left <= wait) throw new LlmUnavailable('No time left to retry', { cause: lastError });
         await this.sleep(wait);
       }

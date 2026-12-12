@@ -90,6 +90,7 @@ export const es: Record<MessageKey, string> = {
   'matching.noRound': 'Todavía no hay rondas',
   'matching.running': 'Hay una ronda en curso...',
   'matching.fallback': 'Se usó el emparejamiento por reglas',
+  'matching.fallbackBatches': 'Claude no estuvo disponible en {failed} de {total} lotes',
   'matching.notPlacedTitle': 'Sin grupo',
   'matching.runNow': 'Ejecutar una ronda ahora',
   'matching.runDone': 'Ronda terminada.',

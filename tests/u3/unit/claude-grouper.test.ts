@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LlmInvalidOutput,
   LlmTimeout,
@@ -10,8 +10,11 @@ import {
 import { FakeLlm } from '@/lib/llm/fake';
 import { setLogSink } from '@/lib/log';
 import { ClaudeGrouper } from '@/modules/matching/claude-grouper';
+import { matchingConfig } from '@/modules/matching/config';
 import { checkGroup } from '@/modules/matching/filters';
+import { roundDeadline } from '@/modules/matching/round-service';
 import type { Candidate, Grouping } from '@/modules/matching/types';
+import type { Slot } from '@/contracts/identity';
 import { CTX, candidate, candidates } from '../factories';
 import { sentData, slotGroupingClaude } from '../fake-claude';
 
@@ -164,8 +167,8 @@ describe('Claude grouper (FR6.3, FR6.7, AC4.2.4, NFR6)', () => {
     expect(result.groups.flatMap((g) => g.memberIds)).not.toContain(odd.participantId);
   });
 
-  it('falls back on LlmTimeout or LlmUnavailable without a second call', async () => {
-    for (const error of [new LlmTimeout(), new LlmUnavailable(), new Error('socket hang up')]) {
+  it('falls back on LlmUnavailable or another error without a second call', async () => {
+    for (const error of [new LlmUnavailable(), new Error('socket hang up')]) {
       const llm = scripted(() => {
         throw error;
       });
@@ -211,7 +214,7 @@ describe('Claude grouper (FR6.3, FR6.7, AC4.2.4, NFR6)', () => {
       ctx: CTX,
       deadline: FAR(),
     });
-    expect(few).toEqual({ groups: [], usedFallback: false });
+    expect(few).toEqual({ groups: [], usedFallback: false, batches: 0, fallbackBatches: 0 });
     expect(llm.calls).toHaveLength(0);
   });
 
@@ -230,5 +233,210 @@ describe('Claude grouper (FR6.3, FR6.7, AC4.2.4, NFR6)', () => {
       group.map((p) => p.participantId).sort(),
     );
     expectAllValid(result, group);
+  });
+});
+
+/** Three slot buckets: 5 weekday mornings, 4 weekday evenings, 3 weekend afternoons. */
+function threeBuckets(): Candidate[] {
+  return [
+    ...candidates(5, { freeSlots: ['weekday-morning'] }),
+    ...candidates(4, { freeSlots: ['weekday-evening'] }),
+    ...candidates(3, { freeSlots: ['weekend-afternoon'] }),
+  ];
+}
+
+/** The slot every candidate in this call shares. */
+function batchSlot(request: LlmRequest): Slot {
+  return sentData(request).candidates[0]!.freeSlots[0]!;
+}
+
+/** Groups every sent candidate into one group (each test batch shares one slot). */
+function allInOne(request: LlmRequest, reason = 'You all want to build AI products.') {
+  return firstN(request, sentData(request).candidates.length, reason);
+}
+
+describe('Claude grouper, batched (plan steps 2-3)', () => {
+  let logs: string[];
+  beforeEach(() => {
+    logs = [];
+    setLogSink((line) => logs.push(line));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('sends one call per batch, each with its own aliases, and keeps every batch', async () => {
+    const people = threeBuckets();
+    const llm = new FakeLlm((r) => allInOne(r));
+    const result = await new ClaudeGrouper({ llm }).group({
+      city: 'Madrid',
+      candidates: people,
+      ctx: CTX,
+      deadline: FAR(),
+    });
+    expect(llm.calls).toHaveLength(3);
+    for (const call of llm.calls) {
+      expect(call.model).toBe('claude-opus-5-5');
+      const ids = sentData(call).candidates.map((c) => c.id);
+      expect(ids[0]).toBe('c1');
+      expect(ids.length).toBeLessThanOrEqual(20);
+      expect(call.system).not.toContain('Coffee and board games');
+    }
+    expect(result).toMatchObject({ usedFallback: false, batches: 3, fallbackBatches: 0 });
+    expect(result.groups.map((g) => g.memberIds.length).sort()).toEqual([3, 4, 5]);
+    expect(result.groups.every((g) => g.reason === 'You all want to build AI products.')).toBe(
+      true,
+    );
+    expect(result.groups.flatMap((g) => g.memberIds).sort()).toEqual(
+      people.map((p) => p.participantId).sort(),
+    );
+    expectAllValid(result, people);
+  });
+
+  it('retries a batch that timed out, then keeps its Claude groups', async () => {
+    let timedOut = false;
+    const llm = new FakeLlm((r) => {
+      if (batchSlot(r) === 'weekday-evening' && !timedOut) {
+        timedOut = true;
+        throw new LlmTimeout();
+      }
+      return allInOne(r);
+    });
+    const result = await new ClaudeGrouper({ llm }).group({
+      city: 'Madrid',
+      candidates: threeBuckets(),
+      ctx: CTX,
+      deadline: FAR(),
+    });
+    expect(llm.calls).toHaveLength(4);
+    expect(result).toMatchObject({ usedFallback: false, batches: 3, fallbackBatches: 0 });
+  });
+
+  it('falls back for the one batch that failed twice, keeping the others from Claude', async () => {
+    const people = threeBuckets();
+    const llm = new FakeLlm((r) => {
+      if (batchSlot(r) === 'weekday-morning') throw new LlmInvalidOutput();
+      return allInOne(r);
+    });
+    const result = await new ClaudeGrouper({ llm }).group({
+      city: 'Madrid',
+      candidates: people,
+      ctx: CTX,
+      deadline: FAR(),
+    });
+    expect(llm.calls).toHaveLength(4);
+    expect(result).toMatchObject({ usedFallback: true, batches: 3, fallbackBatches: 1 });
+    const reasons = result.groups.map((g) => g.reason);
+    expect(reasons.filter((r) => r.startsWith('Rule-based'))).toHaveLength(1);
+    expect(reasons.filter((r) => r === 'You all want to build AI products.')).toHaveLength(2);
+    expectAllValid(result, people);
+    expect(logs.some((l) => l.includes('matching.claude_fallback'))).toBe(true);
+  });
+
+  it('does not retry a timed-out batch with under 15 s left', async () => {
+    const llm = new FakeLlm(() => {
+      throw new LlmTimeout();
+    });
+    const result = await new ClaudeGrouper({ llm }).group({
+      city: 'Madrid',
+      candidates: candidates(5),
+      ctx: CTX,
+      deadline: Date.now() + 10_000,
+    });
+    expect(llm.calls).toHaveLength(1);
+    expect(result).toMatchObject({ usedFallback: true, batches: 1, fallbackBatches: 1 });
+  });
+
+  it('gives each call min(time left, 40 s)', async () => {
+    const llm = new FakeLlm((r) => allInOne(r));
+    const grouper = new ClaudeGrouper({ llm, clock: () => 1_000_000 });
+    await grouper.group({
+      city: 'Madrid',
+      candidates: candidates(5),
+      ctx: CTX,
+      deadline: 1_050_000,
+    });
+    await grouper.group({
+      city: 'Madrid',
+      candidates: candidates(5),
+      ctx: CTX,
+      deadline: 1_030_000,
+    });
+    expect(llm.calls.map((c) => c.timeoutMs)).toEqual([40_000, 30_000]);
+  });
+
+  it('runs batches in parallel: 4 batches of a 15 s Claude finish in about 15 s', async () => {
+    vi.useFakeTimers();
+    const people = [
+      ...candidates(4, { freeSlots: ['weekday-morning'] }),
+      ...candidates(4, { freeSlots: ['weekday-evening'] }),
+      ...candidates(4, { freeSlots: ['weekend-morning'] }),
+      ...candidates(4, { freeSlots: ['weekend-evening'] }),
+    ];
+    const llm = slotGroupingClaude(15_000);
+    const started = Date.now();
+    // The round's deadline: a 60 s budget minus the 1/6 reserve for saving.
+    const deadline = roundDeadline(started, matchingConfig());
+    expect(deadline - started).toBe(50_000);
+    const pending = new ClaudeGrouper({ llm }).group({
+      city: 'Madrid',
+      candidates: people,
+      ctx: CTX,
+      deadline,
+    });
+    await vi.advanceTimersByTimeAsync(15_000);
+    const result = await pending;
+    expect(Date.now() - started).toBeLessThanOrEqual(15_000);
+    expect(llm.calls).toHaveLength(4);
+    expect(result).toMatchObject({ usedFallback: false, batches: 4, fallbackBatches: 0 });
+  });
+
+  it('falls back for every batch when the deadline runs out, inside the deadline', async () => {
+    vi.useFakeTimers();
+    const llm = slotGroupingClaude(45_000);
+    const started = Date.now();
+    const pending = new ClaudeGrouper({ llm }).group({
+      city: 'Madrid',
+      candidates: threeBuckets(),
+      ctx: CTX,
+      deadline: started + 30_000,
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    const result = await pending;
+    expect(Date.now() - started).toBeLessThanOrEqual(30_000);
+    expect(llm.calls).toHaveLength(3);
+    expect(result).toMatchObject({ usedFallback: true, batches: 3, fallbackBatches: 3 });
+    expect(result.groups).toHaveLength(3);
+  });
+
+  it('places leftovers no batch could take with the rules after Claude', async () => {
+    const anchor = candidates(4, { freeSlots: ['weekday-evening'] });
+    const two = candidates(2, { freeSlots: ['weekday-evening', 'weekend-morning'] });
+    const llm = new FakeLlm((r) => firstN(r, 3, 'Claude reason.'));
+    const result = await new ClaudeGrouper({ llm }).group({
+      city: 'Madrid',
+      candidates: [...anchor, ...two],
+      ctx: CTX,
+      deadline: FAR(),
+    });
+    expect(llm.calls).toHaveLength(1);
+    expect(result.groups.flatMap((g) => g.memberIds)).toHaveLength(6);
+    expect(result.usedFallback).toBe(false);
+  });
+
+  it('skips Claude when no batch can be formed', async () => {
+    const llm = new FakeLlm((r) => allInOne(r));
+    const result = await new ClaudeGrouper({ llm }).group({
+      city: 'Madrid',
+      candidates: [
+        candidate({ freeSlots: ['weekday-morning'] }),
+        candidate({ freeSlots: ['weekday-evening'] }),
+        candidate({ freeSlots: ['weekend-evening'] }),
+      ],
+      ctx: CTX,
+      deadline: FAR(),
+    });
+    expect(llm.calls).toHaveLength(0);
+    expect(result).toEqual({ groups: [], usedFallback: false, batches: 0, fallbackBatches: 0 });
   });
 });

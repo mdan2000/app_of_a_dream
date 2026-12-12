@@ -42,6 +42,17 @@ function CityRow({
           {row.lastRound?.usedFallback && (
             <p className="text-sm text-muted-foreground">{t('matching.fallback')}</p>
           )}
+          {row.lastRound && row.lastRound.batches > 0 && row.lastRound.fallbackBatches > 0 && (
+            <p
+              className="text-sm text-muted-foreground"
+              data-testid={`city-fallback-batches-${city}`}
+            >
+              {t('matching.fallbackBatches', {
+                failed: row.lastRound.fallbackBatches,
+                total: row.lastRound.batches,
+              })}
+            </p>
+          )}
         </div>
         <Button
           data-testid={`city-run-${city}`}

@@ -14,7 +14,7 @@ import { matchingConfig } from '@/modules/matching/config';
 import { RoundService } from '@/modules/matching/round-service';
 import { uniqueEmail } from '../../u1/factories';
 import { FRIDAY, simulatedPerson } from '../factories';
-import { slotGroupingClaude } from '../fake-claude';
+import { sentData, slotGroupingClaude } from '../fake-claude';
 import type { MatchingWorld } from './world';
 
 export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<MatchingWorld>): void {
@@ -91,12 +91,19 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
     expect(formed[0]!.reason.trim()).not.toBe('');
     const [group] = await world.listGroups();
     expect(group).toMatchObject({ status: 'pending', roundId: result!.roundId });
-    expect(result!.report).toEqual({ eligible: 6, placed: 6, notPlaced: [], usedFallback: true });
+    expect(result!.report).toEqual({
+      eligible: 6,
+      placed: 6,
+      notPlaced: [],
+      usedFallback: true,
+      batches: 1,
+      fallbackBatches: 1,
+    });
     expect(await world.store.latestRound('Madrid')).toMatchObject({
       roundId: result!.roundId,
       status: 'finished',
       trigger: 'manual',
-      report: { eligible: 6, placed: 6 },
+      report: { eligible: 6, placed: 6, batches: 1, fallbackBatches: 1 },
     });
   });
 
@@ -267,7 +274,28 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
       'auto',
     );
     expect(result!.report.usedFallback).toBe(false);
-    expect(formed[0]!.reason).toBe('You share interests and a free evening.');
+    expect(formed[0]!.reason).toBe('You share interests and goals in AI products.');
+  });
+
+  it('saves how many of the batches fell back, and shows it in coverage (plan steps 5-6)', async () => {
+    await venue('Madrid');
+    await people(4, { freeSlots: ['weekday-morning'] });
+    await people(4, { freeSlots: ['weekend-evening'] });
+    const halfBroken = new FakeLlm((request) => {
+      const data = sentData(request);
+      if (data.candidates[0]!.freeSlots[0] === 'weekday-morning') return { text: 'not json' };
+      const json = {
+        groups: [{ memberIds: data.candidates.map((c) => c.id), reason: 'You all like tea.' }],
+      };
+      return { text: JSON.stringify(json), json };
+    });
+    const result = await rounds(new ClaudeGrouper({ llm: halfBroken })).runRound(
+      'Madrid',
+      'manual',
+    );
+    expect(result!.report).toMatchObject({ usedFallback: true, batches: 2, fallbackBatches: 1 });
+    const [row] = await rounds().coverage();
+    expect(row!.lastRound).toMatchObject({ usedFallback: true, batches: 2, fallbackBatches: 1 });
   });
 
   it('reports coverage for every demo city (C8, AC4.4.1)', async () => {
@@ -291,7 +319,13 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
         },
       ],
       running: false,
-      lastRound: { status: 'finished', trigger: 'auto', usedFallback: true },
+      lastRound: {
+        status: 'finished',
+        trigger: 'auto',
+        usedFallback: true,
+        batches: 1,
+        fallbackBatches: 1,
+      },
     });
     expect(rows[3]).toEqual({
       city: 'Sevilla',
