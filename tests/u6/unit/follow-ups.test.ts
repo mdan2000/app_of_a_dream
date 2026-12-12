@@ -55,6 +55,13 @@ describe('follow-up questions (FR3.3)', () => {
     expect(new Set(Object.values(FOLLOW_UP_QUESTIONS)).size).toBe(PROFILE_FIELDS.length);
   });
 
+  it('addresses every question to the agent, about what it knows of the person', () => {
+    for (const field of PROFILE_FIELDS) {
+      expect(FOLLOW_UP_QUESTIONS[field]).toMatch(/^From what you know about them, /);
+      expect(FOLLOW_UP_QUESTIONS[field]).not.toMatch(/the person/i);
+    }
+  });
+
   it('asks nothing when nothing is missing', () => {
     expect(questionsFor([])).toEqual([]);
   });

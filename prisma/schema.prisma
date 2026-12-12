@@ -240,15 +240,17 @@ model Invitation {
 
 // U6 — one-time link code tying a Muse/Dots agent to one participant (FR3.3-FR3.5, C7).
 model AgentLink {
-  linkCode      String          @id @map("link_code") @db.VarChar(8)
-  participantId String          @map("participant_id")
-  agentType     AgentType       @map("agent_type")
-  status        AgentLinkStatus @default(waiting)
+  linkCode        String          @id @map("link_code") @db.VarChar(8)
+  participantId   String          @map("participant_id")
+  agentType       AgentType       @map("agent_type")
+  status          AgentLinkStatus @default(waiting)
   /// Follow-up questions still open between stateless MCP calls (FR3.3).
-  missingFields String[]        @default([]) @map("missing_fields")
-  createdAt     DateTime        @default(now()) @map("created_at")
-  expiresAt     DateTime        @map("expires_at")
-  connectedAt   DateTime?       @map("connected_at")
+  missingFields   String[]        @default([]) @map("missing_fields")
+  /// Fields filled with a default after the agent's answer round, shown as estimated on S4/S5.
+  defaultedFields String[]        @default([]) @map("defaulted_fields")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  expiresAt       DateTime        @map("expires_at")
+  connectedAt     DateTime?       @map("connected_at")
 
   participant Participant   @relation(fields: [participantId], references: [participantId])
   outbox      AgentOutbox[]

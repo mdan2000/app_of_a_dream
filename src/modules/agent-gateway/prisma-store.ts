@@ -18,6 +18,7 @@ function toLink(row: LinkRow): AgentLink {
     agentType: row.agentType,
     status: row.status,
     missingFields: row.missingFields as ProfileField[],
+    defaultedFields: row.defaultedFields as ProfileField[],
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
     connectedAt: row.connectedAt,

@@ -6,6 +6,7 @@ import type { AgentLink, InvitationContent, OutboxItem } from '@/modules/agent-g
 const copyLink = (link: AgentLink): AgentLink => ({
   ...link,
   missingFields: [...link.missingFields],
+  defaultedFields: [...link.defaultedFields],
 });
 const copyItem = (item: OutboxItem): OutboxItem => ({ ...item, content: { ...item.content } });
 
@@ -22,7 +23,13 @@ export class MemoryAgentStore implements AgentGatewayStore {
         other.status = 'expired';
       }
     }
-    const row: AgentLink = { ...link, status: 'waiting', missingFields: [], connectedAt: null };
+    const row: AgentLink = {
+      ...link,
+      status: 'waiting',
+      missingFields: [],
+      defaultedFields: [],
+      connectedAt: null,
+    };
     this.links.push(row);
     return copyLink(row);
   }

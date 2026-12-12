@@ -10,15 +10,17 @@ export const dynamic = 'force-dynamic';
 export default async function MePage() {
   const session = await requireRole('participant');
   const app = services();
-  const [participant, status] = await Promise.all([
+  const [participant, status, estimatedFields] = await Promise.all([
     app.identity.getParticipant(session.subjectId),
     app.status.getStatus(session.subjectId),
+    // U6: fields estimated for the person's agent; S5 still renders if this read fails.
+    app.agentGateway.estimatedFields(session.subjectId).catch(() => []),
   ]);
   return (
     <div className="space-y-4">
       <h1 className="sr-only">{participant.name}</h1>
       <StatusCard initialStatus={status} />
-      <ProfileSummary participant={participant} />
+      <ProfileSummary participant={participant} estimatedFields={estimatedFields} />
       <ChannelPicker participant={participant} />
     </div>
   );

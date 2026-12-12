@@ -1,6 +1,6 @@
 /**
  * C8 /api/agent-link (U6, FR3.4, FR3.5). POST: a one-time link code for the signed-in participant
- * and the MCP address (S4). GET: waiting | connected, polled by S4. The participant id comes from
+ * and the MCP address (S4). GET: waiting | connected (plus any estimatedFields), polled by S4. The participant id comes from
  * the session only; POST keeps withRequest's same-origin check.
  */
 import { runtimeConfig } from '@/lib/config';
@@ -26,5 +26,10 @@ export const POST = withRequest(async (ctx) => {
 
 export const GET = withRequest(async (ctx) => {
   const participantId = requireParticipantId(ctx);
-  return json({ status: await services().agentGateway.linkStatus(participantId) });
+  const gateway = services().agentGateway;
+  const status = await gateway.linkStatus(participantId);
+  // Additive: the fields the platform estimated, so S4 can say so (only when there are some).
+  const estimatedFields =
+    status === 'connected' ? await gateway.estimatedFields(participantId) : [];
+  return json(estimatedFields.length > 0 ? { status, estimatedFields } : { status });
 });
