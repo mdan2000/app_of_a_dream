@@ -164,12 +164,14 @@ model ApproverAccount {
 
 // U4 (stub columns from C4 Venue) — W3 step 3
 model Venue {
-  venueId        String @id @default(cuid()) @map("venue_id")
+  venueId        String  @id @default(cuid()) @map("venue_id")
   city           City
   name           String
   address        String
-  hostName       String @map("host_name")
-  pricePerPerson Int    @map("price_per_person")
+  hostName       String  @map("host_name")
+  pricePerPerson Int     @map("price_per_person")
+  /// The place's own map link (my-meetings plan step 1); null keeps the Google Maps search link.
+  mapUrl         String? @map("map_url")
 
   tickets MeetingTicket[]
 

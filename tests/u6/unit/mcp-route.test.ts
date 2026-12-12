@@ -264,6 +264,22 @@ describe('MCP tools (C7, FR3.1-FR3.3)', () => {
     expect(second.structuredContent).toEqual({ invitations: [] });
   });
 
+  it('get_updates passes on the place link of an invitation (my-meetings plan step 2)', async () => {
+    replies.push(() => extractionReply(fullExtraction()));
+    await callTool(1, 'introduce_person', { linkCode, description: 'x' });
+    const invite = {
+      dateTime: '2026-12-18T19:30:00.000Z',
+      venueName: 'Biblioteca Café',
+      address: 'Calle de Atocha 10',
+      hostName: 'Lucía',
+      mapUrl: 'https://maps.app.goo.gl/abc123',
+    };
+    await app.agentGateway.queueInvitation({ participantId, invitationId: 'i1', content: invite });
+    const result = await callTool(2, 'get_updates', { linkCode });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ invitations: [invite] });
+  });
+
   it('switched off: only health is listed and an agent tool answers that it is off', async () => {
     process.env.AGENT_GATEWAY_ENABLED = 'false';
     const list = await rpc<{ tools: Array<{ name: string }> }>(

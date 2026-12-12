@@ -176,6 +176,14 @@ export const en = {
   'matching.reason.no_group_fits': 'No pending group fits their city, time and budget',
   'matching.status.waiting': 'Retried next round',
   'matching.status.not_this_round': 'Not this round',
+  'meetings.title': 'My meetings',
+  'meetings.empty': "No meetings yet. We'll show them here as soon as a group is approved.",
+  'meetings.loadError': "Couldn't load your meetings. Reload the page to try again.",
+  'meetings.details': 'Details',
+  'meetings.state.invited': 'Invited',
+  'meetings.state.going': "You're going",
+  'meetings.state.updated': 'Updated',
+  'meetings.state.cancelled': 'Cancelled',
 } as const;
 
 export type MessageKey = keyof typeof en;

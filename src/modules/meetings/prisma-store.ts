@@ -167,6 +167,7 @@ export class PrismaMeetingsStore implements MeetingsStore {
       updatedAt: row.updatedAt?.toISOString() ?? null,
       removed: row.removedAt !== null,
       cancelled: row.ticket.status === 'cancelled',
+      venueMapUrl: row.ticket.venue.mapUrl,
     };
   }
 

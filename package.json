@@ -28,7 +28,8 @@
     "demo:reset": "tsx scripts/demo.ts reset",
     "demo:preview": "tsx scripts/demo.ts preview",
     "demo:agents": "tsx scripts/demo-agents.ts",
-    "demo:dev": "tsx scripts/demo.ts dev"
+    "demo:dev": "tsx scripts/demo.ts dev",
+    "demo:venues": "tsx scripts/demo-venues.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
