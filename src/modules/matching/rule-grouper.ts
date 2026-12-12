@@ -21,7 +21,7 @@ interface DraftGroup {
 }
 
 /** Group sizes for n people: balanced, each within [min, max]; may leave a remainder. */
-function chunkSizes(n: number, min: number, max: number): number[] {
+export function chunkSizes(n: number, min: number, max: number): number[] {
   if (n < min) return [];
   let k = Math.ceil(n / max);
   let total = n;
@@ -39,7 +39,7 @@ function byBudgetDesc(a: Candidate, b: Candidate): number {
 }
 
 /** The busiest slot among the people left, if at least minGroup share it. */
-function busiestSlot(people: readonly Candidate[], min: number): Slot | null {
+export function busiestSlot(people: readonly Candidate[], min: number): Slot | null {
   let best: Slot | null = null;
   let bestCount = 0;
   for (const slot of SLOTS) {

@@ -10,7 +10,7 @@ import { RoundService } from '@/modules/matching/round-service';
 import type { LlmPort } from '@/contracts/llm';
 import { memoryMatchingWorld } from '../fakes/memory-matching-world';
 import { FRIDAY } from '../factories';
-import { slotGroupingClaude } from '../fake-claude';
+import { sentData, slotGroupingClaude } from '../fake-claude';
 import { kitPool } from '../kit-pool';
 
 /** The kit pool in the in-memory world, with a 0 EUR and a 15 EUR venue in every city. */
@@ -75,8 +75,11 @@ describe('NFR1 / AC4.2.6 / AC4.4.2 on a kit-shaped pool', () => {
       `[U3 NFR1] 114 people, 4 city rounds, 2 s fake Claude per call: ${Math.round(ms)} ms`,
     );
     expect(ms).toBeLessThan(60_000);
-    expect(llm.calls).toHaveLength(4);
+    // One call per batch of at most 20 people (plan step 1), at least one per city.
+    expect(llm.calls.length).toBeGreaterThanOrEqual(4);
+    expect(llm.calls.every((c) => sentData(c).candidates.length <= 20)).toBe(true);
     expect(results.every((r) => r !== null && !r.report.usedFallback)).toBe(true);
+    expect(results.every((r) => r!.report.fallbackBatches === 0)).toBe(true);
     expect(results.reduce((n, r) => n + r!.report.eligible, 0)).toBe(114);
   });
 

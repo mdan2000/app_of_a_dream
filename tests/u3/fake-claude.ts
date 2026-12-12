@@ -33,7 +33,7 @@ export function slotGroupingClaude(delayMs = 0): FakeLlm {
     const json = {
       groups: groups.map((g) => ({
         memberIds: g.memberIds,
-        reason: 'You share interests and a free evening.',
+        reason: 'You share interests and goals in AI products.',
       })),
     };
     return { text: JSON.stringify(json), json };

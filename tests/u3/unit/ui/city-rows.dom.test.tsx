@@ -34,6 +34,8 @@ const madrid: CoverageRow = {
     status: 'finished',
     finishedAt: '2026-12-11T10:00:05.000Z',
     usedFallback: true,
+    batches: 3,
+    fallbackBatches: 1,
   },
 };
 
@@ -116,6 +118,38 @@ describe('S7 city rows (U3, C10 cityRows)', () => {
     fireEvent.click(screen.getByTestId('city-run-Valencia'));
     expect(await screen.findByText("Couldn't run the round. Try again.")).toBeTruthy();
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('says how many batches fell back, in English and Spanish (plan step 5)', () => {
+    renderRows(rows);
+    expect(screen.getByTestId('city-fallback-batches-Madrid').textContent).toBe(
+      'Claude unavailable for 1 of 3 batches',
+    );
+    expect(screen.queryByTestId('city-fallback-batches-Sevilla')).toBeNull();
+    cleanup();
+    renderRows(rows, 'es');
+    expect(screen.getByTestId('city-fallback-batches-Madrid').textContent).toBe(
+      'Claude no estuvo disponible en 1 de 3 lotes',
+    );
+  });
+
+  it('shows no batch count when every batch was grouped by Claude, or for older rounds', () => {
+    const allClaude = {
+      ...madrid,
+      lastRound: { ...madrid.lastRound!, usedFallback: false, fallbackBatches: 0 },
+    };
+    const older = {
+      ...madrid,
+      city: 'Valencia' as const,
+      lastRound: { ...madrid.lastRound!, batches: 0, fallbackBatches: 0 },
+    };
+    renderRows([allClaude, older]);
+    expect(screen.queryByTestId('city-fallback-batches-Madrid')).toBeNull();
+    expect(screen.getByTestId('city-row-Madrid').textContent).not.toContain('Rule-based');
+    expect(screen.queryByTestId('city-fallback-batches-Valencia')).toBeNull();
+    expect(screen.getByTestId('city-row-Valencia').textContent).toContain(
+      'Rule-based grouping was used',
+    );
   });
 
   it('shows a running round and disables its button', () => {
