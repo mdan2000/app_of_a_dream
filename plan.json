@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 1,
+  "version": 2,
   "work": {
     "id": "01a269a7-539e-745d-90d4-a7829e7cdf51",
     "label": "connection-platform",
@@ -23,7 +23,17 @@
       "waits_on": [],
       "repos": [],
       "record": "app_of_a_dream",
-      "word": {}
+      "word": {
+        "generation": 1,
+        "pull_requests": [
+          {
+            "repo": "app_of_a_dream",
+            "number": 1,
+            "words": "yes, go it with aidlc",
+            "at": "2026-12-12T12:54:17Z"
+          }
+        ]
+      }
     },
     {
       "name": "u2-profile-agent",
