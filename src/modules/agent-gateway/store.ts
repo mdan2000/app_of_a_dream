@@ -25,9 +25,16 @@ export interface AgentGatewayStore {
    */
   replaceLink(link: NewLink): Promise<AgentLink | null>;
   findLink(linkCode: string): Promise<AgentLink | null>;
-  /** The participant's most recently created link, any status. */
+  /**
+   * The participant's current link: the one not expired (there is at most one), else the most
+   * recently created one.
+   */
   latestLink(participantId: string): Promise<AgentLink | null>;
-  updateLink(linkCode: string, update: LinkUpdate): Promise<AgentLink>;
+  /**
+   * Updates a link that has not expired. Null when it has (a newer code replaced it while the
+   * agent's call was running): an expired code never comes back to life.
+   */
+  updateLink(linkCode: string, update: LinkUpdate): Promise<AgentLink | null>;
   /** Queues an invitation; the same invitation for the same link is queued once (C6 retries). */
   enqueue(linkCode: string, invitationId: string, content: InvitationContent): Promise<OutboxItem>;
   /** Queued items of the link, oldest first, marked delivered in the same step. */

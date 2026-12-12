@@ -8,6 +8,7 @@
 import type { EventContext, EventMap } from '@/contracts/events';
 import { subscribe } from '@/lib/events';
 import { log } from '@/lib/log';
+import { type RunInBackground, runInline } from '@/lib/background';
 import type { MatchingConfig } from './config';
 import type { RoundService } from './round-service';
 import type { MatchingStore } from './store';
@@ -16,10 +17,21 @@ export interface MatchingTriggersDeps {
   store: MatchingStore;
   rounds: Pick<RoundService, 'available' | 'runRound'>;
   config: Pick<MatchingConfig, 'roundThreshold'>;
+  /**
+   * Where the automatic round runs. In production it runs after the response (a round can take
+   * a minute; the profile-saving request must not wait for it). Inline by default.
+   */
+  runInBackground?: RunInBackground;
+  /** Business clock: which meetings are over (default: the real time). */
+  now?: () => Date;
 }
 
 export class MatchingTriggers {
   constructor(private readonly deps: MatchingTriggersDeps) {}
+
+  private now(): Date {
+    return this.deps.now?.() ?? new Date();
+  }
 
   subscribeAll(): void {
     subscribe('profile.completed', (p, ctx) => this.onProfileCompleted(p, ctx));
@@ -39,8 +51,11 @@ export class MatchingTriggers {
     // Fairness plan step 7: someone in a meeting is pooled again only while still available.
     const available = await rounds.available(city);
     const free = available.some((p) => p.participantId === participantId);
-    if (!free && (await store.groupedIds(city)).has(participantId)) return;
-    await store.addToPool([participantId], city);
+    if (!free && (await store.groupedIds(city, this.now())).has(participantId)) return;
+    // Someone who moved city starts afresh in the new city's pool.
+    const entry = await store.getPoolEntry(participantId);
+    if (entry && entry.city !== city) await store.returnToPool([participantId], city);
+    else await store.addToPool([participantId], city);
     const waiting = available.length;
     if (waiting < config.roundThreshold) {
       log.info('matching.below_threshold', {
@@ -50,7 +65,12 @@ export class MatchingTriggers {
       });
       return;
     }
-    await rounds.runRound(city, 'auto', ctx);
+    await (this.deps.runInBackground ?? runInline)('matching.auto_round', async () => {
+      if ((await rounds.runRound(city, 'auto', ctx)) !== null) return;
+      // A round is running and has already read who is eligible: ask it to run once more. If it
+      // ended in the meantime, nothing is running any more, so try again here.
+      if (!(await store.requestRerun(city))) await rounds.runRound(city, 'auto', ctx);
+    });
   }
 
   async onMemberReleased(
@@ -64,7 +84,7 @@ export class MatchingTriggers {
       return;
     }
     await store.removeMember(group.groupId, payload.participantId);
-    if (!(await store.groupedIds(group.city)).has(payload.participantId)) {
+    if (!(await store.groupedIds(group.city, this.now())).has(payload.participantId)) {
       await store.returnToPool([payload.participantId], group.city);
     }
   }
@@ -107,7 +127,7 @@ export class MatchingTriggers {
       return;
     }
     await store.setGroupStatus(group.groupId, ['pending', 'approved'], 'cancelled');
-    const grouped = await store.groupedIds(group.city);
+    const grouped = await store.groupedIds(group.city, this.now());
     const back = payload.remainingMemberIds.filter((id) => !grouped.has(id));
     if (back.length > 0) await store.returnToPool(back, group.city);
   }

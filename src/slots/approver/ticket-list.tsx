@@ -19,7 +19,7 @@ function PendingRow({ ticket, onStale }: { ticket: TicketView; onStale?: () => v
   const { lang, t } = useI18n();
   const [venueId, setVenueId] = useState('');
   const [state, setState] = useState<
-    'ready' | 'loading' | 'approved' | 'already' | 'cancelled' | 'stale' | 'error'
+    'ready' | 'loading' | 'approved' | 'already' | 'cancelled' | 'closed' | 'stale' | 'error'
   >('ready');
   const [leftOut, setLeftOut] = useState<string[]>([]);
   const sending = useRef(false);
@@ -58,7 +58,9 @@ function PendingRow({ ticket, onStale }: { ticket: TicketView; onStale?: () => v
           ? 'already'
           : body?.status === 'cancelled'
             ? 'cancelled'
-            : 'approved',
+            : body?.status === 'closed'
+              ? 'closed'
+              : 'approved',
       );
     } catch {
       setState('error');
@@ -76,11 +78,11 @@ function PendingRow({ ticket, onStale }: { ticket: TicketView; onStale?: () => v
   const selectId = `venue-${ticket.ticketId}`;
   const hintId = `venue-hint-${ticket.ticketId}`;
 
-  if (state === 'cancelled') {
+  if (state === 'cancelled' || state === 'closed') {
     return (
       <Card data-testid={`ticket-row-${ticket.ticketId}`}>
         <p role="status" aria-live="polite">
-          {t('approver.cancelledTooFew')}
+          {t(state === 'cancelled' ? 'approver.cancelledTooFew' : 'approver.closed')}
         </p>
       </Card>
     );

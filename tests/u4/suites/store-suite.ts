@@ -364,4 +364,40 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
       expect(await store.recordResponse(id(0), 'yes', 'no')).toBe(false);
     });
   });
+
+  describe('person lock', () => {
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    it('runs one task per person at a time, other people in parallel, and passes errors on', async () => {
+      const order: string[] = [];
+      const task = (label: string, ms: number) => async () => {
+        order.push(`${label}:start`);
+        await pause(ms);
+        order.push(`${label}:end`);
+        return label;
+      };
+      const results = await Promise.all([
+        store.withParticipantLock('person-a', task('a1', 150)),
+        store.withParticipantLock('person-a', task('a2', 10)),
+        store.withParticipantLock('person-b', task('b', 10)),
+      ]);
+      expect(results).toEqual(['a1', 'a2', 'b']);
+      // The two tasks of person a never overlap (either may get the lock first).
+      const a = order.filter((step) => step.startsWith('a'));
+      expect([a.slice(0, 2), a.slice(2)].map((pair) => pair[0]!.split(':')[0])).toEqual(
+        [a.slice(0, 2), a.slice(2)].map((pair) => pair[1]!.split(':')[0]),
+      );
+      // Person b does not wait for person a's slow task.
+      expect(order.indexOf('b:end')).toBeLessThan(order.indexOf('a1:end'));
+
+      await expect(
+        store.withParticipantLock('person-a', async () => {
+          throw new Error('boom');
+        }),
+      ).rejects.toThrow('boom');
+      expect(await store.withParticipantLock('person-a', async () => 'free again')).toBe(
+        'free again',
+      );
+    });
+  });
 }

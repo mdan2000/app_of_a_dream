@@ -121,7 +121,9 @@ export class IdentityService implements IdentityPort {
       profileStatus,
     });
 
-    if (isEligible(after) && !isEligible(before) && isDemoCity(after.city)) {
+    // Newly complete, or complete and moved to another demo city: matching takes them there.
+    const movedCity = isEligible(before) && before.city !== after.city;
+    if (isEligible(after) && (!isEligible(before) || movedCity) && isDemoCity(after.city)) {
       await publish('profile.completed', { participantId: after.participantId, city: after.city });
     }
     return after;

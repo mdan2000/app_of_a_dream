@@ -136,6 +136,10 @@ describe('Add to calendar (.ics)', () => {
 
   it('marks a cancelled meeting as cancelled', () => {
     expect(invitationIcs({ ...base, cancelled: true }, new Date())).toContain('STATUS:CANCELLED');
+    // Whoever left or was removed gets a cancelled event too, so their calendar drops it.
+    expect(invitationIcs({ ...base, response: 'no' }, new Date())).toContain('STATUS:CANCELLED');
+    expect(invitationIcs({ ...base, removed: true }, new Date())).toContain('STATUS:CANCELLED');
+    expect(invitationIcs({ ...base, response: 'yes' }, new Date())).toContain('STATUS:CONFIRMED');
   });
 
   it('serves the file to the invited participant only; anyone else gets 404', async () => {

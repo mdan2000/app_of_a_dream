@@ -17,14 +17,25 @@ export class HttpAgentInvitationClient implements AgentInvitationClient {
     },
   ) {}
 
-  async queue(input: {
-    participantId: string;
-    invitationId: string;
-    content: Record<string, unknown>;
-  }): Promise<'queued' | 'no_connected_agent'> {
+  async queue(
+    input: {
+      participantId: string;
+      invitationId: string;
+      content: Record<string, unknown>;
+    },
+    options: { timeoutMs?: number } = {},
+  ): Promise<'queued' | 'no_connected_agent'> {
     const url = `${this.options.appOrigin.replace(/\/+$/, '')}/internal/agent-invitations`;
+    const ends = Date.now() + (options.timeoutMs ?? Number.POSITIVE_INFINITY);
+    const perAttempt = this.options.attemptTimeoutMs ?? AGENT_ATTEMPT_TIMEOUT_MS;
     let lastError: unknown;
     for (let attempt = 1; attempt <= 2; attempt += 1) {
+      // The retry only runs while the caller is still waiting for it.
+      const left = ends - Date.now();
+      if (left <= 0) {
+        lastError ??= new Error('agent_invitations deadline');
+        break;
+      }
       let response: Response;
       try {
         response = await (this.options.fetch ?? fetch)(url, {
@@ -34,7 +45,7 @@ export class HttpAgentInvitationClient implements AgentInvitationClient {
             'x-internal-token': this.options.internalToken,
           },
           body: JSON.stringify(input),
-          signal: AbortSignal.timeout(this.options.attemptTimeoutMs ?? AGENT_ATTEMPT_TIMEOUT_MS),
+          signal: AbortSignal.timeout(Math.min(perAttempt, left)),
         });
       } catch (error) {
         lastError = error;

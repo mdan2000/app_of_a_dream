@@ -59,6 +59,18 @@ describe('Brevo email sender', () => {
     ).rejects.toThrow('brevo 503');
   });
 
+  it("gives up when the caller's time runs out, before its own 2.5 s", async () => {
+    const hang = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise<Response>((_, reject) =>
+          init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason)),
+        ),
+    );
+    const started = Date.now();
+    await expect(sender(hang).send(message, { timeoutMs: 80 })).rejects.toBeDefined();
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
   it('the unconfigured sender always fails with email_not_configured', async () => {
     await expect(unconfiguredEmail.send(message)).rejects.toThrow('email_not_configured');
   });

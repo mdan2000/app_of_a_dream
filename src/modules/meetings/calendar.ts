@@ -52,8 +52,15 @@ export interface CalendarInvitation {
   hostName: string;
   reason: string;
   cancelled: boolean;
+  /** The person's own answer: having left ("no") or been removed cancels the event for them. */
+  response?: 'yes' | 'no' | null;
+  removed?: boolean;
   /** The place link (my-meetings plan step 2), written as the event's URL. */
   mapUrl?: string;
+}
+
+function notGoing(i: CalendarInvitation): boolean {
+  return i.cancelled || i.removed === true || i.response === 'no';
 }
 
 /** One 2-hour VEVENT at the venue; `now` is the DTSTAMP. */
@@ -73,7 +80,7 @@ export function invitationIcs(invitation: CalendarInvitation, now: Date): string
     `SUMMARY:${text(`Connect meeting at ${invitation.venueName}`)}`,
     `LOCATION:${text(`${invitation.venueName}, ${invitation.address}, ${invitation.city}`)}`,
     `DESCRIPTION:${text(`Host: ${invitation.hostName}\n${invitation.reason}`)}`,
-    `STATUS:${invitation.cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
+    `STATUS:${notGoing(invitation) ? 'CANCELLED' : 'CONFIRMED'}`,
     // A URI value, not TEXT: nothing is escaped, but a line break could start a new property.
     ...(invitation.mapUrl ? [`URL:${invitation.mapUrl.replace(/[\r\n]/g, '')}`] : []),
     'END:VEVENT',

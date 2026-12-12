@@ -194,6 +194,37 @@ describe('no, then yes (rejoin)', () => {
     expect((await m.answer(0, 'yes')).outcome).toBe('recorded');
   });
 
+  it('two rejoins at once cannot both pass the 3-meeting limit', async () => {
+    const members = await people(4);
+    const ids = members.map((m) => m.participantId);
+    const venue = await world.addVenue({
+      city: 'Madrid',
+      name: 'Biblioteca',
+      address: 'Atocha 10',
+      hostName: 'Lucía',
+      pricePerPerson: 0,
+    });
+    const me = ids[0]!;
+    const invitations: string[] = [];
+    for (const slot of [START, '2026-12-16T18:30:00.000Z']) {
+      const groupId = group(ids, slot);
+      await world.createTicketIfAbsent(groupId);
+      const ticket = world.tickets.find((t) => t.groupId === groupId)!;
+      await service.approve(ticket.ticketId, venue.venueId);
+      const inv = world.invitations.find(
+        (x) => x.ticketId === ticket.ticketId && x.participantId === me,
+      )!;
+      await service.respond(inv.invitationId, me, 'no');
+      invitations.push(inv.invitationId);
+    }
+    // Two more meetings: room for exactly one of the two rejoins.
+    for (const day of ['17', '18']) group([me], `2026-12-${day}T10:00:00.000Z`);
+    const results = await Promise.all(invitations.map((id) => service.respond(id, me, 'yes')));
+    expect(results.map((r) => r.outcome).sort()).toEqual(['recorded', 'refused']);
+    expect(results.find((r) => r.outcome === 'refused')).toMatchObject({ reason: 'limit' });
+    expect(rejoined).toHaveLength(1);
+  });
+
   it('cancelled groups do not count toward the limit', async () => {
     const m = await approvedMeeting(4);
     const me = m.members[0]!.participantId;

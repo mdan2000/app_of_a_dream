@@ -170,6 +170,7 @@ export const es: Record<MessageKey, string> = {
   'approver.removedForLimits':
     'Algunos miembros ya tenían 3 encuentros u otro a esta hora y se quedaron fuera: {names}.',
   'approver.cancelledTooFew': 'Quedaban muy pocos miembros, así que el encuentro se canceló.',
+  'approver.closed': 'Este encuentro ya no se puede aprobar: se canceló o ya llegó su hora.',
   'matching.title': 'Emparejamiento por ciudad',
   'matching.waiting': '{count} esperando',
   'matching.onBreak': '{count} en pausa',

@@ -37,6 +37,14 @@ describe('notificationsConfig', () => {
     expect(config.appOrigin).toBe('https://connect.example.app');
   });
 
+  it('keeps only the origin of APP_ORIGIN, and treats a non-URL as missing', () => {
+    const base = { APP_ORIGIN: 'https://connect.example.app/', INTERNAL_TOKEN: 't' };
+    expect(notificationsConfig(base).appOrigin).toBe('https://connect.example.app');
+    const broken = notificationsConfig({ ...base, APP_ORIGIN: 'connect.example.app' });
+    expect(broken.appOrigin).toBeNull();
+    expect(broken.agent).toBe(unconfiguredAgent);
+  });
+
   it('fails each channel honestly when its settings are missing', () => {
     const config = notificationsConfig({ BREVO_API_KEY: 'k', EMAIL_FROM: ' ' });
     expect(config.email).toBe(unconfiguredEmail);

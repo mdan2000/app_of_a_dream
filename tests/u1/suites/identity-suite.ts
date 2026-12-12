@@ -182,6 +182,36 @@ export function identityBehaviour(harness: IdentityHarness): void {
       expect(completed).toEqual([{ participantId: p.participantId, city: 'Madrid' }]);
     });
 
+    it('a complete profile that moves to another demo city publishes for the new city', async () => {
+      const p = await service.signInParticipant({ name: 'A', email: uniqueEmail() });
+      await service.updateProfile({
+        participantId: p.participantId,
+        patch: completeProfile(),
+        source: 'chat',
+      });
+      await service.updateProfile({
+        participantId: p.participantId,
+        patch: { city: 'Barcelona' },
+        source: 'edit',
+      });
+      expect(completed).toEqual([
+        { participantId: p.participantId, city: 'Madrid' },
+        { participantId: p.participantId, city: 'Barcelona' },
+      ]);
+      // Same city again, or out of the demo cities: nothing new.
+      await service.updateProfile({
+        participantId: p.participantId,
+        patch: { city: 'Barcelona' },
+        source: 'edit',
+      });
+      await service.updateProfile({
+        participantId: p.participantId,
+        patch: { city: 'Other' },
+        source: 'edit',
+      });
+      expect(completed).toHaveLength(2);
+    });
+
     it('removing a part makes it incomplete with no event', async () => {
       const p = await service.signInParticipant({ name: 'A', email: uniqueEmail() });
       await service.updateProfile({

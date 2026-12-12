@@ -8,6 +8,7 @@ import type {
 } from '@prisma/client';
 import type { City, Slot } from '@/contracts/identity';
 import { isUniqueViolation, withDb } from '@/lib/db';
+import { MEETING_DURATION_MS } from '@/lib/meeting-time';
 import { slotFromRow, slotToRow } from '@/modules/identity/repository';
 import {
   withoutClosedPlusOnes,
@@ -28,6 +29,9 @@ import type {
 } from './types';
 
 const TX_OPTIONS = { maxWait: 10_000, timeout: 20_000 };
+
+/** A meeting that started at least MEETING_DURATION ago is over. */
+const notEndedBy = (now: Date) => ({ gt: new Date(now.getTime() - MEETING_DURATION_MS) });
 
 export function toStoredGroup(row: GroupRow): StoredGroup {
   return {
@@ -172,6 +176,23 @@ export class PrismaMatchingStore implements MatchingStore {
     );
   }
 
+  async requestRerun(city: City): Promise<boolean> {
+    const { count } = await withDb(() =>
+      this.db.matchingRound.updateMany({
+        where: { city, status: 'running' },
+        data: { rerunRequested: true },
+      }),
+    );
+    return count > 0;
+  }
+
+  async rerunRequested(roundId: string): Promise<boolean> {
+    const row = await withDb(() =>
+      this.db.matchingRound.findUnique({ where: { roundId }, select: { rerunRequested: true } }),
+    );
+    return row?.rerunRequested ?? false;
+  }
+
   finishRound(roundId: string, at: Date): Promise<void> {
     return this.endRound(roundId, 'finished', at);
   }
@@ -196,19 +217,21 @@ export class PrismaMatchingStore implements MatchingStore {
     );
   }
 
-  async groupedIds(city: City): Promise<Set<string>> {
+  async groupedIds(city: City, now: Date): Promise<Set<string>> {
     const rows = await withDb(() =>
       this.db.matchGroup.findMany({
-        where: { city, status: { in: ['pending', 'approved'] } },
+        where: { city, status: { in: ['pending', 'approved'] }, slotDateTime: notEndedBy(now) },
         select: { memberIds: true },
       }),
     );
     return new Set(rows.flatMap((r) => r.memberIds));
   }
 
-  async liveGroups(): Promise<StoredGroup[]> {
+  async liveGroups(now: Date): Promise<StoredGroup[]> {
     const rows = await withDb(() =>
-      this.db.matchGroup.findMany({ where: { status: { in: ['pending', 'approved'] } } }),
+      this.db.matchGroup.findMany({
+        where: { status: { in: ['pending', 'approved'] }, slotDateTime: notEndedBy(now) },
+      }),
     );
     return rows.map(toStoredGroup);
   }

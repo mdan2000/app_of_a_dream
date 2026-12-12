@@ -4,7 +4,8 @@ import { services } from '@/stubs/register';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 10;
+// 60 s: a change that completes the profile may start a matching round after the response.
+export const maxDuration = 60;
 const editSchema = profilePatchSchema.refine((p) => Object.keys(p).length > 0);
 
 export const GET = withRequest(async (ctx) => {

@@ -192,6 +192,30 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
       expect(earlier).toEqual(expect.any(String));
     });
 
+    it('a meeting that is over no longer keeps its members out of matching', async () => {
+      await venue('Madrid');
+      const three = await people(3, { freeSlots: ['weekday-evening'] });
+      const ids = three.map((p) => p.participantId);
+      // Three meetings this week, all over by Friday: they no longer count towards the 3.
+      for (const day of ['07', '08', '09']) {
+        await world.addGroup({
+          memberIds: ids,
+          sharedSlot: 'weekday-evening',
+          slotDateTime: `2026-12-${day}T18:30:00.000Z`,
+          status: 'approved',
+        });
+      }
+      // They are waiting again (FR6.1), so a new profile in the city triggers a round for them.
+      expect(await world.store.groupedIds('Madrid', FRIDAY)).toEqual(new Set());
+      expect((await rounds().available('Madrid')).map((p) => p.participantId).sort()).toEqual(
+        [...ids].sort(),
+      );
+      const r = await rounds().runRound('Madrid', 'auto');
+      expect(r!.report).toMatchObject({ eligible: 3, placed: 3 });
+      expect(r!.groups[0]!.slotDateTime).toBe('2026-12-15T18:30:00.000Z');
+      expect(await world.store.groupedIds('Madrid', FRIDAY)).toEqual(new Set(ids));
+    });
+
     it('fairness plan step 7: someone in a meeting still waits for more — missed rounds count, then a +1 at another time', async () => {
       await venue('Madrid');
       const lone = await person('Lone', { freeSlots: ['weekday-evening', 'weekend-morning'] });
@@ -533,6 +557,23 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
       status: 'not_this_round',
     });
     expect(await groupOf(lone.participantId)).toEqual([]);
+  });
+
+  it('+1 never goes into a group whose meeting has already started', async () => {
+    await venue('Madrid');
+    const trio = await people(3, { freeSlots: ['weekend-afternoon'] });
+    const past = await world.addGroup({
+      memberIds: trio.map((p) => p.participantId),
+      sharedSlot: 'weekday-morning',
+      slotDateTime: '2026-12-10T08:00:00.000Z',
+    });
+    const lone = await person('Lone', { freeSlots: ['weekday-morning'] });
+    for (let i = 0; i < 3; i += 1) await rounds().runRound('Madrid', 'auto');
+    expect(await world.store.getPoolEntry(lone.participantId)).toMatchObject({
+      status: 'not_this_round',
+    });
+    const group = (await world.listGroups()).find((g) => g.groupId === past)!;
+    expect(group.memberIds).not.toContain(lone.participantId);
   });
 
   it('re-pools the members of a group whose ticket never came (C3 recovery)', async () => {

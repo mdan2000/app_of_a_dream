@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { City, Slot } from '@/contracts/identity';
 import type { Venue, VenueLookup } from '@/contracts/venues';
 import { NotFound } from '@/lib/errors';
+import { meetingPhase } from '@/lib/meeting-time';
 import {
   withoutClosedPlusOnes,
   type MatchingStore,
@@ -105,6 +106,18 @@ export class MemoryMatchingStore implements MatchingStore {
     }
   }
 
+  readonly reruns = new Set<string>();
+
+  async requestRerun(city: City) {
+    const running = this.rounds.find((r) => r.city === city && r.status === 'running');
+    if (running) this.reruns.add(running.roundId);
+    return Boolean(running);
+  }
+
+  async rerunRequested(roundId: string) {
+    return this.reruns.has(roundId);
+  }
+
   async finishRound(roundId: string, at: Date) {
     this.end(roundId, 'finished', at);
   }
@@ -124,16 +137,18 @@ export class MemoryMatchingStore implements MatchingStore {
     return out;
   }
 
-  async groupedIds(city: City) {
+  async groupedIds(city: City, now: Date) {
     return new Set(
       this.world.groups
-        .filter((g) => g.city === city && g.status !== 'cancelled')
+        .filter((g) => g.city === city && g.status !== 'cancelled' && notOver(g, now))
         .flatMap((g) => g.memberIds),
     );
   }
 
-  async liveGroups() {
-    return this.world.groups.filter((g) => g.status !== 'cancelled').map((g) => this.view(g));
+  async liveGroups(now: Date) {
+    return this.world.groups
+      .filter((g) => g.status !== 'cancelled' && notOver(g, now))
+      .map((g) => this.view(g));
   }
 
   async listPendingGroups(city: City) {
@@ -240,4 +255,9 @@ export class MemoryVenueLookup implements VenueLookup {
     if (!venue) throw new NotFound('Venue not found');
     return venue;
   }
+}
+
+/** A meeting that is over no longer counts as a live group. */
+function notOver(g: { slotDateTime: string }, now: Date): boolean {
+  return meetingPhase(g.slotDateTime, now) !== 'past';
 }

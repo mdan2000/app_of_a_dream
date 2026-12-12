@@ -217,6 +217,8 @@ model MatchingRound {
   /// Batches the round sent to Claude, and how many fell back to the rules (U3 fix plan step 6).
   batches         Int          @default(0)
   fallbackBatches Int          @default(0) @map("fallback_batches")
+  /// An automatic trigger arrived while this round was running: run once more when it ends.
+  rerunRequested  Boolean      @default(false) @map("rerun_requested")
 
   groups MatchGroup[]
 

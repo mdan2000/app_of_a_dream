@@ -265,4 +265,19 @@ export class PrismaMeetingsStore implements MeetingsStore {
     );
     return count > 0;
   }
+
+  async withParticipantLock<T>(participantId: string, task: () => Promise<T>): Promise<T> {
+    // A transaction-scoped advisory lock: released on commit or rollback, also behind the Neon
+    // pooler. `task` runs on other pooled connections while this one holds the lock.
+    return withDb(() =>
+      this.db.$transaction(
+        async (tx) => {
+          const key = `meetings:person:${participantId}`;
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${key}))`;
+          return task();
+        },
+        { maxWait: 10_000, timeout: 30_000 },
+      ),
+    );
+  }
 }

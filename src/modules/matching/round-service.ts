@@ -9,7 +9,8 @@ import { DEMO_CITIES, type City, type IdentityPort, type Participant } from '@/c
 import type { VenueLookup } from '@/contracts/venues';
 import { publish } from '@/lib/events';
 import { log } from '@/lib/log';
-import { joinBlocker } from '@/lib/meeting-time';
+import { type RunInBackground, runInline } from '@/lib/background';
+import { joinBlocker, meetingPhase } from '@/lib/meeting-time';
 import type { ClaudeGrouper } from './claude-grouper';
 import type { MatchingConfig } from './config';
 import { budgetCap, checkGroup, hasUsableVenue, sharedSlots } from './filters';
@@ -43,6 +44,8 @@ export interface RoundServiceDeps {
   now?: () => Date;
   /** Wall clock for the time budget (epoch ms). */
   clock?: () => number;
+  /** Where a requested rerun runs (after the response in production; inline by default). */
+  runInBackground?: RunInBackground;
 }
 
 export interface RoundResult {
@@ -167,7 +170,7 @@ export class RoundService {
   private async availability(city: City, now: Date) {
     const [complete, live] = await Promise.all([
       this.deps.identity.listEligible(city),
-      this.deps.store.liveGroups(),
+      this.deps.store.liveGroups(now),
     ]);
     // Fairness plan step 8: people taking a break are left out of every new round.
     const eligible = complete.filter((p) => !p.pausedAt);
@@ -224,6 +227,7 @@ export class RoundService {
           repeatPairs: result.report.repeatPairs,
         },
       });
+      await this.rerunIfRequested(roundId, city, ctx);
       return result;
     } catch (error) {
       log.error('matching.round_failed', {
@@ -238,6 +242,25 @@ export class RoundService {
       });
       throw error;
     }
+  }
+
+  /** A trigger skipped while this round ran asked for one more round (no one left waiting). */
+  private async rerunIfRequested(roundId: string, city: City, ctx: EventContext): Promise<void> {
+    const requested = await this.deps.store.rerunRequested(roundId).catch((error: unknown) => {
+      log.warn('matching.rerun_check_failed', {
+        requestId: ctx.requestId,
+        detail: { roundId, error },
+      });
+      return false;
+    });
+    if (!requested) return;
+    log.info('matching.round_rerun', {
+      requestId: ctx.requestId,
+      detail: { city, after: roundId },
+    });
+    await (this.deps.runInBackground ?? runInline)('matching.rerun', () =>
+      this.runRound(city, 'auto', ctx),
+    );
   }
 
   private async execute(
@@ -262,10 +285,10 @@ export class RoundService {
     const { complete, busyOf, available } = await this.availability(city, now);
     // Fairness plan steps 1-2: fewest meetings first (then longest waiting), and who already met.
     // Pending groups are read now too: a +1 into one must see who met its members (step 6).
-    const pending = (await store.listPendingGroups(city)).map((g) => ({
-      ...g,
-      memberIds: [...g.memberIds],
-    }));
+    // A +1 only joins a meeting that has not started yet.
+    const pending = (await store.listPendingGroups(city))
+      .filter((g) => meetingPhase(g.slotDateTime, now) === 'upcoming')
+      .map((g) => ({ ...g, memberIds: [...g.memberIds] }));
     const asked = new Set([
       ...available.map((c) => c.participantId),
       ...pending.flatMap((g) => g.memberIds),

@@ -168,6 +168,8 @@ export const en = {
   'approver.removedForLimits':
     'Some members already had 3 meetings or another meeting at this time, so they were left out: {names}.',
   'approver.cancelledTooFew': 'Too few members were left, so the meeting was cancelled.',
+  'approver.closed':
+    'This meeting can no longer be approved: it was cancelled or its time has passed.',
   'matching.title': 'Matching by city',
   'matching.waiting': '{count} waiting',
   'matching.onBreak': '{count} on a break',

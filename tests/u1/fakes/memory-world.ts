@@ -252,4 +252,18 @@ export class MemoryWorld extends MemoryIdentityRepository implements MeetingsSto
     invitation.respondedAt = invitation.removedAt = new Date();
     return true;
   }
+
+  private readonly personLocks = new Map<string, Promise<unknown>>();
+
+  async withParticipantLock<T>(participantId: string, task: () => Promise<T>): Promise<T> {
+    const before = this.personLocks.get(participantId) ?? Promise.resolve();
+    const run = before.then(task, task);
+    const settled = run.catch(() => undefined);
+    this.personLocks.set(participantId, settled);
+    try {
+      return await run;
+    } finally {
+      if (this.personLocks.get(participantId) === settled) this.personLocks.delete(participantId);
+    }
+  }
 }

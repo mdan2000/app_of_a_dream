@@ -105,7 +105,13 @@ async function meeting(
   });
   await world.createTicketIfAbsent(groupId);
   const ticketId = world.tickets.find((t) => t.groupId === groupId)!.ticketId;
-  if (options.approve !== false) await app.tickets.approve(ticketId, venue.venueId);
+  if (options.approve !== false) {
+    // Approved while the meeting was still ahead (a meeting cannot be approved once it starts).
+    const today = clock;
+    clock = new Date(Date.parse(slotDateTime) - 86_400_000);
+    expect(await app.tickets.approve(ticketId, venue.venueId)).toBe('approved');
+    clock = today;
+  }
   const inv = (i: number) =>
     world.invitations.find(
       (x) => x.ticketId === ticketId && x.participantId === members[i]!.participantId,

@@ -38,6 +38,24 @@ export class ConfigError extends Error {
 
 export const DEFAULT_LLM_TOTAL_BUDGET_MS = 41_000;
 const MIN_SECRET_LENGTH = 32;
+/** The INTERNAL_TOKEN value .env.example ships with: never a real secret. */
+export const INTERNAL_TOKEN_PLACEHOLDER = 'replace-with-random-token';
+
+/**
+ * APP_ORIGIN as a browser sends it in the Origin header: scheme, host and port only, so
+ * "https://app.example.com/" or " https://app.example.com/path" still match. Null when unset
+ * or not a URL.
+ */
+export function normalizeOrigin(raw: string | undefined | null): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  try {
+    const { origin } = new URL(trimmed);
+    return origin === 'null' ? null : origin;
+  } catch {
+    return null;
+  }
+}
 
 function requireVars(env: Env, names: string[]): void {
   const missing = names.filter((n) => !env[n] || env[n]!.trim() === '');
@@ -70,6 +88,21 @@ export function loadConfig(scope: ConfigScope, env: Env = process.env): RuntimeC
     );
   }
 
+  if (env.INTERNAL_TOKEN!.trim() === INTERNAL_TOKEN_PLACEHOLDER) {
+    throw new ConfigError(
+      ['INTERNAL_TOKEN'],
+      'INTERNAL_TOKEN still has the .env.example placeholder: set a random value',
+    );
+  }
+
+  const appOrigin = normalizeOrigin(env.APP_ORIGIN);
+  if (env.APP_ORIGIN?.trim() && appOrigin === null) {
+    throw new ConfigError(
+      ['APP_ORIGIN'],
+      'APP_ORIGIN must be a URL such as https://app.example.com',
+    );
+  }
+
   let llmTotalBudgetMs = DEFAULT_LLM_TOTAL_BUDGET_MS;
   if (env.LLM_TOTAL_BUDGET_MS) {
     llmTotalBudgetMs = Number(env.LLM_TOTAL_BUDGET_MS);
@@ -89,7 +122,7 @@ export function loadConfig(scope: ConfigScope, env: Env = process.env): RuntimeC
     llmMode,
     llmTotalBudgetMs,
     isProduction: env.NODE_ENV === 'production',
-    appOrigin: env.APP_ORIGIN || null,
+    appOrigin,
   };
 }
 

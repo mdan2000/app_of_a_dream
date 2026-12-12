@@ -190,7 +190,7 @@ describe('U3 +1 and U4 approval on the same group', () => {
     });
     const round = (await prisma.matchingRound.findUnique({ where: { roundId: commit.roundId } }))!;
     expect(round.placed).toBe(0);
-    expect(await matching.groupedIds('Madrid')).not.toContain(fourth);
+    expect(await matching.groupedIds('Madrid', new Date())).not.toContain(fourth);
   });
 
   it('reads the committed ticket when the round waits on the approval lock', async () => {

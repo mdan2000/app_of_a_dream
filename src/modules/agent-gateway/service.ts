@@ -11,7 +11,7 @@ import { agentInvitationContentSchema } from '@/lib/schemas';
 import { extractProfile, type ExtractionInput } from './extract';
 import { defaultsFor, missingFields, questionsFor, stillDefault } from './follow-ups';
 import { ANSWER_YOURSELF_NOTE, CITY_ONLY_NOTE } from './instructions';
-import { USED_CODE_MS, findUsableLink, issueLink } from './link-codes';
+import { InvalidLinkCode, USED_CODE_MS, findUsableLink, issueLink } from './link-codes';
 import type { AgentGatewayStore } from './store';
 import {
   PROFILE_FIELDS,
@@ -34,6 +34,9 @@ export interface CallContext {
 
 export type QueueResult = 'queued' | 'no_connected_agent';
 
+/** S4 reuses the person's code only while it has at least this long left (10 minutes). */
+export const REUSE_MIN_LEFT_MS = 10 * 60_000;
+
 export class AgentGatewayService {
   private readonly now: () => Date;
 
@@ -41,10 +44,30 @@ export class AgentGatewayService {
     this.now = deps.now ?? (() => new Date());
   }
 
-  /** C8 POST /api/agent-link: a new one-time code for this participant (the old one expires). */
-  async createLink(participantId: string, agentType: AgentType): Promise<AgentLink> {
+  /**
+   * C8 POST /api/agent-link: the person's code for this agent. Opening S4 again (a reload, a
+   * second tab) gives back the code they may already have pasted, while it has at least
+   * REUSE_MIN_LEFT_MS to run; otherwise, or when `renew` is asked, a new code replaces it.
+   */
+  async createLink(
+    participantId: string,
+    agentType: AgentType,
+    options: { renew?: boolean } = {},
+  ): Promise<AgentLink> {
     await this.deps.identity.getParticipant(participantId);
-    return issueLink(this.deps.store, { participantId, agentType, now: this.now() });
+    const now = this.now();
+    if (!options.renew) {
+      const latest = await this.deps.store.latestLink(participantId);
+      if (
+        latest &&
+        latest.agentType === agentType &&
+        latest.status !== 'expired' &&
+        latest.expiresAt.getTime() - now.getTime() >= REUSE_MIN_LEFT_MS
+      ) {
+        return latest;
+      }
+    }
+    return issueLink(this.deps.store, { participantId, agentType, now });
   }
 
   /** C8 GET /api/agent-link: connected once an agent has shared a complete profile (FR3.4). */
@@ -152,12 +175,14 @@ export class AgentGatewayService {
     const missing = missingFields(after);
     const now = this.now();
     const firstUse = link.connectedAt === null;
-    await this.deps.store.updateLink(link.linkCode, {
+    const saved = await this.deps.store.updateLink(link.linkCode, {
       status: 'connected',
       missingFields: missing,
       defaultedFields: nextDefaulted(link.defaultedFields, patch, defaults),
       ...(firstUse ? { connectedAt: now, expiresAt: new Date(now.getTime() + USED_CODE_MS) } : {}),
     });
+    // The person asked for a new code while this call was running: the old one stays expired.
+    if (!saved) throw new InvalidLinkCode();
     if (missing.length === 0) return { status: 'complete', questions: [] };
     const cityOnly = input.kind === 'answers' && missing.every((field) => field === 'city');
     return {

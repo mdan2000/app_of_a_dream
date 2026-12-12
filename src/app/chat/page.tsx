@@ -2,7 +2,7 @@ import { readHistory } from '@/modules/profile-agent/chat/history';
 import { missingParts } from '@/modules/profile-agent/chat/parts';
 import { PageTitle } from '@/components/page-title';
 import { ChatPanel } from '@/components/profile-chat/chat-panel';
-import { requireRole } from '@/lib/server-session';
+import { requireRole, signInAgainIfMissing } from '@/lib/server-session';
 import { isProfileComplete, profileProgress } from '@/modules/identity/rules';
 import { services } from '@/stubs/register';
 
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function ChatPage() {
   const session = await requireRole('participant');
   const [participant, history] = await Promise.all([
-    services().identity.getParticipant(session.subjectId),
+    services().identity.getParticipant(session.subjectId).catch(signInAgainIfMissing),
     readHistory(session.subjectId),
   ]);
   return (

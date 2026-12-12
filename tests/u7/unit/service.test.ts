@@ -1,7 +1,7 @@
 import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Participant } from '@/contracts/identity';
 import { NotFound } from '@/lib/errors';
-import { NotificationsService } from '@/modules/notifications/service';
+import { NotificationsService, RECORD_MARGIN_MS } from '@/modules/notifications/service';
 import type {
   AgentInvitationClient,
   EmailMessage,
@@ -48,6 +48,34 @@ beforeEach(() => {
   };
   agent = { queue: vi.fn<AgentInvitationClient['queue']>(async () => 'queued') };
   identity = { getParticipant: vi.fn(async () => rafael) };
+});
+
+describe("U4's deadline", () => {
+  it('gives the provider only the time left before the deadline, minus the record margin', async () => {
+    const deadline = Date.now() + 2_000;
+    expect(await service().deliverInvitation({ ...byEmail, deadline })).toEqual({ status: 'sent' });
+    const timeoutMs = email.send.mock.calls[0]![1]!.timeoutMs!;
+    expect(timeoutMs).toBeGreaterThan(0);
+    expect(timeoutMs).toBeLessThanOrEqual(2_000 - RECORD_MARGIN_MS);
+
+    await service().deliverInvitation({ ...byAgent, invitationId: 'inv-2', deadline });
+    expect(agent.queue.mock.calls[0]![1]!.timeoutMs).toBeLessThanOrEqual(2_000 - RECORD_MARGIN_MS);
+  });
+
+  it('sends nothing once U4 has stopped waiting, and records the copy as failed', async () => {
+    const late = { ...byEmail, deadline: Date.now() - 1 };
+    expect(await service().deliverInvitation(late)).toEqual({
+      status: 'failed',
+      error: 'deadline_exceeded',
+    });
+    expect(email.send).not.toHaveBeenCalled();
+    expect(await store.find('inv-1', 'email')).toMatchObject({ status: 'failed' });
+  });
+
+  it('without a deadline the provider keeps its own timeout', async () => {
+    await service().deliverInvitation(byEmail);
+    expect(email.send.mock.calls[0]![1]).toEqual({ timeoutMs: undefined });
+  });
 });
 
 describe('email copies (US6.2)', () => {
@@ -106,11 +134,10 @@ describe('email copies (US6.2)', () => {
 describe('agent copies (US6.3)', () => {
   it('queues the invitation for the connected agent through C6', async () => {
     expect(await service().deliverInvitation(byAgent)).toEqual({ status: 'queued' });
-    expect(agent.queue).toHaveBeenCalledWith({
-      participantId: 'p1',
-      invitationId: 'inv-1',
-      content,
-    });
+    expect(agent.queue).toHaveBeenCalledWith(
+      { participantId: 'p1', invitationId: 'inv-1', content },
+      { timeoutMs: undefined },
+    );
     expect(await store.find('inv-1', 'agent')).toMatchObject({ status: 'queued' });
     expect(email.send).not.toHaveBeenCalled();
   });

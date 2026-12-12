@@ -3,6 +3,7 @@
  * copies need APP_ORIGIN and INTERNAL_TOKEN (C6). A missing piece never stops the app: that
  * channel's copies fail and are logged, and the in-app invitation is unaffected (AC6.2.2).
  */
+import { normalizeOrigin } from '@/lib/config';
 import { HttpAgentInvitationClient, unconfiguredAgent } from './agent-client';
 import { BrevoEmailSender, unconfiguredEmail } from './brevo';
 import type { AgentInvitationClient, EmailSender } from './types';
@@ -20,7 +21,8 @@ export function notificationsConfig(env: Env = process.env): {
 } {
   const apiKey = value(env, 'BREVO_API_KEY');
   const from = value(env, 'EMAIL_FROM');
-  const appOrigin = value(env, 'APP_ORIGIN');
+  // Same normalising as the CSRF check, so a trailing slash or path cannot break C6 URLs.
+  const appOrigin = normalizeOrigin(env.APP_ORIGIN);
   const internalToken = value(env, 'INTERNAL_TOKEN');
   return {
     email:
