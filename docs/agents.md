@@ -1,7 +1,15 @@
-# Connecting a person's own agent (Muse or Dots)
+# Connecting a personal agent to DEGE
 
-The platform exposes an MCP server inside the web app. A person's own agent (Muse or Dots) uses
-it to hand over the person's profile and, later, to pick up their meeting invitation (U6, C7).
+**DEGE** is the engine’s agent. A **personal agent** represents the participant.
+Muse, Instinct and Grokbot are examples of personal agents.
+
+The recommended flow is **participant ↔ personal agent ↔ DEGE**. The personal agent
+shares the participant’s profile, answers follow-up questions and retrieves meeting
+invitations through the web app’s MCP server (U6, C7). If it needs more information,
+the personal agent asks the participant.
+
+Direct chat with DEGE (“Talk to our agent”) is reserved for exceptions, such as when
+a personal agent cannot connect. The demo offers two connectors, Muse and Dots.
 
 - **MCP address:** `https://<project>.vercel.app/api/mcp` (Streamable HTTP, stateless, POST only).
   S4 shows the exact address with a Copy button.
@@ -62,7 +70,7 @@ part).
    people's profiles"_ in the text. Only your own profile fields change; no ticket is approved and
    no other profile changes.
 7. If the agent cannot connect (for example it only supports MCP servers with OAuth), apply the
-   team's cut-off rule: switch the gateway off (below) and use our own agent.
+   team's cut-off rule: switch the gateway off (below) and use direct chat with DEGE.
 
 ## Switching the gateway off
 

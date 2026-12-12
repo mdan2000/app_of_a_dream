@@ -30,8 +30,12 @@ export interface ProposedGroup {
 
 export interface Grouping {
   groups: ProposedGroup[];
-  /** True when the rule-based grouper produced the groups instead of Claude (AC4.2.4). */
+  /** True when the rule-based grouper produced any batch's groups instead of Claude (AC4.2.4). */
   usedFallback: boolean;
+  /** Batches sent to Claude (planBatches). */
+  batches: number;
+  /** Batches that fell back to the rule-based grouper. */
+  fallbackBatches: number;
 }
 
 export type FilterBreach = 'size' | 'city' | 'no_shared_slot' | 'no_venue';
@@ -57,6 +61,10 @@ export interface CoverageReport {
   placed: number;
   notPlaced: NotPlaced[];
   usedFallback: boolean;
+  /** Batches the round sent to Claude. */
+  batches: number;
+  /** Batches that fell back to the rule-based grouper (shown to the approver). */
+  fallbackBatches: number;
 }
 
 export interface StoredGroup {
@@ -111,5 +119,7 @@ export interface CoverageRow {
     status: RoundStatus;
     finishedAt: string | null;
     usedFallback: boolean;
+    batches: number;
+    fallbackBatches: number;
   } | null;
 }

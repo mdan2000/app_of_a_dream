@@ -98,6 +98,7 @@ export const en = {
   'matching.noRound': 'No round yet',
   'matching.running': 'A round is running...',
   'matching.fallback': 'Rule-based grouping was used',
+  'matching.fallbackBatches': 'Claude unavailable for {failed} of {total} batches',
   'matching.notPlacedTitle': 'Not placed',
   'matching.runNow': 'Run a round now',
   'matching.runDone': 'Round finished.',

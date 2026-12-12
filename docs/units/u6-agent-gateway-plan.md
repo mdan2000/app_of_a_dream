@@ -1,6 +1,6 @@
 # U6 Agent Gateway (Muse / Dots) — Build Plan
 
-**Builds:** the MCP tools that let a person's own Muse or Dots agent hand over their profile, plus the screens around it. A link code is shown on S4. Claude turns the agent's free-text description into profile fields. Our server asks follow-up questions for any missing field. S4 shows "Connected", then S5. One setting turns the option off. The web app uses an internal endpoint to queue a meeting invitation for the agent, which the agent picks up.
+**Builds:** the MCP tools that let a participant’s personal agent (Muse or Dots) share their profile with DEGE, plus the screens around it. A link code is shown on S4. Claude turns the agent's free-text description into profile fields. DEGE asks the personal agent follow-up questions for any missing field. S4 shows "Connected", then S5. One setting turns the option off. The web app uses an internal endpoint to queue a meeting invitation for the agent, which the agent picks up.
 **Stories:** US2.2, US2.3, US6.3 (agent side) — FR3.1-FR3.6, FR8.3, NFR6.
 **Contracts:** C6 `POST /internal/agent-invitations`, C7 MCP tools (`introduce_person`, `answer_questions`, `get_updates`), C8 `POST/GET /api/agent-link`, C2 `updateProfile(source: "agent")`, C9 `LlmPort`, C10 S2 `agentOptions` slot.
 **Hosting:** the MCP endpoint stays in the web app at `/api/mcp`, so it uses the same deploy (infrastructure decision Q1).
@@ -70,7 +70,7 @@
 
 ## Assumptions
 
-- The person is identified by the link code they give their agent, passed as a tool argument (C7). There is no OAuth. **Risk:** if Muse or Dots only connect to MCP servers that use OAuth, they can't use this, and we'd find out at the live check (step 8). The team's cut-off rule then applies: switch the gateway off and fall back to our own agent (U2).
+- The person is identified by the link code they give their agent, passed as a tool argument (C7). There is no OAuth. **Risk:** if Muse or Dots only connect to MCP servers that use OAuth, they can't use this, and we'd find out at the live check (step 8). The team's cut-off rule then applies: switch the gateway off and fall back to direct chat with DEGE (U2).
 - A live test with a real Muse or Dots needs the public deployed URL. Vercel and Neon aren't set up yet, so the live part of the Definition of Done ("a team member's real agent completes a profile") waits for the first deploy. Everything else is tested with fakes and real MCP requests.
 - `agent_link.missing_fields` is not named in the requirements. It stores which follow-up questions are still open between tool calls, because the MCP route is stateless.
 - Added in build: an index on `agent_link (participant_id, created_at)` for "the person's latest link", and a unique `agent_outbox (link_code, invitation_id)` so a retried C6 call does not queue the same invitation twice. Neither is a new column.

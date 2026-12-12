@@ -164,6 +164,25 @@ describe('LlmPort (C9)', () => {
     expect(Date.now() - started).toBeLessThan(400);
   });
 
+  it("never cuts a call shorter than the request's own timeoutMs (U3 grouping)", async () => {
+    const slow = (signal: AbortSignal) =>
+      new Promise<MessagesReply>((resolve, reject) => {
+        const timer = setTimeout(() => resolve(reply('late but in time')), 200);
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer);
+          reject(new Anthropic.APIUserAbortError());
+        });
+      });
+    const { client, calls } = scriptedClient([slow]);
+    const result = await make(client, { totalBudgetMs: 100 }).complete({
+      system: 's',
+      messages: [{ role: 'user', content: 'x' }],
+      timeoutMs: 400,
+    });
+    expect(result.text).toBe('late but in time');
+    expect(calls[0]!.signal.aborted).toBe(false);
+  });
+
   it('writes one llm_call record per call with model, tokens and ms', async () => {
     const { client } = scriptedClient([() => Promise.resolve(reply('ok'))]);
     await make(client).complete({

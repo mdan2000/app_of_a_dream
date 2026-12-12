@@ -181,17 +181,20 @@ model MatchGroup {
 // A partial unique index (raw SQL in migration 20261212140000_u3_matching, which Prisma's schema
 // language cannot express) allows only one `running` round per city (AC4.1.2).
 model MatchingRound {
-  roundId      String       @id @default(cuid()) @map("round_id")
-  city         City
-  trigger      RoundTrigger
-  status       RoundStatus  @default(running)
-  startedAt    DateTime     @default(now()) @map("started_at")
-  finishedAt   DateTime?    @map("finished_at")
-  eligible     Int          @default(0)
-  placed       Int          @default(0)
+  roundId         String       @id @default(cuid()) @map("round_id")
+  city            City
+  trigger         RoundTrigger
+  status          RoundStatus  @default(running)
+  startedAt       DateTime     @default(now()) @map("started_at")
+  finishedAt      DateTime?    @map("finished_at")
+  eligible        Int          @default(0)
+  placed          Int          @default(0)
   /// [{participantId, name, reason, status}]
-  notPlaced    Json         @default("[]") @map("not_placed")
-  usedFallback Boolean      @default(false) @map("used_fallback")
+  notPlaced       Json         @default("[]") @map("not_placed")
+  usedFallback    Boolean      @default(false) @map("used_fallback")
+  /// Batches the round sent to Claude, and how many fell back to the rules (U3 fix plan step 6).
+  batches         Int          @default(0)
+  fallbackBatches Int          @default(0) @map("fallback_batches")
 
   groups MatchGroup[]
 
