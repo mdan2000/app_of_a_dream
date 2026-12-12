@@ -7,8 +7,8 @@ import { runtimeConfig } from '@/lib/config';
 import { log } from '@/lib/log';
 import { verifyAnswer } from '@/modules/demo/answer-links';
 import { demoMode } from '@/modules/demo/config';
-import { addEvent, latestRun, recordAnswer } from '@/modules/demo/store';
-import { services } from '@/stubs/register';
+import { answerForPerson } from '@/modules/demo/agent-status';
+import { latestRun } from '@/modules/demo/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,19 +31,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
       410,
     );
   }
-  if (run.data.answers?.[String(claim.round)]?.[claim.participantId]) {
-    return page('Already answered', 'Your answer to this email is already recorded. Thank you!');
-  }
   try {
-    const app = services();
-    const person = await app.identity.getParticipant(claim.participantId);
-    await app.tickets.respond(claim.invitationId, claim.participantId, claim.answer);
-    await recordAnswer(run.runId, claim.round, claim.participantId, claim.answer);
-    await addEvent(run.runId, {
-      actor: `agent:${person.name}`,
-      kind: claim.answer,
-      title: `${person.name}'s agent → DEGE: ${claim.answer === 'yes' ? "I'm in" : "can't go"} (answered the email)`,
-    });
+    const result = await answerForPerson(run, claim, 'followed the email link');
+    if (result === 'already') {
+      return page('Already answered', 'Your answer to this email is already recorded. Thank you!');
+    }
     return claim.answer === 'yes'
       ? page("You're in!", "DEGE has your answer. You'll get an email if anything changes.")
       : page(
