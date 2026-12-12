@@ -1,13 +1,15 @@
 import { describe } from 'vitest';
-import { MemoryWorld } from '../fakes/memory-world';
+import { memoryMatchingWorld } from '../../u3/fakes/memory-matching-world';
 import { stubsBehaviour } from '../suites/stubs-suite';
 
 describe('Skeleton stubs on the in-memory stores (W3, W4)', () => {
   stubsBehaviour(() => {
-    const world = new MemoryWorld();
+    const matching = memoryMatchingWorld();
+    const { world } = matching;
     return {
       identityRepo: world,
-      roundStore: world,
+      matchingStore: matching.store,
+      venueLookup: matching.venues,
       ticketStore: world,
       addParticipant: (fields) => world.addParticipant(fields),
       addVenue: (venue) => world.addVenue(venue),

@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { CITY_VALUES, GROUP_SIZES, INVITATION_CHANNELS, SLOTS } from '@/contracts/identity';
+import {
+  CITY_VALUES,
+  DEMO_CITIES,
+  GROUP_SIZES,
+  INVITATION_CHANNELS,
+  SLOTS,
+} from '@/contracts/identity';
 
 /** Boundary schemas (NFR4.6). Business messages (BR1.3) come from Identity's own rules. */
 
@@ -26,6 +32,11 @@ export const profilePatchSchema = z
   })
   .partial()
   .strict();
+
+/** C8 POST /api/matching/rounds (U3): one of the four demo cities. */
+export const matchingRoundSchema = z.object({
+  city: z.enum(DEMO_CITIES, { error: 'Choose Madrid, Barcelona, Valencia or Sevilla' }),
+});
 
 export const approveSchema = z.object({ venueId: z.string().min(1).max(100) });
 

@@ -1,27 +1,41 @@
 /**
  * Start-up wiring: builds the services, subscribes event handlers and registers status
  * providers. To replace a skeleton stub, a later unit edits only its own lines here:
- *   - U3 Matching: replace RoundStub (profile.completed) and register its StatusProvider.
+ *   - U3 Matching: done — round service, triggers (C3 handlers) and the pool StatusProvider.
  *   - U4 Meetings: replace TicketStub (group.formed, approve, invitations, StatusProvider).
  *   - U2 ProfileAgent: replaces the S3 stub page; no wiring here.
  */
+import type { LlmPort } from '@/contracts/llm';
+import type { VenueLookup } from '@/contracts/venues';
 import { prisma, withDb } from '@/lib/db';
 import { resetBus, subscribe } from '@/lib/events';
+import { getLlm } from '@/lib/llm/port';
 import { PrismaIdentityRepository, type IdentityRepository } from '@/modules/identity/repository';
 import { IdentityService } from '@/modules/identity/service';
+import { ClaudeGrouper } from '@/modules/matching/claude-grouper';
+import { matchingConfig } from '@/modules/matching/config';
+import { PrismaMatchingStore } from '@/modules/matching/prisma-store';
+import { RoundService } from '@/modules/matching/round-service';
+import { PoolStatusProvider } from '@/modules/matching/status-provider';
+import type { MatchingStore } from '@/modules/matching/store';
+import { MatchingTriggers } from '@/modules/matching/triggers';
 import {
   StatusService,
   clearStatusProviders,
   registerStatusProvider,
   registeredStatusProviders,
 } from '@/modules/status/status-service';
-import { PrismaRoundStubStore, RoundStub, type RoundStubStore } from './round-stub';
 import { PrismaTicketStubStore, TicketStub, type TicketStubStore } from './ticket-stub';
+import { PrismaVenueLookup } from './venue-lookup-stub';
 
 export interface AppStores {
   identityRepo: IdentityRepository;
-  roundStore: RoundStubStore;
+  matchingStore: MatchingStore;
+  /** C4; the temporary stub until U4 replaces it. */
+  venueLookup: VenueLookup;
   ticketStore: TicketStubStore;
+  /** Claude for grouping; defaults to the app's LlmPort (FakeLlm when LLM_MODE=fake). */
+  llm?: LlmPort;
   /** Health check: resolves true when the database answers. */
   pingDb: () => Promise<boolean>;
 }
@@ -29,6 +43,7 @@ export interface AppStores {
 export interface AppServices {
   identity: IdentityService;
   status: StatusService;
+  matching: RoundService;
   tickets: TicketStub;
   pingDb: () => Promise<boolean>;
 }
@@ -44,16 +59,26 @@ export function buildServices(stores: AppStores, now?: () => Date): AppServices 
   });
   status = new StatusService({ identity, providers: registeredStatusProviders });
 
-  // U3 stub: naive single-city round.
-  const round = new RoundStub({ store: stores.roundStore, identity, now });
-  subscribe('profile.completed', (payload, ctx) => round.handleProfileCompleted(payload, ctx));
+  // U3 Matching: automatic per-city rounds, C3 handlers and the waiting / not_this_round status.
+  const config = matchingConfig();
+  const llm: LlmPort = stores.llm ?? { complete: (request) => getLlm().complete(request) };
+  const matching = new RoundService({
+    store: stores.matchingStore,
+    identity,
+    venues: stores.venueLookup,
+    grouper: new ClaudeGrouper({ llm }),
+    config,
+    now,
+  });
+  new MatchingTriggers({ store: stores.matchingStore, rounds: matching, config }).subscribeAll();
+  registerStatusProvider(new PoolStatusProvider({ store: stores.matchingStore }));
 
   // U4 stub: tickets, approve, invitations, `invited` status.
   const tickets = new TicketStub({ store: stores.ticketStore });
   subscribe('group.formed', (payload) => tickets.handleGroupFormed(payload));
   registerStatusProvider(tickets);
 
-  return { identity, status, tickets, pingDb: stores.pingDb };
+  return { identity, status, matching, tickets, pingDb: stores.pingDb };
 }
 
 const HEALTH_TIMEOUT_MS = 2_000;
@@ -76,7 +101,8 @@ async function pingPrisma(): Promise<boolean> {
 export function prismaStores(): AppStores {
   return {
     identityRepo: new PrismaIdentityRepository(prisma),
-    roundStore: new PrismaRoundStubStore(prisma),
+    matchingStore: new PrismaMatchingStore(prisma),
+    venueLookup: new PrismaVenueLookup(prisma),
     ticketStore: new PrismaTicketStubStore(prisma),
     pingDb: pingPrisma,
   };

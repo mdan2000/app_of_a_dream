@@ -145,7 +145,7 @@ paths:
   /api/me/status:                { get: { owner: U1, returns: { state: [waiting, not_this_round, out_of_area, invited, cancelled], invitationId? } } }
   /api/agent-link:               { post: { owner: U6, body: { agentType: [muse, dots] }, returns: { linkCode, mcpUrl } }, get: { owner: U6, returns: { status: [waiting, connected] } } }
   /api/matching/rounds:          { post: { owner: U3, approver: true, body: { city }, returns: { roundId } } }
-  /api/matching/coverage:        { get: { owner: U3, approver: true, returns: [ { city, waiting, placed, eligible, notPlaced: [ { name, reason } ] } ] } }
+  /api/matching/coverage:        { get: { owner: U3, approver: true, returns: [ { city, waiting, placed, eligible, running, lastRound, notPlaced: [ { participantId, name, reason, status } ] } ] } }   # running, lastRound, participantId, status added by U3 (additive)
   /api/meetings/tickets:         { get: { owner: U4, approver: true, returns: TicketView[] } }
   /api/meetings/tickets/{id}/approve: { post: { owner: U4, approver: true, body: { venueId }, returns: { status: [approved, already_approved] } } }
   /api/invitations/{id}:         { get: { owner: U4 } }

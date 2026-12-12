@@ -1,6 +1,6 @@
 // C1 shared schema, owned by U1. Each unit writes only its own tables.
-// Tables of other units (chat_conversation, agent_link, agent_outbox, matching_round,
-// pool_entry, delivery_record, dataset) are added by their owners' additive migrations.
+// Tables of other units (chat_conversation, agent_link, agent_outbox, delivery_record, dataset)
+// are added by their owners' additive migrations; U3 added matching_round and pool_entry.
 
 generator client {
   provider = "prisma-client-js"
@@ -58,6 +58,30 @@ enum TicketStatus {
   approved
 }
 
+// U3 — match_group.status mirrors the ticket (C3); FR6.6 counts pending and approved groups.
+enum GroupStatus {
+  pending
+  approved
+  cancelled
+}
+
+// U3 — S5 status of a person waiting in the pool (FR6.4).
+enum PoolStatus {
+  waiting
+  not_this_round
+}
+
+enum RoundTrigger {
+  auto
+  manual
+}
+
+enum RoundStatus {
+  running
+  finished
+  failed
+}
+
 // U1 — entities.md Participant (FR1.1, FR2.2, FR4.2)
 model Participant {
   participantId      String              @id @default(cuid()) @map("participant_id")
@@ -78,6 +102,7 @@ model Participant {
   createdAt          DateTime            @default(now()) @map("created_at")
 
   invitations Invitation[]
+  poolEntry   PoolEntry?
 
   // BR1.10 listEligible(city): complete profiles in one city.
   @@index([city, profileStatus])
@@ -107,20 +132,58 @@ model Venue {
   @@map("venue")
 }
 
-// U3 (stub columns from C3 group.formed) — W3 step 2
+// U3 (stub columns from C3 group.formed) — W3 step 2; status and round_id added by U3.
 model MatchGroup {
-  groupId      String   @id @default(cuid()) @map("group_id")
+  groupId      String      @id @default(cuid()) @map("group_id")
   city         City
-  memberIds    String[] @map("member_ids")
-  sharedSlot   Slot     @map("shared_slot")
-  slotDateTime DateTime @map("slot_date_time")
-  budgetCap    Int      @map("budget_cap")
+  memberIds    String[]    @map("member_ids")
+  sharedSlot   Slot        @map("shared_slot")
+  slotDateTime DateTime    @map("slot_date_time")
+  budgetCap    Int         @map("budget_cap")
   reason       String
-  createdAt    DateTime @default(now()) @map("created_at")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  status       GroupStatus @default(pending)
+  roundId      String?     @map("round_id")
 
+  round   MatchingRound?  @relation(fields: [roundId], references: [roundId])
   tickets MeetingTicket[]
 
   @@map("match_group")
+}
+
+// U3 — one automatic or manual round for one city, with its coverage report (FR6.1, FR6.8).
+// A partial unique index (raw SQL in migration 20261212140000_u3_matching, which Prisma's schema
+// language cannot express) allows only one `running` round per city (AC4.1.2).
+model MatchingRound {
+  roundId      String       @id @default(cuid()) @map("round_id")
+  city         City
+  trigger      RoundTrigger
+  status       RoundStatus  @default(running)
+  startedAt    DateTime     @default(now()) @map("started_at")
+  finishedAt   DateTime?    @map("finished_at")
+  eligible     Int          @default(0)
+  placed       Int          @default(0)
+  /// [{participantId, name, reason, status}]
+  notPlaced    Json         @default("[]") @map("not_placed")
+  usedFallback Boolean      @default(false) @map("used_fallback")
+
+  groups MatchGroup[]
+
+  @@map("matching_round")
+}
+
+// U3 — a person waiting to be placed, with the rounds they missed (FR6.4, S5 status).
+model PoolEntry {
+  poolEntryId   String     @id @default(cuid()) @map("pool_entry_id")
+  participantId String     @unique @map("participant_id")
+  city          City
+  roundsMissed  Int        @default(0) @map("rounds_missed")
+  status        PoolStatus @default(waiting)
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  participant Participant @relation(fields: [participantId], references: [participantId])
+
+  @@map("pool_entry")
 }
 
 // U4 (stub columns) — W3 step 3, C8 tickets

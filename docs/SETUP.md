@@ -51,6 +51,7 @@ Set `LLM_MODE=fake` to run without a Claude key (tests and CI always do).
 | `LLM_MODE`                                        | `real` or `fake`                                                                | `fake` in tests and CI             |
 | `LLM_TOTAL_BUDGET_MS`                             | optional, default 41000 (must stay under the 60 s `maxDuration`)                | Vercel env                         |
 | `INTERNAL_TOKEN`                                  | C6 internal route                                                               | Vercel env, `.env.local`           |
+| `MATCHING_ROUND_THRESHOLD`                        | optional, default 6: complete, ungrouped people in a city that start a round    | Vercel env                         |
 | `APP_ORIGIN`                                      | optional; expected `Origin` for the CSRF check (defaults to the request origin) | Vercel env                         |
 | `SEED_APPROVER_EMAIL`, `SEED_APPROVER_PASSWORD`   | seed script only                                                                | your shell when seeding            |
 | `SMOKE_APPROVER_EMAIL`, `SMOKE_APPROVER_PASSWORD` | seed (optional) and the post-deploy smoke                                       | GitHub Actions secrets             |
@@ -106,9 +107,13 @@ variable. Secrets live only in the Vercel and GitHub settings and in git-ignored
 
 All wiring lives in `src/stubs/register.ts`. Each later unit edits only its own lines there:
 
-- **U3 Matching**: replace `RoundStub` (the `profile.completed` handler) and register its
-  `StatusProvider` (waiting / not_this_round). Add `matching_round` and `pool_entry` with an
-  additive migration.
+- **U3 Matching** (done): `src/modules/matching/` replaced `RoundStub`. `buildServices` wires
+  the round service, the C3 handlers (`profile.completed`, `member.released`,
+  `meeting.cancelled`, `meeting.approved`) and the pool `StatusProvider` (waiting /
+  not_this_round). Tables `matching_round` and `pool_entry` came with the additive migration
+  `20261212140000_u3_matching`. U3 also ships a temporary `src/stubs/venue-lookup-stub.ts`
+  (C4 `VenueLookup` over `venue`) that U4 replaces in place. Any route that completes a profile
+  runs the city's round inline, so it needs `maxDuration = 60`.
 - **U4 Meetings**: replace `TicketStub` (the `group.formed` handler, approve, invitations and
   the `invited` status provider) and the S7 `ticketList` slot in `src/slots/approver/`.
 - **U2 ProfileAgent**: replace the S3 stub page `src/app/chat/page.tsx` and the S5 `profile`

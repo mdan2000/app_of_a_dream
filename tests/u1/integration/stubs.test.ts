@@ -1,14 +1,16 @@
 import { describe } from 'vitest';
 import { prisma } from '@/lib/db';
 import { PrismaIdentityRepository, slotToRow, toParticipant } from '@/modules/identity/repository';
-import { PrismaRoundStubStore } from '@/stubs/round-stub';
+import { PrismaMatchingStore } from '@/modules/matching/prisma-store';
 import { PrismaTicketStubStore } from '@/stubs/ticket-stub';
+import { PrismaVenueLookup } from '@/stubs/venue-lookup-stub';
 import { stubsBehaviour } from '../suites/stubs-suite';
 
 describe('Skeleton stubs on real Postgres (W3, W4)', () => {
   stubsBehaviour(() => ({
     identityRepo: new PrismaIdentityRepository(prisma),
-    roundStore: new PrismaRoundStubStore(prisma),
+    matchingStore: new PrismaMatchingStore(prisma),
+    venueLookup: new PrismaVenueLookup(prisma),
     ticketStore: new PrismaTicketStubStore(prisma),
     addParticipant: async ({ freeSlots, participantId: _id, createdAt: _c, ...fields }) =>
       toParticipant(

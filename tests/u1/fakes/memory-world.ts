@@ -1,13 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { City, Participant } from '@/contracts/identity';
 import type { Venue } from '@/contracts/venues';
-import type { NewGroup, RoundStubStore } from '@/stubs/round-stub';
+import type { StoredGroup } from '@/modules/matching/types';
 import type { InvitationView, StoredTicket, TicketStubStore } from '@/stubs/ticket-stub';
 import { MemoryIdentityRepository } from './memory-identity-repo';
 
-interface GroupRow extends NewGroup {
-  groupId: string;
-}
+/** One match_group row (U3 owns the table; the ticket stub reads it). */
+export type GroupRow = StoredGroup & { createdAt: Date };
 interface TicketRow {
   ticketId: string;
   groupId: string;
@@ -22,11 +21,11 @@ interface InvitationRow {
   createdAt: Date;
 }
 
-/** In-memory participants, groups, tickets, venues and invitations for fast unit runs. */
-export class MemoryWorld
-  extends MemoryIdentityRepository
-  implements RoundStubStore, TicketStubStore
-{
+/**
+ * In-memory participants, groups, tickets, venues and invitations for fast unit runs.
+ * U3's MemoryMatchingStore (tests/u3/fakes) writes `groups`; the ticket stub reads them.
+ */
+export class MemoryWorld extends MemoryIdentityRepository implements TicketStubStore {
   readonly groups: GroupRow[] = [];
   readonly tickets: TicketRow[] = [];
   readonly venues: Venue[] = [];
@@ -44,31 +43,6 @@ export class MemoryWorld
     const row = { ...venue, venueId: randomUUID() };
     this.venues.push(row);
     return row;
-  }
-
-  // RoundStubStore
-  async isGrouped(participantId: string) {
-    return this.groups.some((g) => g.memberIds.includes(participantId));
-  }
-
-  async findSimulatedCandidates(city: City, excludeId: string) {
-    const grouped = new Set(this.groups.flatMap((g) => g.memberIds));
-    return [...this.participants.values()]
-      .filter(
-        (p) =>
-          p.isSimulated &&
-          p.city === city &&
-          p.profileStatus === 'complete' &&
-          p.participantId !== excludeId &&
-          !grouped.has(p.participantId),
-      )
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  }
-
-  async createGroup(group: NewGroup) {
-    const row = { ...group, groupId: randomUUID() };
-    this.groups.push(row);
-    return { groupId: row.groupId };
   }
 
   // TicketStubStore
