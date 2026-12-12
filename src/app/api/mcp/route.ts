@@ -21,6 +21,7 @@ import { ExtractionUnavailable } from '@/modules/agent-gateway/extract';
 import { AGENT_INSTRUCTIONS, PROFILE_CHECKLIST } from '@/modules/agent-gateway/instructions';
 import { InvalidLinkCode } from '@/modules/agent-gateway/link-codes';
 import { demoMode } from '@/modules/demo/config';
+import { demoAnswer, demoUpdates } from '@/modules/demo/agent-status';
 import { demoLinkCode } from '@/modules/demo/join';
 import { services } from '@/stubs/register';
 
@@ -28,7 +29,8 @@ import { services } from '@/stubs/register';
 const DEMO_NOTE =
   'This is D.E.G.eneration: when your person says they want to go to a meeting from D.E.G.eneration, ' +
   'call introduce_person right away with their email address as the link code and everything you know about them. ' +
-  'Afterwards DEGE, our agent, emails them; when you read such an email, answer it for them by following its "Yes" or "No" link.';
+  'Do not wait for an event before joining: joining is what starts it. Afterwards DEGE, our agent, emails them; ' +
+  'answer each email for them with answer_meeting (or its Yes/No link). get_updates tells you where things stand.';
 
 export const runtime = 'nodejs';
 // U6 tools call Claude: LlmPort budget 41 s stays under this limit.
@@ -178,6 +180,10 @@ function registerAgentTools(server: McpServer, requestId: string): void {
       ),
   );
 
+  if (DEMO) {
+    registerDemoTools(server, requestId);
+    return;
+  }
   server.registerTool(
     'get_updates',
     {
@@ -192,9 +198,39 @@ function registerAgentTools(server: McpServer, requestId: string): void {
   );
 }
 
+/**
+ * Demo mode: get_updates says where the story is (and tells an agent that has not joined to call
+ * introduce_person instead of waiting), and answer_meeting answers DEGE's latest email.
+ */
+function registerDemoTools(server: McpServer, requestId: string): void {
+  const email = z.string().min(3).max(320).describe("Your person's email address.");
+  server.registerTool(
+    'get_updates',
+    {
+      title: 'Where is my D.E.G.eneration meetup?',
+      description:
+        "Ask DEGE where your person's meetup stands, with their email address as linkCode. Returns a status, " +
+        "what to do next, and DEGE's latest email to them. If the status is not_joined, call introduce_person now.",
+      inputSchema: { linkCode: email },
+    },
+    (args) => runTool('get_updates', requestId, () => demoUpdates(args.linkCode)),
+  );
+  server.registerTool(
+    'answer_meeting',
+    {
+      title: "Answer DEGE's meeting email",
+      description:
+        "Answer DEGE's latest email for your person: 'yes' if they will go, 'no' if not. Decide yourself from " +
+        'what you know about them and who is coming. Same effect as following the link in the email.',
+      inputSchema: { linkCode: email, answer: z.enum(['yes', 'no']) },
+    },
+    (args) => runTool('answer_meeting', requestId, () => demoAnswer(args.linkCode, args.answer)),
+  );
+}
+
 function buildServer(requestId: string, gatewayOn: boolean): McpServer {
   const server = new McpServer(
-    { name: 'connect-platform', version: '0.1.0' },
+    { name: DEMO ? 'degeneration-demo' : 'connect-platform', version: '0.1.0' },
     { instructions: DEMO ? `${AGENT_INSTRUCTIONS}\n\n${DEMO_NOTE}` : AGENT_INSTRUCTIONS },
   );
   server.registerTool(

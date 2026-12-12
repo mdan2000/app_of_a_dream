@@ -78,7 +78,7 @@ export function agentGuide(origin: string): string {
     '',
     'Then use the first of these you can:',
     '',
-    `A) MCP: connect to the MCP server at ${origin}/api/mcp and call the tool introduce_person with linkCode = your person's email address and description = your description. If it returns questions, answer them yourself with answer_questions.`,
+    `A) MCP: connect to the MCP server at ${origin}/api/mcp (it is its own server: even if you are already connected to another D.E.G.eneration or Connect server, add this one) and call the tool introduce_person with linkCode = your person's email address and description = your description. If it returns questions, answer them yourself with answer_questions. Do not wait for an event first: joining is what starts it.`,
     '',
     `B) HTTP: POST ${origin}/api/agent/join with a JSON body {"email": "...", "name": "...", "description": "..."}.`,
     '',

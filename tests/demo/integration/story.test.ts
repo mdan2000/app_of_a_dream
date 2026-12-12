@@ -24,13 +24,16 @@ describe('demo story on real Postgres', () => {
     const { tick } = await import('@/modules/demo/driver');
     const { listEvents, latestRun } = await import('@/modules/demo/store');
     const { GET: answerLink } = await import('@/app/a/[token]/route');
+    const { demoAnswer, demoUpdates } = await import('@/modules/demo/agent-status');
 
     const run = await resetAndStart();
     expect(run.step).toBe('await_profile');
     expect(await prisma.venue.count({ where: { city: 'Madrid' } })).toBeGreaterThan(0);
 
-    // Nothing happens until the person's agent has filled the profile.
+    // Nothing happens until the person's agent has filled the profile; get_updates says to join.
     expect((await tick())?.step).toBe('await_profile');
+    expect((await demoUpdates(ENV.DEMO_PERSON_EMAIL)).status).toBe('not_joined');
+    expect((await demoAnswer(ENV.DEMO_PERSON_EMAIL, 'yes')).message).toMatch(/nothing to answer/);
     await prisma.participant.update({
       where: { email: ENV.DEMO_PERSON_EMAIL },
       data: {
@@ -51,6 +54,16 @@ describe('demo story on real Postgres', () => {
       // Skip the reading pauses.
       await prisma.$executeRaw`UPDATE demo_run SET data = data - 'nextAt'`;
       step = (await tick())!.step;
+      // The first email is answered over MCP (get_updates, answer_meeting); later ones by link.
+      const update = await demoUpdates(ENV.DEMO_PERSON_EMAIL);
+      if (update.status === 'invited' && followed.size === 0) {
+        expect(update.email).toContain('Who is coming:');
+        expect((await demoAnswer(ENV.DEMO_PERSON_EMAIL, 'yes')).status).toBe('answered');
+        expect((await demoAnswer(ENV.DEMO_PERSON_EMAIL, 'yes')).message).toMatch(
+          /already answered/,
+        );
+        expect((await demoUpdates(ENV.DEMO_PERSON_EMAIL)).status).toBe('answered');
+      }
       // The person's agent reads DEGE's email and follows the "yes" link once per email.
       for (const event of await listEvents(run.runId)) {
         const yes = event.body?.match(/Yes, I'll be there: \S+\/a\/(\S+)/);
@@ -59,7 +72,7 @@ describe('demo story on real Postgres', () => {
           const response = await answerLink(new Request(`http://localhost/a/${yes[1]}`), {
             params: Promise.resolve({ token: yes[1]! }),
           });
-          expect(response.status).toBe(200);
+          expect([200]).toContain(response.status);
         }
       }
     }
@@ -67,6 +80,7 @@ describe('demo story on real Postgres', () => {
     const events = await listEvents(run.runId);
     const titles = events.map((e) => e.title);
     expect(step).toBe('done');
+    expect((await demoUpdates(ENV.DEMO_PERSON_EMAIL)).status).toBe('done');
     expect(titles.some((t) => t.startsWith('Group formed:') && t.includes('Danil'))).toBe(true);
     expect(titles.some((t) => t.includes('No approver needed'))).toBe(true);
     const noes = events.filter((e) => e.kind === 'no');

@@ -130,6 +130,7 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
       links: kind === 'final' ? undefined : { yes: link('yes'), no: link('no') },
     };
     if (m.isSimulated) continue;
+    data.personEmail = { round: data.round, invitationId: m.invitationId, text: emailText(input) };
     try {
       await sender.send(demoEmail(input), { timeoutMs: 8_000 });
       await addEvent(run.runId, {

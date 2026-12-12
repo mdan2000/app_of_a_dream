@@ -27,6 +27,8 @@ export interface RunData {
   personDeadline?: number;
   /** Not before this time (ms): the pause that lets the audience read the last event. */
   nextAt?: number;
+  /** DEGE's latest email to the real person, for get_updates (MCP). */
+  personEmail?: { round: number; invitationId: string; text: string };
   /** A tick is working on the run since this time (ms); others skip until it ends. */
   busySince?: number;
 }
