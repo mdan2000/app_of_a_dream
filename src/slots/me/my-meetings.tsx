@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useI18n } from '@/components/i18n-provider';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
+import { CalendarIcon, ChevronRightIcon, EuroIcon, PinIcon } from '@/components/ui/icons';
 import type { MessageKey } from '@/lib/i18n';
 import type {
   InvitationAnswer,
@@ -27,6 +28,50 @@ const STATE_LABEL: Record<MyMeetingState, MessageKey> = {
   cancelled: 'meetings.state.cancelled',
 };
 
+const STATE_PILL: Record<MyMeetingState, string> = {
+  invited: 'bg-accent-soft text-accent-foreground',
+  going: 'bg-success-soft text-success',
+  updated: 'bg-warning-soft text-warning',
+  cancelled: 'bg-muted text-muted-foreground',
+};
+
+export const PILL_LINK =
+  'inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 font-semibold transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring';
+
+/** Decorative calendar tile; the full date is the card title. */
+export function DateTile({
+  weekday,
+  day,
+  month,
+  muted = false,
+}: {
+  weekday: string;
+  day: string;
+  month: string;
+  muted?: boolean;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`flex w-16 shrink-0 flex-col items-center self-start overflow-hidden rounded-2xl border text-center ${
+        muted
+          ? 'border-border bg-muted text-muted-foreground'
+          : 'border-primary/15 bg-primary-soft text-primary'
+      }`}
+    >
+      <span
+        className={`w-full py-0.5 text-[11px] font-bold tracking-wider uppercase ${
+          muted ? 'bg-border text-muted-foreground' : 'bg-primary text-primary-foreground'
+        }`}
+      >
+        {weekday}
+      </span>
+      <span className="pt-1 text-2xl leading-none font-extrabold">{day}</span>
+      <span className="pb-1.5 text-xs font-semibold uppercase">{month}</span>
+    </div>
+  );
+}
+
 const REFUSED: Record<Exclude<RefusedReason, 'started'>, MessageKey> = {
   removed: 'invitation.refused.removed',
   limit: 'invitation.refused.limit',
@@ -37,18 +82,26 @@ export function MyMeetings({ initialMeetings }: { initialMeetings: MyMeeting[] |
   const { t } = useI18n();
   return (
     <section aria-labelledby="my-meetings-title" data-testid="my-meetings" className="space-y-3">
-      <h2 id="my-meetings-title" className="text-lg font-semibold">
-        {t('meetings.title')}
-      </h2>
+      <div className="pt-4">
+        <h2 id="my-meetings-title" className="text-xl font-extrabold tracking-tight">
+          {t('meetings.title')}
+        </h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">{t('meetings.subtitle')}</p>
+      </div>
       {initialMeetings === null ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="rounded-xl bg-destructive-soft p-3 text-sm text-destructive">
           <span aria-hidden="true">⚠ </span>
           {t('meetings.loadError')}
         </p>
       ) : initialMeetings.length === 0 ? (
-        <p data-testid="my-meetings-empty" className="text-muted-foreground">
-          {t('meetings.empty')}
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-border px-6 py-10 text-center">
+          <span className="grid size-12 place-items-center rounded-2xl bg-muted text-muted-foreground">
+            <CalendarIcon />
+          </span>
+          <p data-testid="my-meetings-empty" className="max-w-xs text-sm text-muted-foreground">
+            {t('meetings.empty')}
+          </p>
+        </div>
       ) : (
         initialMeetings.map((meeting) => (
           <MyMeetingCard key={meeting.invitationId} meeting={meeting} />
@@ -113,61 +166,98 @@ function MyMeetingCard({ meeting }: { meeting: MyMeeting }) {
   }).format(new Date(meeting.slotDateTime));
   const open = !left && !cancelled && !started;
 
+  const date = new Date(meeting.slotDateTime);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(lang === 'es' ? 'es-ES' : 'en-GB', {
+      ...options,
+      timeZone: 'Europe/Madrid',
+    }).format(date);
+
   return (
     <Card
       data-testid="my-meeting"
       data-invitation-id={meeting.invitationId}
-      className="space-y-2"
+      className={`space-y-4 ${cancelled || left ? 'opacity-75' : ''}`}
       aria-live="polite"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <CardTitle className="text-base" data-testid="my-meeting-when">
-          {when}
-        </CardTitle>
-        {!left && (
-          <span data-testid="my-meeting-state" className="text-sm font-medium">
-            {t(STATE_LABEL[state])}
-          </span>
-        )}
+      <div className="flex gap-4">
+        <DateTile
+          weekday={part({ weekday: 'short' })}
+          day={part({ day: 'numeric' })}
+          month={part({ month: 'short' })}
+          muted={cancelled || left}
+        />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <CardTitle className="text-base leading-snug" data-testid="my-meeting-when">
+              {when}
+            </CardTitle>
+            {!left && (
+              <span
+                data-testid="my-meeting-state"
+                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATE_PILL[state]}`}
+              >
+                {t(STATE_LABEL[state])}
+              </span>
+            )}
+          </div>
+          <p data-testid="my-meeting-where" className="flex items-start gap-1.5 text-sm">
+            <PinIcon className="mt-0.5 size-4 shrink-0 text-accent" />
+            <span>
+              <span className="font-semibold">{meeting.venueName}</span>, {meeting.address} (
+              {meeting.city})
+            </span>
+          </p>
+          <p
+            data-testid="my-meeting-price"
+            className="flex items-center gap-1.5 text-sm text-muted-foreground"
+          >
+            <EuroIcon className="size-4 shrink-0" />
+            {meeting.pricePerPerson === 0
+              ? t('invitation.free')
+              : t('invitation.pricePerPerson', { price: meeting.pricePerPerson })}
+          </p>
+        </div>
       </div>
-      <p data-testid="my-meeting-where">
-        {meeting.venueName}, {meeting.address} ({meeting.city})
-      </p>
-      <p data-testid="my-meeting-price" className="text-sm">
-        {meeting.pricePerPerson === 0
-          ? t('invitation.free')
-          : t('invitation.pricePerPerson', { price: meeting.pricePerPerson })}
-      </p>
-      <p data-testid="my-meeting-reason" className="text-sm text-muted-foreground">
+      <p
+        data-testid="my-meeting-reason"
+        className="rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed text-muted-foreground"
+      >
         {meeting.reason}
       </p>
-      <div className="flex flex-wrap gap-4 text-sm">
+      <div className="flex flex-wrap gap-2 text-sm">
         <a
           href={meeting.mapUrl}
           target="_blank"
           rel="noopener noreferrer"
           data-testid="my-meeting-map"
-          className="underline"
+          className={PILL_LINK}
         >
+          <PinIcon className="size-4" />
           {t('invitation.map')}
         </a>
         <a
           href={`/invitation/${encodeURIComponent(meeting.invitationId)}`}
           data-testid="my-meeting-details"
-          className="underline"
+          className={PILL_LINK}
         >
           {t('meetings.details')}
+          <ChevronRightIcon className="size-4" />
         </a>
       </div>
 
       {left && (
-        <p role="status">
+        <p role="status" className="text-sm font-medium">
           {refusal === 'removed' ? t('invitation.removed') : t('invitation.declined')}
         </p>
       )}
-      {!left && !cancelled && started && <p role="status">{t('invitation.started')}</p>}
+      {!left && !cancelled && started && (
+        <p role="status" className="text-sm font-medium">
+          {t('invitation.started')}
+        </p>
+      )}
       {open && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 border-t border-border pt-4">
           {(response === null || (response === 'yes' && updated)) && (
             <Button
               data-testid="my-meeting-accept"

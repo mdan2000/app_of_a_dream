@@ -522,7 +522,11 @@ export function TicketList({
 
   return (
     <section aria-label={t('approver.tabs')} className="mt-6">
-      <div role="tablist" className="flex flex-wrap gap-2" onKeyDown={onKeyDown}>
+      <div
+        role="tablist"
+        className="inline-flex flex-wrap gap-1 rounded-2xl border border-border bg-card p-1"
+        onKeyDown={onKeyDown}
+      >
         {TABS.map((name) => (
           <button
             key={name}
@@ -535,8 +539,10 @@ export function TicketList({
             tabIndex={tab === name ? 0 : -1}
             onClick={() => choose(name)}
             className={
-              'min-h-11 rounded-md px-3 text-sm font-medium ' +
-              (tab === name ? 'bg-primary text-primary-foreground' : 'border border-border')
+              'min-h-10 rounded-xl px-4 text-sm font-semibold transition-colors ' +
+              (tab === name
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground')
             }
           >
             {label(name)}

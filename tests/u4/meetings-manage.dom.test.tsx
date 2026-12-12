@@ -186,7 +186,7 @@ describe('S6 and S5 after the approver changed the meeting (step 5)', () => {
       </I18nProvider>,
     );
     const link = screen.getByTestId('status-invitation-link');
-    expect(link.textContent).toBe('Your meeting was updated. See the new details ->');
+    expect(link.textContent).toBe('Your meeting was updated. See the new details →');
     expect(link.getAttribute('href')).toBe('/invitation/i7');
     cleanup();
     render(
@@ -195,7 +195,7 @@ describe('S6 and S5 after the approver changed the meeting (step 5)', () => {
       </I18nProvider>,
     );
     expect(screen.getByTestId('status-invitation-link').textContent).toBe(
-      'Tu encuentro ha cambiado. Ver los nuevos detalles ->',
+      'Tu encuentro ha cambiado. Ver los nuevos detalles →',
     );
   });
 });

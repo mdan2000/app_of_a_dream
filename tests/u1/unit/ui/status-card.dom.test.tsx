@@ -8,7 +8,7 @@ const cases: Array<[Status, string]> = [
   [{ state: 'waiting' }, "We're finding your group."],
   [{ state: 'not_this_round' }, "Not this round. We'll try again in the next one."],
   [{ state: 'out_of_area' }, 'The demo runs in Madrid, Barcelona, Valencia and Sevilla for now.'],
-  [{ state: 'invited', invitationId: 'inv-1' }, "You're invited! See your meeting ->"],
+  [{ state: 'invited', invitationId: 'inv-1' }, "You're invited! See your meeting →"],
   [{ state: 'cancelled' }, "Your meeting was cancelled. We'll find you another group."],
 ];
 

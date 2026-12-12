@@ -1,8 +1,9 @@
 'use client';
 
 /** S2 Connect Muse / Connect Dots cards (U6). Each opens S4 for that agent. */
-import { Card } from '@/components/ui/card';
+import { OptionCard } from '@/components/option-card';
 import { useI18n } from '@/components/i18n-provider';
+import { LinkIcon, SparklesIcon } from '@/components/ui/icons';
 import type { AgentType } from '@/contracts/identity';
 
 const AGENTS: Array<{ type: AgentType; key: 'connect.muse' | 'connect.dots' }> = [
@@ -15,16 +16,18 @@ export function AgentOptionCards() {
   return (
     <>
       {AGENTS.map(({ type, key }) => (
-        <Card key={type}>
-          <a
-            href={`/connect/agent?agent=${type}`}
-            data-testid={`connect-${type}`}
-            className="block min-h-11 font-semibold underline"
-          >
-            {t(key)}
-          </a>
-          <p className="mt-1 text-sm text-muted-foreground">{t('connect.agentHint')}</p>
-        </Card>
+        <OptionCard
+          key={type}
+          href={`/connect/agent?agent=${type}`}
+          testId={`connect-${type}`}
+          title={t(key)}
+          hint={t('connect.agentHint')}
+          badge={type === 'muse' ? t('connect.recommended') : undefined}
+          tone="accent"
+          icon={
+            type === 'muse' ? <SparklesIcon className="size-6" /> : <LinkIcon className="size-6" />
+          }
+        />
       ))}
     </>
   );

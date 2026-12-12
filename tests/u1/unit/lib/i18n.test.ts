@@ -15,7 +15,7 @@ describe('i18n (BR1.4)', () => {
     expect(t('en', 'signIn.continue')).toBe('Continue');
     expect(t('es', 'signIn.continue')).toBe('Continuar');
     expect(t('es', 'signIn.approverRefused')).toBe('Esta cuenta no es de aprobador');
-    expect(t('en', 'status.invited')).toBe("You're invited! See your meeting ->");
+    expect(t('en', 'status.invited')).toBe("You're invited! See your meeting →");
   });
 
   it('parses the language cookie, defaulting to English', () => {
