@@ -1,13 +1,15 @@
+import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { ControlRoom } from '@/components/demo/control-room';
-import { demoMode, demoPerson } from '@/modules/demo/config';
+import { DEMO_COOKIE, demoKeyMatches, demoMode, demoPerson } from '@/modules/demo/config';
 import { latestRun, listEvents } from '@/modules/demo/store';
 
 export const dynamic = 'force-dynamic';
 
-/** Demo control room (DEMO_MODE only, no sign-in: the demo site holds only demo data): start the story and watch the agents talk. */
+/** Demo control room (DEMO_MODE only, team only: the browser must hold the demo key, set by /demo/enter): start the story and watch the agents talk. */
 export default async function DemoPage() {
-  if (!demoMode()) notFound();
+  const jar = await cookies();
+  if (!demoMode() || !demoKeyMatches(jar.get(DEMO_COOKIE)?.value)) notFound();
   const person = demoPerson();
   const run = await latestRun();
   const initial = run

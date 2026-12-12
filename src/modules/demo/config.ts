@@ -2,6 +2,8 @@
  * Demo mode (DEMO_MODE=true): the second deployment that plays the whole agent-to-agent story
  * automatically. The real deployment never sets it, so none of this runs there.
  */
+import { timingSafeEqual } from 'node:crypto';
+
 type Env = Record<string, string | undefined>;
 
 export function demoMode(env: Env = process.env): boolean {
@@ -23,4 +25,19 @@ export function demoPerson(env: Env = process.env): { email: string; name: strin
 export function personWaitMs(env: Env = process.env): number {
   const seconds = Number(env.DEMO_PERSON_WAIT_SECONDS);
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 90_000;
+}
+
+/** The cookie that lets a browser into the control room (set by /demo/enter?key=...). */
+export const DEMO_COOKIE = 'demo_key';
+
+/**
+ * Only people with the team key (DEMO_CONTROL_KEY, 16+ characters) may use the control room.
+ * Without a key set, nobody can: the demo site is closed rather than open.
+ */
+export function demoKeyMatches(given: string | null | undefined, env: Env = process.env): boolean {
+  const key = env.DEMO_CONTROL_KEY?.trim();
+  if (!key || key.length < 16 || !given) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(key);
+  return a.length === b.length && timingSafeEqual(a, b);
 }

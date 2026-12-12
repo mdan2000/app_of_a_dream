@@ -163,3 +163,16 @@ describe('DEGE demo emails', () => {
     expect(emailText({ ...base, links: undefined })).not.toContain('Will you come?');
   });
 });
+
+describe('demo team key', () => {
+  it('lets in only the exact key, and nobody when no key is set or it is too short', async () => {
+    const { demoKeyMatches } = await import('@/modules/demo/config');
+    const env = { DEMO_CONTROL_KEY: 'k'.repeat(32) };
+    expect(demoKeyMatches('k'.repeat(32), env)).toBe(true);
+    expect(demoKeyMatches('k'.repeat(31), env)).toBe(false);
+    expect(demoKeyMatches('x'.repeat(32), env)).toBe(false);
+    expect(demoKeyMatches(null, env)).toBe(false);
+    expect(demoKeyMatches('anything', {})).toBe(false);
+    expect(demoKeyMatches('short', { DEMO_CONTROL_KEY: 'short' })).toBe(false);
+  });
+});
