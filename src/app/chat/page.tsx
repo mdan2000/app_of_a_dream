@@ -1,3 +1,5 @@
+import { readHistory } from '@/modules/profile-agent/chat/history';
+import { missingParts } from '@/modules/profile-agent/chat/parts';
 import { PageTitle } from '@/components/page-title';
 import { ChatPanel } from '@/components/profile-chat/chat-panel';
 import { requireRole } from '@/lib/server-session';
@@ -9,11 +11,16 @@ export const dynamic = 'force-dynamic';
 /** S3 Chat with our agent (U2): resumes from the saved profile. */
 export default async function ChatPage() {
   const session = await requireRole('participant');
-  const participant = await services().identity.getParticipant(session.subjectId);
+  const [participant, history] = await Promise.all([
+    services().identity.getParticipant(session.subjectId),
+    readHistory(session.subjectId),
+  ]);
   return (
     <>
       <PageTitle k="chat.title" />
       <ChatPanel
+        initialHistory={history}
+        initialPart={missingParts(participant)[0]}
         initialDone={profileProgress(participant)}
         initialComplete={isProfileComplete(participant)}
         initialOutOfArea={participant.city === 'Other'}

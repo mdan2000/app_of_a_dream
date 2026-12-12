@@ -1,3 +1,4 @@
+import { saveTurn } from '@/modules/profile-agent/chat/history';
 /** C8 — POST /api/chat/messages (U2, S3). */
 import { z } from 'zod';
 import { json, parseBody, requireParticipantId, withRequest } from '@/lib/http';
@@ -26,6 +27,7 @@ export const POST = withRequest(async (ctx) => {
   const lang = langOf(ctx.request);
   try {
     const result = await chatService().handleMessage({ participantId, text, lang });
+    await saveTurn(participantId, text, result);
     return json(result);
   } catch (error) {
     if (error instanceof ChatModelError) {

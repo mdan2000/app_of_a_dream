@@ -22,7 +22,7 @@ interface Phrases {
 export const PHRASES: Record<ChatLang, Phrases> = {
   en: {
     greeting:
-      "Hi! I'm here to get to know you so we can find people you'll click with. What are you looking for, and what are you into?",
+      "Hi! I'm here to get to know you so we can find people you'll click with. Who are you looking for, and what could you help them with?",
     welcomeBack: 'Welcome back! Your answers are saved, so we can pick up where we left off.',
     questions: {
       interests: 'What are you looking for, and what are you into?',
@@ -46,7 +46,7 @@ export const PHRASES: Record<ChatLang, Phrases> = {
   },
   es: {
     greeting:
-      '¡Hola! Estoy aquí para conocerte y encontrar gente con la que conectes. ¿Qué buscas y qué te interesa?',
+      '¡Hola! Estoy aquí para conocerte y encontrar gente con la que conectes. ¿A quién te gustaría conocer y en qué podrías ayudarle?',
     welcomeBack: '¡Bienvenido de nuevo! Tus respuestas están guardadas, seguimos donde lo dejamos.',
     questions: {
       interests: '¿Qué buscas y qué te interesa?',

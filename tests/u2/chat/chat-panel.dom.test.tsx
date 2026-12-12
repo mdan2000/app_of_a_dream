@@ -98,3 +98,22 @@ it('on resume with saved progress, greets back and shows complete state', () => 
   mount({ initialDone: 5, initialComplete: true });
   expect(screen.getByRole('link', { name: 'See what I learned' })).toBeTruthy();
 });
+
+it('restores a saved exchange without duplicating the unsupported city notice', () => {
+  const note =
+    'La demo solo funciona en Madrid, Barcelona, Valencia y Sevilla por ahora. Tu perfil está guardado.';
+  mount(
+    {
+      initialDone: 1,
+      initialOutOfArea: true,
+      initialHistory: [
+        { role: 'user', text: 'Granada' },
+        { role: 'agent', text: '¿Qué buscas? ' + note },
+      ],
+    },
+    'es',
+  );
+  expect(screen.getByText('Granada')).toBeTruthy();
+  expect(screen.getByText('¿Qué buscas?')).toBeTruthy();
+  expect(screen.getAllByText(/La demo solo funciona/)).toHaveLength(1);
+});

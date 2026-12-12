@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { Button } from '@/components/ui/button';
-import { PHRASES } from '@/modules/profile-agent/chat/phrases';
+import { PHRASES, type PartKey } from '@/modules/profile-agent/chat/phrases';
 import { cn } from '@/lib/utils';
 
 interface Bubble {
@@ -20,19 +20,28 @@ interface ChatResponse {
 const CLIENT_TIMEOUT_MS = 25_000;
 
 export interface ChatPanelProps {
+  initialHistory?: Bubble[];
+  initialPart?: PartKey;
   initialDone: number;
   initialComplete: boolean;
   initialOutOfArea: boolean;
 }
 
-/** S3 — chat with our agent. The conversation lives in the browser; answers live in the profile. */
-export function ChatPanel({ initialDone, initialComplete, initialOutOfArea }: ChatPanelProps) {
+/** S3 — chat with our agent. Hydrate the latest saved turns and resume the next unanswered question. */
+export function ChatPanel({
+  initialHistory = [],
+  initialPart,
+  initialDone,
+  initialComplete,
+  initialOutOfArea,
+}: ChatPanelProps) {
   const { lang } = useI18n();
   const p = PHRASES[lang];
-  const resumed = initialDone > 0;
-  const [messages, setMessages] = useState<Bubble[]>(() => [
-    { role: 'agent', text: resumed ? PHRASES[lang].welcomeBack : PHRASES[lang].greeting },
-  ]);
+  const [messages, setMessages] = useState<Bubble[]>(initialHistory);
+  const opening =
+    initialHistory.length || initialDone === 0
+      ? p.greeting
+      : p.welcomeBack + ' ' + (initialPart ? p.questions[initialPart] : p.complete);
   const [done, setDone] = useState(initialDone);
   const [complete, setComplete] = useState(initialComplete);
   const [outOfArea, setOutOfArea] = useState(initialOutOfArea);
@@ -84,9 +93,13 @@ export function ChatPanel({ initialDone, initialComplete, initialOutOfArea }: Ch
   const progressLabel = p.progress.replace('{done}', String(done));
 
   return (
-    <section className="mt-4 flex flex-col gap-3">
-      <div className="space-y-1">
-        <p aria-live="polite" data-testid="chat-progress" className="text-sm text-muted-foreground">
+    <section className="mt-4 flex flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
+      <div className="space-y-3 bg-primary px-5 py-4 text-primary-foreground">
+        <p
+          aria-live="polite"
+          data-testid="chat-progress"
+          className="text-sm font-semibold tracking-wide text-teal-100"
+        >
           {progressLabel}
         </p>
         <div
@@ -95,10 +108,10 @@ export function ChatPanel({ initialDone, initialComplete, initialOutOfArea }: Ch
           aria-valuemin={0}
           aria-valuemax={5}
           aria-valuenow={done}
-          className="h-2 w-full overflow-hidden rounded-full bg-muted"
+          className="h-2 w-full overflow-hidden rounded-full bg-white/20"
         >
           <div
-            className="h-full bg-primary transition-all"
+            className="h-full bg-teal-300 transition-all"
             style={{ width: `${(done / 5) * 100}%` }}
           />
         </div>
@@ -107,19 +120,24 @@ export function ChatPanel({ initialDone, initialComplete, initialOutOfArea }: Ch
       <div
         role="log"
         aria-live="polite"
-        className="flex max-h-[55vh] min-h-48 flex-col gap-2 overflow-y-auto rounded-lg border border-border p-3"
+        className="flex max-h-[50dvh] min-h-60 flex-col gap-3 overflow-y-auto bg-stone-50 p-4 sm:p-5"
       >
+        <p className="max-w-[90%] self-start rounded-2xl rounded-bl-sm border border-stone-200 bg-white px-4 py-3 text-sm leading-relaxed">
+          {opening}
+        </p>
         {messages.map((m, i) => (
           <p
             key={i}
             className={cn(
-              'max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm',
+              'max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-sm leading-relaxed',
               m.role === 'user'
-                ? 'self-end bg-primary text-primary-foreground'
-                : 'self-start bg-muted',
+                ? 'self-end rounded-br-sm bg-teal-800 text-white'
+                : 'self-start rounded-bl-sm border border-stone-200 bg-white',
             )}
           >
-            {m.text}
+            {m.role === 'agent'
+              ? m.text.replace(PHRASES.es.outOfArea, '').replace(PHRASES.en.outOfArea, '').trim()
+              : m.text}
           </p>
         ))}
         {busy && (
@@ -127,17 +145,26 @@ export function ChatPanel({ initialDone, initialComplete, initialOutOfArea }: Ch
             data-testid="typing"
             className="self-start rounded-2xl bg-muted px-3 py-2 text-sm text-muted-foreground"
           >
-            <span aria-hidden="true">…</span>
+            <span aria-hidden="true" className="motion-safe:animate-pulse">
+              •••
+            </span>
             <span className="sr-only">{p.typing}</span>
           </p>
         )}
         <div ref={endRef} />
       </div>
 
-      {outOfArea && <p className="text-sm">{p.outOfArea}</p>}
+      {outOfArea && (
+        <p role="status" className="mx-4 my-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+          {p.outOfArea}
+        </p>
+      )}
 
       {failedText !== null && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+        <div
+          role="alert"
+          className="m-4 flex flex-wrap items-center gap-3 text-sm text-destructive"
+        >
           <span>
             <span aria-hidden="true">⚠ </span>
             {p.error}
@@ -151,36 +178,38 @@ export function ChatPanel({ initialDone, initialComplete, initialOutOfArea }: Ch
       {complete && (
         <a
           href="/me"
-          className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+          className="m-4 inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
         >
           {p.seeLearned}
         </a>
       )}
 
-      <div className="flex items-end gap-2">
-        <label htmlFor="chat-input" className="sr-only">
-          {p.messageLabel}
-        </label>
-        <textarea
-          id="chat-input"
-          ref={inputRef}
-          rows={2}
-          maxLength={2000}
-          value={draft}
-          placeholder={p.placeholder}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              send();
-            }
-          }}
-          className="min-h-11 w-full flex-1 rounded-md border border-border bg-background p-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        />
-        <Button onClick={send} disabled={busy || draft.trim() === ''}>
-          {p.send}
-        </Button>
-      </div>
+      {!complete && (
+        <div className="flex items-end gap-2 border-t border-border p-3">
+          <label htmlFor="chat-input" className="sr-only">
+            {p.messageLabel}
+          </label>
+          <textarea
+            id="chat-input"
+            ref={inputRef}
+            rows={2}
+            maxLength={2000}
+            value={draft}
+            placeholder={p.placeholder}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            className="min-h-11 w-full flex-1 rounded-md border border-border bg-background p-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          />
+          <Button onClick={send} disabled={busy || draft.trim() === ''}>
+            {p.send}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

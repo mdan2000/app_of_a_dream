@@ -59,11 +59,13 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
 
   // S3: use the deterministic conversation and resume after the first answer.
   const input = page.getByRole('textbox');
-  await input.fill('I want to meet people interested in design and board games.');
+  await input.fill('I want to meet designers. I can help with branding.');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByTestId('chat-progress')).toContainText('1 of 5');
   await page.reload();
   await expect(page.getByTestId('chat-progress')).toContainText('1 of 5');
+  await expect(page.getByRole('log')).toContainText('I can help with branding.');
+  await expect(page.getByRole('log')).toContainText('How comfortable');
   await input.fill('Madrid, comfort 3, medium group, weekday evening, 15 euros');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByTestId('chat-progress')).toContainText('5 of 5');
@@ -72,6 +74,14 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
   // S5 waiting
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.getByTestId('status-card')).toContainText("We're finding your group.");
+
+  await expect(page.getByText('branding', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit How I can help' }).click();
+  await page.getByRole('textbox', { name: 'How I can help' }).fill('Product design');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Product design', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Product design', { exact: true })).toBeVisible();
 
   // Approver, second context
   const approverContext = await browser.newContext();
@@ -98,4 +108,36 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
   await expect(page.getByTestId('invitation-when')).not.toBeEmpty();
   await expect(page.getByTestId('invitation-where')).toContainText('Madrid');
   await expect(page.getByTestId('invitation-host')).not.toBeEmpty();
+});
+
+test('S3 Spanish short answers, invalid budget, other city and restored conversation', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('lang-es').click();
+  await page.getByTestId('sign-in-name').fill('Lucía');
+  await page.getByTestId('sign-in-email').fill(`es-${Date.now()}@example.test`);
+  await page.getByTestId('sign-in-continue').click();
+  await page.getByTestId('connect-our-agent').click();
+  const send = async (text: string, done: number) => {
+    await page.getByRole('textbox').fill(text);
+    const received = page.waitForResponse(
+      (r) => r.url().endsWith('/api/chat/messages') && r.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    expect((await received).ok()).toBe(true);
+    await expect(page.getByTestId('chat-progress')).toHaveText('Perfil ' + done + ' de 5');
+  };
+  await send('Busco diseñadores y puedo ayudar con marketing', 1);
+  await send('4, grupos pequeños', 2);
+  await send('Sábado por la mañana', 3);
+  await send('15,50 euros', 3);
+  await send('15', 4);
+  await send('Granada', 5);
+  await page.reload();
+  await expect(page.getByText(/La demo solo funciona/)).toHaveCount(1);
+  await expect(page.getByRole('log')).toContainText('4, grupos pequeños');
+  await page.getByRole('link', { name: 'Ver lo que he aprendido' }).click();
+  await expect(page.getByText('marketing', { exact: true })).toBeVisible();
+  await expect(page.getByText('15 EUR', { exact: true })).toBeVisible();
 });

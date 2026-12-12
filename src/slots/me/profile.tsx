@@ -6,6 +6,7 @@ import { Editable, control } from '@/modules/profile-agent/editable';
 
 export function ProfileSummary({ participant: p }: { participant: Participant }) {
   const { t, lang } = useI18n();
+  const contribution = lang === 'es' ? 'En qué puedo ayudar' : 'How I can help';
   const cityName = (city: string) => (city === 'Other' && lang === 'es' ? 'Otra' : city);
   return (
     <Card className="overflow-hidden rounded-2xl p-0">
@@ -40,6 +41,19 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
             required
             maxLength={2000}
             defaultValue={p.interestsGoals ?? ''}
+          />
+        </Editable>
+        <Editable
+          label={contribution}
+          value={p.helpWith || (lang === 'es' ? 'Sin indicar' : 'Not specified')}
+          patch={([v]) => ({ helpWith: v?.trim() || null })}
+        >
+          <textarea
+            name="value"
+            aria-label={contribution}
+            className={control}
+            maxLength={1000}
+            defaultValue={p.helpWith ?? ''}
           />
         </Editable>
         <Editable

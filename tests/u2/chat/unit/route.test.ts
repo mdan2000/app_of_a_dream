@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { vi, afterEach, beforeEach, expect, it } from 'vitest';
 import { POST } from '@/app/api/chat/messages/route';
 import { POST as signIn } from '@/app/api/auth/participant/route';
 import { buildServices, useServices } from '@/stubs/register';
 import { memoryMatchingWorld } from '../../../u3/fakes/memory-matching-world';
 
+vi.mock('@/modules/profile-agent/chat/history', () => ({ saveTurn: vi.fn() }));
 const origin = 'http://localhost:3100';
 let cookie = '';
 const call = (path: string, body: unknown, headers: Record<string, string> = {}) =>
