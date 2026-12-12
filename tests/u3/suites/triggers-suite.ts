@@ -36,6 +36,7 @@ export function triggersBehaviour(makeWorld: () => MatchingWorld | Promise<Match
       store: world.store,
       rounds,
       config: { ...matchingConfig(), ...config },
+      now: () => FRIDAY,
     }).subscribeAll();
     formed = [];
     subscribe('group.formed', async (payload) => {
@@ -99,6 +100,27 @@ export function triggersBehaviour(makeWorld: () => MatchingWorld | Promise<Match
         city: 'Madrid',
       });
       expect(await world.store.latestRound('Madrid')).toBeNull();
+    });
+
+    it("someone who moves to another city joins that city's pool and can start its round", async () => {
+      await world.addVenue({
+        city: 'Barcelona',
+        name: 'Biblioteca Sant Antoni',
+        address: 'Carrer del Comte Borrell 44',
+        hostName: 'Pau',
+        pricePerPerson: 0,
+      });
+      await seeded(5, { city: 'Barcelona' });
+      const me = await completes();
+      expect(await world.store.getPoolEntry(me.participantId)).toMatchObject({ city: 'Madrid' });
+      await identity.updateProfile({
+        participantId: me.participantId,
+        patch: { city: 'Barcelona' },
+        source: 'edit',
+      });
+      expect(formed).toHaveLength(1);
+      expect(formed[0]).toMatchObject({ city: 'Barcelona' });
+      expect(formed[0]!.memberIds).toContain(me.participantId);
     });
 
     it('starts an automatic round when 6 complete, ungrouped people are waiting', async () => {
@@ -188,7 +210,7 @@ export function triggersBehaviour(makeWorld: () => MatchingWorld | Promise<Match
         status: 'waiting',
         roundsMissed: 0,
       });
-      expect((await world.store.groupedIds('Madrid')).has(me.participantId)).toBe(false);
+      expect((await world.store.groupedIds('Madrid', FRIDAY)).has(me.participantId)).toBe(false);
     });
 
     it('member.rejoined puts the person back in the group, once (meetings plan step 2)', async () => {
@@ -200,7 +222,7 @@ export function triggersBehaviour(makeWorld: () => MatchingWorld | Promise<Match
       const after = await world.store.getGroup(group.groupId);
       expect(after!.memberIds.filter((id) => id === me.participantId)).toHaveLength(1);
       expect(after!.memberIds).toHaveLength(6);
-      expect((await world.store.groupedIds('Madrid')).has(me.participantId)).toBe(true);
+      expect((await world.store.groupedIds('Madrid', FRIDAY)).has(me.participantId)).toBe(true);
       await publish('member.rejoined', { ...ids, groupId: 'nope' });
     });
 
@@ -236,7 +258,7 @@ export function triggersBehaviour(makeWorld: () => MatchingWorld | Promise<Match
         expect(await world.store.getPoolEntry(id)).toMatchObject({ status: 'waiting' });
       }
       expect(await world.store.getPoolEntry(me.participantId)).toBeNull();
-      expect((await world.store.groupedIds('Madrid')).size).toBe(0);
+      expect((await world.store.groupedIds('Madrid', FRIDAY)).size).toBe(0);
     });
 
     it('meeting.cancelled leaves alone a member who is already in another live group', async () => {

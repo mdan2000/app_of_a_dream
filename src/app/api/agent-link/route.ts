@@ -18,8 +18,8 @@ export const maxDuration = 10;
 export const POST = withRequest(async (ctx) => {
   const participantId = requireParticipantId(ctx);
   if (!agentGatewayEnabled()) throw new NotFound('The Muse/Dots option is switched off');
-  const { agentType } = await parseBody(ctx.request, agentLinkSchema);
-  const link = await services().agentGateway.createLink(participantId, agentType);
+  const { agentType, renew } = await parseBody(ctx.request, agentLinkSchema);
+  const link = await services().agentGateway.createLink(participantId, agentType, { renew });
   const origin = runtimeConfig().appOrigin ?? new URL(ctx.request.url).origin;
   return json({ linkCode: formatLinkCode(link.linkCode), mcpUrl: `${origin}/api/mcp` });
 });

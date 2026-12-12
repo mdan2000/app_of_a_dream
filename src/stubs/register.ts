@@ -10,6 +10,7 @@
 import type { LlmPort } from '@/contracts/llm';
 import type { NotificationsPort } from '@/contracts/notifications';
 import type { VenueLookup } from '@/contracts/venues';
+import { type RunInBackground, runAfterResponse } from '@/lib/background';
 import { prisma, withDb } from '@/lib/db';
 import { resetBus, subscribe } from '@/lib/events';
 import { getLlm } from '@/lib/llm/port';
@@ -56,6 +57,8 @@ export interface AppStores {
   agentStore: AgentGatewayStore;
   /** Claude for grouping and agent extraction; defaults to the app's LlmPort (FakeLlm when LLM_MODE=fake). */
   llm?: LlmPort;
+  /** Where slow follow-up work (automatic matching rounds) runs; inline when not set. */
+  runInBackground?: RunInBackground;
   /** Health check: resolves true when the database answers. */
   pingDb: () => Promise<boolean>;
 }
@@ -91,8 +94,15 @@ export function buildServices(stores: AppStores, now?: () => Date): AppServices 
     grouper: new ClaudeGrouper({ llm }),
     config,
     now,
+    runInBackground: stores.runInBackground,
   });
-  new MatchingTriggers({ store: stores.matchingStore, rounds: matching, config }).subscribeAll();
+  new MatchingTriggers({
+    store: stores.matchingStore,
+    rounds: matching,
+    config,
+    runInBackground: stores.runInBackground,
+    now,
+  }).subscribeAll();
   registerStatusProvider(new PoolStatusProvider({ store: stores.matchingStore }));
 
   // U7 Notifications: email and agent copies of each invitation (C5), logged in delivery_record.
@@ -149,6 +159,7 @@ export function prismaStores(): AppStores {
     agentStore: new PrismaAgentStore(prisma),
     deliveryStore: new PrismaDeliveryStore(prisma),
     pingDb: pingPrisma,
+    runInBackground: runAfterResponse,
   };
 }
 

@@ -201,9 +201,15 @@ export interface MeetingsStore {
    * cannot change. False when already removed or the meeting is not approved.
    */
   removeInvitee(invitationId: string): Promise<boolean>;
+  /**
+   * Runs `task` while no other `withParticipantLock` for the same person runs (in any process):
+   * a rejoin's limit check and its write cannot interleave with another rejoin or a removal.
+   */
+  withParticipantLock<T>(participantId: string, task: () => Promise<T>): Promise<T>;
 }
 
-export type ApproveResult = 'approved' | 'already_approved' | 'cancelled';
+/** `closed`: the ticket was cancelled earlier, or its meeting time has already come. */
+export type ApproveResult = 'approved' | 'already_approved' | 'cancelled' | 'closed';
 /** Approve plus the members left out by the step 6 limits (and told to the approver). */
 export interface ApproveOutcome {
   status: ApproveResult;

@@ -76,13 +76,26 @@ export interface MatchingStore {
   /** Saves the round's groups, +1s, pool changes and coverage report in one transaction. */
   commitRound(commit: RoundCommit): Promise<RoundCommitResult>;
   finishRound(roundId: string, at: Date): Promise<void>;
+  /**
+   * An automatic trigger found the city's round running: ask that round to run once more when it
+   * ends, so the newcomer is not left waiting. False when no round is running any more.
+   */
+  requestRerun(city: City): Promise<boolean>;
+  /** Whether a rerun was requested for this round (read once it has finished). */
+  rerunRequested(roundId: string): Promise<boolean>;
   failRound(roundId: string, at: Date): Promise<void>;
   /** C3 recovery: pending groups in the city with no ticket become cancelled; their members. */
   cancelGroupsWithoutTicket(city: City): Promise<string[]>;
-  /** Members of pending or approved groups in the city (FR6.6). */
-  groupedIds(city: City): Promise<Set<string>>;
-  /** Every pending or approved group, any city (meetings plan step 6: each person's meetings). */
-  liveGroups(): Promise<StoredGroup[]>;
+  /**
+   * Members of pending or approved groups in the city whose meeting has not ended by `now`
+   * (FR6.6). A meeting that is over no longer keeps its members out of the pool.
+   */
+  groupedIds(city: City, now: Date): Promise<Set<string>>;
+  /**
+   * Every pending or approved group, any city, whose meeting has not ended by `now` (meetings
+   * plan step 6: each person's meetings).
+   */
+  liveGroups(now: Date): Promise<StoredGroup[]>;
   listPendingGroups(city: City): Promise<StoredGroup[]>;
   getGroup(groupId: string): Promise<StoredGroup | null>;
   /** Moves a group whose status is one of `from` to `to`; null when nothing changed. */

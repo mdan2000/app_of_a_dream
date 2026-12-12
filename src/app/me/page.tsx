@@ -1,5 +1,5 @@
 import { log } from '@/lib/log';
-import { requireRole } from '@/lib/server-session';
+import { requireRole, signInAgainIfMissing } from '@/lib/server-session';
 import { AvailabilitySwitch } from '@/slots/me/availability';
 import { MyMeetings } from '@/slots/me/my-meetings';
 import { StatusCard } from '@/slots/me/status-card';
@@ -14,8 +14,11 @@ export const dynamic = 'force-dynamic';
 export default async function MePage() {
   const session = await requireRole('participant');
   const app = services();
-  const [participant, status, meetings] = await Promise.all([
-    app.identity.getParticipant(session.subjectId),
+  // First, so a cookie for a participant who no longer exists goes back to S1.
+  const participant = await app.identity
+    .getParticipant(session.subjectId)
+    .catch(signInAgainIfMissing);
+  const [status, meetings] = await Promise.all([
     app.status.getStatus(session.subjectId),
     // The page still renders if the meetings read fails; the section says it could not load.
     app.tickets.myMeetings(session.subjectId).catch((error: unknown) => {

@@ -17,7 +17,7 @@ import {
   UNUSED_CODE_MS,
   formatLinkCode,
 } from '@/modules/agent-gateway/link-codes';
-import { AgentGatewayService } from '@/modules/agent-gateway/service';
+import { AgentGatewayService, REUSE_MIN_LEFT_MS } from '@/modules/agent-gateway/service';
 import { IdentityService } from '@/modules/identity/service';
 import { completeProfile, uniqueEmail } from '../../u1/factories';
 import { INJECTION_TEXT, NOW, extractionReply, fullExtraction } from '../factories';
@@ -329,6 +329,31 @@ export function gatewayBehaviour(makeWorld: () => AgentWorld | Promise<AgentWorl
       ]);
     });
 
+    it('opening S4 again gives back the same code while it has 10 minutes left', async () => {
+      const marta = await person();
+      const first = await gateway.createLink(marta.participantId, 'muse');
+      expect((await gateway.createLink(marta.participantId, 'muse')).linkCode).toBe(first.linkCode);
+      // A used code (24 h) is kept too, so a connected agent keeps its invitations.
+      claudeSays(fullExtraction());
+      await gateway.introduce({ linkCode: first.linkCode, description: 'All of it' });
+      advance(UNUSED_CODE_MS);
+      expect((await gateway.createLink(marta.participantId, 'muse')).linkCode).toBe(first.linkCode);
+      // Another agent, or an explicit renewal, gets a new code and the old one expires.
+      const dots = await gateway.createLink(marta.participantId, 'dots');
+      expect(dots.linkCode).not.toBe(first.linkCode);
+      expect((await world.agentStore.findLink(first.linkCode))!.status).toBe('expired');
+      const renewed = await gateway.createLink(marta.participantId, 'dots', { renew: true });
+      expect(renewed.linkCode).not.toBe(dots.linkCode);
+    });
+
+    it('an unused code with under 10 minutes left is replaced by a new one', async () => {
+      const marta = await person();
+      const first = await gateway.createLink(marta.participantId, 'muse');
+      advance(UNUSED_CODE_MS - REUSE_MIN_LEFT_MS + 1);
+      const second = await gateway.createLink(marta.participantId, 'muse');
+      expect(second.linkCode).not.toBe(first.linkCode);
+    });
+
     it('nothing is estimated without a link or for a complete first description', async () => {
       const marta = await person();
       expect(await gateway.estimatedFields(marta.participantId)).toEqual([]);
@@ -350,10 +375,40 @@ export function gatewayBehaviour(makeWorld: () => AgentWorld | Promise<AgentWorl
       expect(llm.calls).toHaveLength(0);
     });
 
+    it('a code replaced while its call is running does not come back to life', async () => {
+      const marta = await person();
+      const old = await gateway.createLink(marta.participantId, 'muse');
+      let replacement = '';
+      const slow = new AgentGatewayService({
+        store: world.agentStore,
+        identity,
+        llm: {
+          // The person asks S4 for a new code while Claude reads the old code's description.
+          complete: async (request) => {
+            replacement = (await gateway.createLink(marta.participantId, 'muse', { renew: true }))
+              .linkCode;
+            return llm.complete(request);
+          },
+        },
+        now: () => clock,
+      });
+      claudeSays(fullExtraction());
+      await expect(
+        slow.introduce({ linkCode: old.linkCode, description: 'All of it' }),
+      ).rejects.toBeInstanceOf(InvalidLinkCode);
+      expect((await world.agentStore.findLink(old.linkCode))!.status).toBe('expired');
+      expect((await world.agentStore.latestLink(marta.participantId))!.linkCode).toBe(replacement);
+      // The new code still works.
+      claudeSays(fullExtraction());
+      expect((await gateway.introduce({ linkCode: replacement, description: 'x' })).status).toBe(
+        'complete',
+      );
+    });
+
     it('rejects an unused code after 30 minutes and a replaced code', async () => {
       const marta = await person();
       const old = await gateway.createLink(marta.participantId, 'muse');
-      const current = await gateway.createLink(marta.participantId, 'muse');
+      const current = await gateway.createLink(marta.participantId, 'muse', { renew: true });
       await expect(
         gateway.introduce({ linkCode: old.linkCode, description: 'x' }),
       ).rejects.toBeInstanceOf(InvalidLinkCode);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from '@/lib/config';
+import { ConfigError, loadConfig, normalizeOrigin } from '@/lib/config';
 
 const SECRET = 'x'.repeat(40);
 const runtimeEnv = {
@@ -58,6 +58,30 @@ describe('config', () => {
     expect(() => loadConfig('runtime', { ...runtimeEnv, SESSION_SECRET: 'short' })).toThrow(
       /SESSION_SECRET/,
     );
+  });
+
+  it('keeps only the origin of APP_ORIGIN, so the CSRF check matches the Origin header', () => {
+    for (const raw of [
+      'https://app.example.com',
+      'https://app.example.com/',
+      ' https://app.example.com/some/path ',
+    ]) {
+      expect(loadConfig('runtime', { ...runtimeEnv, APP_ORIGIN: raw }).appOrigin).toBe(
+        'https://app.example.com',
+      );
+    }
+    expect(loadConfig('runtime', { ...runtimeEnv, APP_ORIGIN: '' }).appOrigin).toBeNull();
+    expect(() => loadConfig('runtime', { ...runtimeEnv, APP_ORIGIN: 'app.example.com' })).toThrow(
+      /APP_ORIGIN/,
+    );
+    expect(normalizeOrigin('http://localhost:3000/')).toBe('http://localhost:3000');
+    expect(normalizeOrigin('not a url')).toBeNull();
+  });
+
+  it('refuses the .env.example placeholder as INTERNAL_TOKEN', () => {
+    expect(() =>
+      loadConfig('runtime', { ...runtimeEnv, INTERNAL_TOKEN: 'replace-with-random-token' }),
+    ).toThrow(/INTERNAL_TOKEN/);
   });
 
   it('reads LLM_TOTAL_BUDGET_MS and rejects a non-number', () => {

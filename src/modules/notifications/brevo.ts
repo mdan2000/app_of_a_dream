@@ -19,7 +19,12 @@ export class BrevoEmailSender implements EmailSender {
     },
   ) {}
 
-  async send(message: EmailMessage): Promise<{ messageId?: string }> {
+  async send(
+    message: EmailMessage,
+    options: { timeoutMs?: number } = {},
+  ): Promise<{ messageId?: string }> {
+    const own = this.options.timeoutMs ?? BREVO_TIMEOUT_MS;
+    const timeoutMs = Math.min(own, options.timeoutMs ?? own);
     const doFetch = this.options.fetch ?? fetch;
     const response = await doFetch(BREVO_URL, {
       method: 'POST',
@@ -35,7 +40,7 @@ export class BrevoEmailSender implements EmailSender {
         htmlContent: message.html,
         textContent: message.text,
       }),
-      signal: AbortSignal.timeout(this.options.timeoutMs ?? BREVO_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const body = (await response.json().catch(() => null)) as {
       messageId?: string;

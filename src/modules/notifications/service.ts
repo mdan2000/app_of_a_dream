@@ -10,6 +10,8 @@ import { invitationEmail } from './email-template';
 import type { AgentInvitationClient, DeliveryOutcome, DeliveryStore, EmailSender } from './types';
 
 const MAX_ERROR_LENGTH = 300;
+/** Kept back from U4's deadline for saving the outcome after the provider answers. */
+export const RECORD_MARGIN_MS = 200;
 
 function describe(error: unknown): string {
   const text = error instanceof Error ? error.message || error.name : String(error);
@@ -26,6 +28,17 @@ export interface NotificationsDeps {
 }
 
 type DeliverInput = Parameters<NotificationsPort['deliverInvitation']>[0];
+
+/**
+ * How long the provider call may take so the outcome is still saved before U4's deadline.
+ * Undefined without a deadline; throws (a `failed` copy, nothing sent) when no time is left.
+ */
+function timeLeft(input: DeliverInput): number | undefined {
+  if (input.deadline === undefined) return undefined;
+  const left = input.deadline - Date.now() - RECORD_MARGIN_MS;
+  if (left <= 0) throw new Error('deadline_exceeded');
+  return left;
+}
 
 export class NotificationsService implements NotificationsPort {
   constructor(private readonly deps: NotificationsDeps) {}
@@ -79,16 +92,19 @@ export class NotificationsService implements NotificationsPort {
       content: input.content,
       appOrigin: this.deps.appOrigin,
     });
-    const { messageId } = await this.deps.email.send(message);
+    const { messageId } = await this.deps.email.send(message, { timeoutMs: timeLeft(input) });
     return messageId ? { status: 'sent', providerMessageId: messageId } : { status: 'sent' };
   }
 
   private async agent(input: DeliverInput): Promise<DeliveryOutcome> {
-    const result = await this.deps.agent.queue({
-      participantId: input.participantId,
-      invitationId: input.invitationId,
-      content: { ...input.content },
-    });
+    const result = await this.deps.agent.queue(
+      {
+        participantId: input.participantId,
+        invitationId: input.invitationId,
+        content: { ...input.content },
+      },
+      { timeoutMs: timeLeft(input) },
+    );
     return result === 'queued' ? { status: 'queued' } : { status: 'failed', error: result };
   }
 }

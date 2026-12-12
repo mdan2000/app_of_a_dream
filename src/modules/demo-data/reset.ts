@@ -4,19 +4,26 @@ import { tableRegistry } from '../../contracts/tables';
 import { slotToRow } from '../identity/repository';
 import type { DemoData } from './dataset';
 
+/**
+ * Only the demo database, or in tests the test database itself: TEST_DATABASE_URL must be set and
+ * be the URL in use (two unset variables are not "the same database").
+ */
+export function mayResetDatabase(
+  databaseName: string | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (databaseName === 'app_demo') return true;
+  const testUrl = env.TEST_DATABASE_URL?.trim();
+  return env.NODE_ENV === 'test' && Boolean(testUrl) && testUrl === env.DATABASE_URL?.trim();
+}
+
 export async function resetDemo(db: PrismaClient, data: DemoData) {
   const email = 'approver@example.com';
   const passwordHash = await bcrypt.hash('local-demo-only', 10);
   return db.$transaction(
     async (tx) => {
       const [target] = await tx.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
-      if (
-        target?.name !== 'app_demo' &&
-        !(
-          process.env.NODE_ENV === 'test' &&
-          process.env.TEST_DATABASE_URL === process.env.DATABASE_URL
-        )
-      )
+      if (!mayResetDatabase(target?.name, process.env))
         throw new Error('Refusing to reset a non-demo database');
       const tables = await tx.$queryRaw<
         { tablename: string }[]

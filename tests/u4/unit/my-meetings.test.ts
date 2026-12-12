@@ -22,6 +22,7 @@ const SOON = '2026-12-15T18:30:00.000Z';
 const LATER = '2026-12-17T18:30:00.000Z';
 
 let app: AppServices;
+let clock = FRIDAY;
 let world: ReturnType<typeof memoryMatchingWorld>['world'];
 
 const call = (path: string, init: { method?: string; body?: unknown; cookie?: string } = {}) =>
@@ -76,7 +77,10 @@ async function meeting(
   });
   await world.createTicketIfAbsent(groupId);
   const ticket = world.tickets.find((t) => t.groupId === groupId)!;
+  // Approved while the meeting was still ahead (a meeting cannot be approved once it starts).
+  clock = new Date(Date.parse(slotDateTime) - 86_400_000);
   expect(await app.tickets.approve(ticket.ticketId, place.venueId)).toBe('approved');
+  clock = FRIDAY;
   return ticket.ticketId;
 }
 
@@ -97,7 +101,7 @@ beforeEach(() => {
       llm: new FakeLlm(),
       pingDb: async () => true,
     },
-    () => FRIDAY,
+    () => clock,
   );
   useServices(app);
 });

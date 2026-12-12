@@ -40,13 +40,15 @@ export class MemoryAgentStore implements AgentGatewayStore {
   }
 
   async latestLink(participantId: string) {
-    const row = this.links.filter((l) => l.participantId === participantId).at(-1);
+    const mine = this.links.filter((l) => l.participantId === participantId);
+    const row = mine.filter((l) => l.status !== 'expired').at(-1) ?? mine.at(-1);
     return row ? copyLink(row) : null;
   }
 
   async updateLink(linkCode: string, update: LinkUpdate) {
     const row = this.links.find((l) => l.linkCode === linkCode);
     if (!row) throw new NotFound('Link not found');
+    if (row.status === 'expired') return null;
     Object.assign(
       row,
       Object.fromEntries(Object.entries(update).filter(([, v]) => v !== undefined)),

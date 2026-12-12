@@ -93,6 +93,8 @@ beforeEach(() => {
         return { status: 'sent' };
       },
     },
+    // Friday before the fixed 2026-12-15 meetings, so the tests do not expire.
+    now: () => new Date('2026-12-11T10:00:00Z'),
   });
 });
 
@@ -180,6 +182,36 @@ describe('approve (US5.2)', () => {
     expect(world.invitations).toHaveLength(0);
   });
 
+  it('a cancelled ticket, or one whose time has come, is closed: nothing is booked', async () => {
+    const free = await world.addVenue({
+      city: 'Madrid',
+      name: 'Biblioteca',
+      address: 'Atocha 10',
+      hostName: 'Lucía',
+      pricePerPerson: 0,
+    });
+    await formedGroup((await people(3)).map((p) => p.participantId));
+    const [cancelled] = await service.listPending();
+    expect(await service.cancelMeeting(cancelled!.ticketId)).toBe('cancelled');
+    expect(await service.approve(cancelled!.ticketId, free.venueId)).toBe('closed');
+
+    await formedGroup((await people(3)).map((p) => p.participantId));
+    const [late] = await service.listPending();
+    const atStart = new MeetingsService({
+      store: world,
+      identity: { getParticipant: async (id) => world.participants.get(id)! },
+      notifications: { deliverInvitation: async () => ({ status: 'sent' }) },
+      now: () => new Date('2026-12-15T18:30:00.000Z'),
+    });
+    expect(await atStart.approveMeeting(late!.ticketId, free.venueId)).toEqual({
+      status: 'closed',
+      removed: [],
+    });
+    expect(world.invitations).toHaveLength(0);
+    expect(events.approved).toEqual([]);
+    expect((await service.listPending()).map((t) => t.ticketId)).toEqual([late!.ticketId]);
+  });
+
   it('approves once: one invitation per member, one event; pressing twice changes nothing', async () => {
     const { ticketId, venue } = await approvedMeeting(4);
     expect(world.invitations).toHaveLength(4);
@@ -209,6 +241,9 @@ describe('approve (US5.2)', () => {
     expect(await service.approve(ticket!.ticketId, venue.venueId)).toBe('approved');
     expect(sent.map((s) => s.channel).sort()).toEqual(['agent', 'email']);
     expect(sent[0]!.content).toMatchObject({ venueName: 'Free', hostName: 'h' });
+    // U4 hands its 3 s wait to U7 as a deadline, so U7's own reads count against it.
+    expect(sent[0]!.deadline).toBeGreaterThan(Date.now());
+    expect(sent[0]!.deadline).toBeLessThanOrEqual(Date.now() + 3_000);
     expect(world.invitations).toHaveLength(3);
   });
 });

@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { ConnectAgent } from '@/components/connect-agent';
 import type { AgentType } from '@/contracts/identity';
-import { requireRole } from '@/lib/server-session';
+import { requireRole, signInAgainIfMissing } from '@/lib/server-session';
 import { agentGatewayEnabled } from '@/modules/agent-gateway/config';
 import { services } from '@/stubs/register';
 
@@ -24,7 +24,9 @@ export default async function ConnectAgentPage({
   if (agent === 'muse' || agent === 'dots') {
     agentType = agent;
   } else {
-    const participant = await services().identity.getParticipant(session.subjectId);
+    const participant = await services()
+      .identity.getParticipant(session.subjectId)
+      .catch(signInAgainIfMissing);
     agentType = participant.profileSource === 'dots' ? 'dots' : 'muse';
   }
   return <ConnectAgent agentType={agentType} />;

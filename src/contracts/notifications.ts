@@ -17,5 +17,10 @@ export interface NotificationsPort {
     participantId: string;
     channel: NotificationChannel;
     content: InvitationContent;
+    /**
+     * Additive: epoch ms by which U4 stops waiting. U7 fits its provider calls inside it, so
+     * its own reads count against the same wait and a copy is not sent after U4 gave up.
+     */
+    deadline?: number;
   }): Promise<{ status: 'sent' | 'queued' | 'failed'; error?: string }>;
 }

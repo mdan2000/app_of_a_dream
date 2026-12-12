@@ -102,7 +102,7 @@ describe('NFR1 / AC4.2.6 / AC4.4.2 on a kit-shaped pool', () => {
       for (const city of DEMO_CITIES) await rounds.runRound(city, 'auto');
     }
     let grouped = 0;
-    for (const city of DEMO_CITIES) grouped += (await world.store.groupedIds(city)).size;
+    for (const city of DEMO_CITIES) grouped += (await world.store.groupedIds(city, FRIDAY)).size;
     console.info(`[U3 AC4.4.2] after the +1 fallback: ${grouped} of 114 in a group`);
     expect(grouped).toBeGreaterThanOrEqual(placed);
     expect(grouped / 114).toBeGreaterThanOrEqual(0.95);
@@ -111,7 +111,7 @@ describe('NFR1 / AC4.2.6 / AC4.4.2 on a kit-shaped pool', () => {
     const after = await rounds.coverage();
     const inGroup = new Set<string>();
     for (const city of DEMO_CITIES) {
-      for (const id of await world.store.groupedIds(city)) inGroup.add(id);
+      for (const id of await world.store.groupedIds(city, FRIDAY)) inGroup.add(id);
     }
     const out = after.flatMap((r) => r.notPlaced).filter((p) => !inGroup.has(p.participantId));
     expect(out.every((p) => p.status === 'not_this_round')).toBe(true);

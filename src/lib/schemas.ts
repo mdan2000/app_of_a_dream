@@ -59,6 +59,8 @@ export const agentInvitationSchema = z.object({
 /** C8 POST /api/agent-link (U6): which agent the person connects. */
 export const agentLinkSchema = z.object({
   agentType: z.enum(['muse', 'dots'], { error: 'Choose Muse or Dots' }),
+  /** True: a new code even when the current one is still good (it expires). */
+  renew: z.boolean().optional(),
 });
 
 /** C6 / C7 get_updates (U6): the invitation content offered to the person's agent. */

@@ -202,7 +202,12 @@ export class MeetingsService implements StatusProvider {
     const { store } = this.deps;
     const ticket = await store.getTicket(ticketId);
     if (!ticket) throw new NotFound('Ticket not found');
+    if (ticket.status === 'cancelled') return { status: 'closed', removed: [] };
     if (ticket.status !== 'pending') return { status: 'already_approved', removed: [] };
+    // A meeting whose time has come can no longer be booked (nobody would be invited in time).
+    if (meetingPhase(ticket.slotDateTime, this.now()) !== 'upcoming') {
+      return { status: 'closed', removed: [] };
+    }
     const venue = await store.findVenue(venueId);
     if (!venue || venue.city !== ticket.city || venue.pricePerPerson > ticket.budgetCap) {
       throw new ValidationError('venueId', 'Choose a venue in the ticket city within the budget');
@@ -281,6 +286,8 @@ export class MeetingsService implements StatusProvider {
   private async notify(ticket: StoredTicket, venue: Venue, ctx: EventContext): Promise<void> {
     const invitations = await this.deps.store.invitationsForTicket(ticket.ticketId);
     const timeoutMs = this.deps.notifyTimeoutMs ?? NOTIFY_TIMEOUT_MS;
+    // One wait for every copy, starting now: U7's own reads count against it too.
+    const deadline = Date.now() + timeoutMs;
     await Promise.all(
       invitations.map(async (invitation) => {
         const failed = (error: unknown) =>
@@ -308,9 +315,13 @@ export class MeetingsService implements StatusProvider {
                 venueMapUrl: venue.mapUrl,
               }),
             },
+            deadline,
           });
           const timeout = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('notification timed out')), timeoutMs);
+            timer = setTimeout(
+              () => reject(new Error('notification timed out')),
+              Math.max(0, deadline - Date.now()),
+            );
           });
           const result = await Promise.race([delivery, timeout]);
           if (result.status === 'failed') failed(result.error);
@@ -381,6 +392,18 @@ export class MeetingsService implements StatusProvider {
     participantId: string,
     response: InvitationAnswer,
     ctx: EventContext = {},
+  ): Promise<RespondResult> {
+    // One answer per person at a time: two rejoins at once could both pass the step 6 check.
+    return this.deps.store.withParticipantLock(participantId, () =>
+      this.respondNow(invitationId, participantId, response, ctx),
+    );
+  }
+
+  private async respondNow(
+    invitationId: string,
+    participantId: string,
+    response: InvitationAnswer,
+    ctx: EventContext,
   ): Promise<RespondResult> {
     const { store } = this.deps;
     const invitation = await store.getInvitation(invitationId);
@@ -595,20 +618,23 @@ export class MeetingsService implements StatusProvider {
   ): Promise<RemoveResult> {
     const { store } = this.deps;
     const ticket = await this.upcomingTicket(ticketId);
-    const invitation = (await store.invitationsForTicket(ticketId)).find(
-      (i) => i.participantId === participantId,
-    );
-    if (!invitation) throw new NotFound('Member not found');
-    if (!(await store.removeInvitee(invitation.invitationId))) {
-      return { status: 'already_removed', meetingCancelled: false };
-    }
-    log.info('meetings.member_removed', { requestId: ctx.requestId, detail: { ticketId } });
-    // Someone who had already declined was released then; only the removal mark is new.
-    const meetingCancelled =
-      invitation.response === 'no'
-        ? false
-        : await this.release(ticket, participantId, 'removed', ctx);
-    return { status: 'removed', meetingCancelled };
+    // Under the person's lock, so a rejoin cannot land between reading the answer and removing.
+    return store.withParticipantLock(participantId, async () => {
+      const invitation = (await store.invitationsForTicket(ticketId)).find(
+        (i) => i.participantId === participantId,
+      );
+      if (!invitation) throw new NotFound('Member not found');
+      if (!(await store.removeInvitee(invitation.invitationId))) {
+        return { status: 'already_removed', meetingCancelled: false };
+      }
+      log.info('meetings.member_removed', { requestId: ctx.requestId, detail: { ticketId } });
+      // Someone who had already declined was released then; only the removal mark is new.
+      const meetingCancelled =
+        invitation.response === 'no'
+          ? false
+          : await this.release(ticket, participantId, 'removed', ctx);
+      return { status: 'removed', meetingCancelled };
+    });
   }
 
   /**

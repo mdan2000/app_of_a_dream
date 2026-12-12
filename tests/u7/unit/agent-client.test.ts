@@ -103,6 +103,33 @@ describe('C6 agent invitation client', () => {
     expect(down).toHaveBeenCalledTimes(2);
   });
 
+  it("does not retry once the caller's time is up, and caps each attempt by it", async () => {
+    const signals: AbortSignal[] = [];
+    const slowFail = vi.fn<typeof fetch>(async (_url, init) => {
+      signals.push(init!.signal!);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      throw new TypeError('fetch failed');
+    });
+    await expect(
+      client(slowFail).queue({ participantId: 'p', invitationId: 'i', content }, { timeoutMs: 50 }),
+    ).rejects.toThrow('fetch failed');
+    expect(slowFail).toHaveBeenCalledTimes(1);
+
+    // A hanging C6 call is aborted when the caller's time runs out, not after 1.4 s.
+    const hang = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise<Response>((_, reject) =>
+          init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason)),
+        ),
+    );
+    const started = Date.now();
+    await expect(
+      client(hang).queue({ participantId: 'p', invitationId: 'i', content }, { timeoutMs: 100 }),
+    ).rejects.toBeDefined();
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(hang).toHaveBeenCalledTimes(1);
+  });
+
   it('the unconfigured client always fails with agent_not_configured', async () => {
     await expect(
       unconfiguredAgent.queue({ participantId: 'p', invitationId: 'i', content }),

@@ -35,15 +35,19 @@ export interface EmailMessage {
 
 /** Sends one email; throws when the provider refuses it or cannot be reached. */
 export interface EmailSender {
-  send(message: EmailMessage): Promise<{ messageId?: string }>;
+  /** `timeoutMs`: at most this long for the provider call (the caller's remaining time). */
+  send(message: EmailMessage, options?: { timeoutMs?: number }): Promise<{ messageId?: string }>;
 }
 
 /** C6 client: offers an invitation to the person's connected agent through U6. */
 export interface AgentInvitationClient {
   /** `queued` (202) or `no_connected_agent` (404); throws on anything else. */
-  queue(input: {
-    participantId: string;
-    invitationId: string;
-    content: Record<string, unknown>;
-  }): Promise<'queued' | 'no_connected_agent'>;
+  queue(
+    input: {
+      participantId: string;
+      invitationId: string;
+      content: Record<string, unknown>;
+    },
+    options?: { timeoutMs?: number },
+  ): Promise<'queued' | 'no_connected_agent'>;
 }

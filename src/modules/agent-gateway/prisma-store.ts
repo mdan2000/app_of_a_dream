@@ -64,18 +64,28 @@ export class PrismaAgentStore implements AgentGatewayStore {
   }
 
   async latestLink(participantId: string): Promise<AgentLink | null> {
-    const row = await withDb(() =>
-      this.db.agentLink.findFirst({
-        where: { participantId },
-        orderBy: [{ createdAt: 'desc' }, { linkCode: 'desc' }],
-      }),
+    const orderBy = [{ createdAt: 'desc' as const }, { linkCode: 'desc' as const }];
+    // Two codes issued in the same millisecond tie on created_at: the live one wins.
+    const row = await withDb(
+      async () =>
+        (await this.db.agentLink.findFirst({
+          where: { participantId, status: { not: 'expired' } },
+          orderBy,
+        })) ?? this.db.agentLink.findFirst({ where: { participantId }, orderBy }),
     );
     return row ? toLink(row) : null;
   }
 
-  async updateLink(linkCode: string, update: LinkUpdate): Promise<AgentLink> {
-    const row = await withDb(() => this.db.agentLink.update({ where: { linkCode }, data: update }));
-    return toLink(row);
+  async updateLink(linkCode: string, update: LinkUpdate): Promise<AgentLink | null> {
+    const { count } = await withDb(() =>
+      this.db.agentLink.updateMany({
+        where: { linkCode, status: { not: 'expired' } },
+        data: update,
+      }),
+    );
+    if (count === 0) return null;
+    const row = await withDb(() => this.db.agentLink.findUnique({ where: { linkCode } }));
+    return row ? toLink(row) : null;
   }
 
   async enqueue(

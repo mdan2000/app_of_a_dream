@@ -8,7 +8,8 @@ import { chatService, ChatModelError } from '@/modules/profile-agent/chat';
 import { PHRASES } from '@/modules/profile-agent/chat/phrases';
 
 export const runtime = 'nodejs';
-export const maxDuration = 30;
+// 60 s: a turn that completes the profile may start a matching round after the response.
+export const maxDuration = 60;
 
 const bodySchema = z.object({
   text: z.string({ error: 'Write a message' }).trim().min(1, 'Write a message').max(2000),

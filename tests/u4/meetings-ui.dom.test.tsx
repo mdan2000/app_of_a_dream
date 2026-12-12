@@ -295,6 +295,18 @@ describe('S7 approve feedback', () => {
     expect(await screen.findByText('Already approved.')).toBeTruthy();
   });
 
+  it('says the meeting can no longer be approved when it was cancelled or its time came', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({ status: 'closed' })));
+    list();
+    fireEvent.change(screen.getByTestId('ticket-venue-t1'), { target: { value: 'v1' } });
+    fireEvent.click(screen.getByTestId('ticket-approve-t1'));
+    expect(
+      await screen.findByText(
+        'This meeting can no longer be approved: it was cancelled or its time has passed.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('speaks Spanish and sends once on a double click', async () => {
     const send = vi.fn().mockResolvedValue(ok({ status: 'approved' }));
     vi.stubGlobal('fetch', send);
