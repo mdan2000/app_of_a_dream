@@ -1,17 +1,33 @@
 import { expect, it } from 'vitest';
 import rows from '../../../kit_hackathon_networking/json/respuestas.json';
+import { FakeLlm } from '@/lib/llm/fake';
+import type { GroupingRequestData } from '@/modules/matching/claude-grouper';
 import { prisma } from '@/lib/db';
 import { buildServices, prismaStores } from '@/stubs/register';
 import { buildDataset } from '@/modules/demo-data/dataset';
 import { resetDemo } from '@/modules/demo-data/reset';
 
 it('loads a quiet pool, supports real U3 matching and resets between scenarios atomically', async () => {
-  const app = buildServices(prismaStores());
+  const llm = new FakeLlm();
+  const app = buildServices({ ...prismaStores(), llm });
   const recorded = buildDataset('recorded', rows);
   await resetDemo(prisma, recorded);
   expect(await app.matching.ungrouped('Madrid')).toHaveLength(54);
   expect(await prisma.matchingRound.count()).toBe(0);
   await app.matching.runRound('Madrid', 'manual');
+  const request: GroupingRequestData = JSON.parse(llm.calls[0]!.messages[0]!.content);
+  const lawyer = request.candidates.find((c) =>
+    c.interestsGoals?.includes('Pasar a in-house con más de 40 años'),
+  );
+  expect(lawyer?.interestsGoals).toContain('con discreción');
+  expect(lawyer?.helpWith).toContain('abogado extranjero');
+  expect(
+    request.candidates.some(
+      (c) =>
+        c.interestsGoals?.includes('compliance tecnológico') &&
+        c.helpWith?.includes('Pasar de abogada de despacho a compliance in-house'),
+    ),
+  ).toBe(true);
   expect(await prisma.meetingTicket.count()).toBeGreaterThan(0);
   const live = buildDataset('live', rows);
   await expect(
