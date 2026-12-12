@@ -153,13 +153,15 @@ export class PrismaMeetingsStore implements MeetingsStore {
       : null;
   }
 
-  async recordResponse(invitationId: string, response: InvitationAnswer): Promise<void> {
-    await withDb(() =>
-      this.db.invitation.update({
-        where: { invitationId },
+  async recordResponse(invitationId: string, response: InvitationAnswer): Promise<boolean> {
+    // `response: null` makes the first answer win when two requests race.
+    const { count } = await withDb(() =>
+      this.db.invitation.updateMany({
+        where: { invitationId, response: null },
         data: { response, respondedAt: new Date() },
       }),
     );
+    return count > 0;
   }
 
   async cancelTicket(ticketId: string): Promise<boolean> {

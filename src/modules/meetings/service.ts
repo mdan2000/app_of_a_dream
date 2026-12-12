@@ -18,12 +18,21 @@ import type {
 
 /** AC7.1.3: a meeting needs at least this many people still attending. */
 export const MIN_ATTENDING = 3;
+const NOTIFY_TIMEOUT_MS = 3_000;
+
+function standing(response: InvitationAnswer, cancelled: boolean): RespondResult {
+  return response === 'no'
+    ? { outcome: 'left', response, meetingCancelled: cancelled }
+    : { outcome: cancelled ? 'cancelled' : 'recorded', response, meetingCancelled: cancelled };
+}
 
 export interface MeetingsDeps {
   store: MeetingsStore;
   identity: Pick<IdentityPort, 'getParticipant'>;
   /** C5. U7 lands later; until then a fake is wired in. */
   notifications: NotificationsPort;
+  /** How long approve waits for one email/agent copy before moving on (default 3 s). */
+  notifyTimeoutMs?: number;
 }
 
 export class MeetingsService implements StatusProvider {
@@ -89,41 +98,52 @@ export class MeetingsService implements StatusProvider {
     return 'approved';
   }
 
-  /** The in-app invitation exists already; email/agent copies are best effort (NFR3). */
+  /**
+   * The in-app invitation exists already; email/agent copies are best effort (NFR3). They go out
+   * in parallel and a slow channel is abandoned after `notifyTimeoutMs`, so approving stays well
+   * inside the 5 s target of B6 whatever U7 does.
+   */
   private async notify(
     ticket: StoredTicket,
     venue: { name: string; address: string; hostName: string },
     ctx: EventContext,
   ): Promise<void> {
     const invitations = await this.deps.store.invitationsForTicket(ticket.ticketId);
-    for (const invitation of invitations) {
-      try {
-        const participant = await this.deps.identity.getParticipant(invitation.participantId);
-        if (participant.invitationChannel === 'app') continue;
-        const result = await this.deps.notifications.deliverInvitation({
-          invitationId: invitation.invitationId,
-          participantId: invitation.participantId,
-          channel: participant.invitationChannel,
-          content: {
-            dateTime: ticket.slotDateTime,
-            venueName: venue.name,
-            address: venue.address,
-            hostName: venue.hostName,
-          },
-        });
-        if (result.status === 'failed') {
+    const timeoutMs = this.deps.notifyTimeoutMs ?? NOTIFY_TIMEOUT_MS;
+    await Promise.all(
+      invitations.map(async (invitation) => {
+        const failed = (error: unknown) =>
           log.warn('meetings.notify_failed', {
             requestId: ctx.requestId,
-            detail: { invitationId: invitation.invitationId, error: result.error },
+            detail: { invitationId: invitation.invitationId, error },
           });
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const participant = await this.deps.identity.getParticipant(invitation.participantId);
+          if (participant.invitationChannel === 'app') return;
+          const delivery = this.deps.notifications.deliverInvitation({
+            invitationId: invitation.invitationId,
+            participantId: invitation.participantId,
+            channel: participant.invitationChannel,
+            content: {
+              dateTime: ticket.slotDateTime,
+              venueName: venue.name,
+              address: venue.address,
+              hostName: venue.hostName,
+            },
+          });
+          const timeout = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('notification timed out')), timeoutMs);
+          });
+          const result = await Promise.race([delivery, timeout]);
+          if (result.status === 'failed') failed(result.error);
+        } catch (error) {
+          failed(error);
+        } finally {
+          clearTimeout(timer);
         }
-      } catch (error) {
-        log.warn('meetings.notify_failed', {
-          requestId: ctx.requestId,
-          detail: { invitationId: invitation.invitationId, error },
-        });
-      }
-    }
+      }),
+    );
   }
 
   async getInvitation(invitationId: string): Promise<InvitationView> {
@@ -148,17 +168,18 @@ export class MeetingsService implements StatusProvider {
     if (!invitation || invitation.participantId !== participantId) {
       throw new NotFound('Invitation not found');
     }
-    if (invitation.response === 'no') {
-      return { outcome: 'left', meetingCancelled: invitation.cancelled };
-    }
-    if (invitation.cancelled) return { outcome: 'cancelled', meetingCancelled: true };
+    // The first answer is final (S6: "the choice cannot be undone").
+    if (invitation.response !== null) return standing(invitation.response, invitation.cancelled);
+    if (invitation.cancelled)
+      return { outcome: 'cancelled', response: null, meetingCancelled: true };
 
-    if (response === 'yes') {
-      if (invitation.response !== 'yes') await store.recordResponse(invitationId, 'yes');
-      return { outcome: 'recorded', meetingCancelled: false };
+    // Lost a race with another request for the same invitation: that answer stands.
+    if (!(await store.recordResponse(invitationId, response))) {
+      const current = await store.getInvitation(invitationId);
+      return standing(current?.response ?? response, current?.cancelled ?? false);
     }
+    if (response === 'yes') return standing('yes', false);
 
-    await store.recordResponse(invitationId, 'no');
     const ticket = (await store.getTicket(invitation.ticketId))!;
     await publish(
       'member.released',
@@ -177,7 +198,7 @@ export class MeetingsService implements StatusProvider {
         ctx,
       );
     }
-    return { outcome: 'left', meetingCancelled };
+    return { outcome: 'left', response: 'no', meetingCancelled };
   }
 
   /** `invited` / `cancelled`; someone who left has nothing to show (U3 puts them back in the pool). */

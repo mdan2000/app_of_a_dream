@@ -245,7 +245,7 @@ describe('respond (US7.1)', () => {
     const mine = invitation(members[0]!);
     const first = await service.respond(mine.invitationId, members[0]!.participantId, 'yes');
     const again = await service.respond(mine.invitationId, members[0]!.participantId, 'yes');
-    expect(first).toEqual({ outcome: 'recorded', meetingCancelled: false });
+    expect(first).toEqual({ outcome: 'recorded', response: 'yes', meetingCancelled: false });
     expect(again.outcome).toBe('recorded');
     expect((await service.getInvitation(mine.invitationId))!.response).toBe('yes');
     expect(events.released).toEqual([]);
@@ -259,7 +259,7 @@ describe('respond (US7.1)', () => {
       leaver.participantId,
       'no',
     );
-    expect(result).toEqual({ outcome: 'left', meetingCancelled: false });
+    expect(result).toEqual({ outcome: 'left', response: 'no', meetingCancelled: false });
     await service.respond(invitation(leaver).invitationId, leaver.participantId, 'no');
     expect(events.released).toEqual([
       { ticketId, groupId: 'g1', participantId: leaver.participantId, reason: 'declined' },
@@ -276,7 +276,7 @@ describe('respond (US7.1)', () => {
       members[0]!.participantId,
       'no',
     );
-    expect(result).toEqual({ outcome: 'left', meetingCancelled: true });
+    expect(result).toEqual({ outcome: 'left', response: 'no', meetingCancelled: true });
     expect(events.cancelled).toEqual([
       {
         ticketId,
@@ -293,7 +293,7 @@ describe('respond (US7.1)', () => {
       members[1]!.participantId,
       'yes',
     );
-    expect(late).toEqual({ outcome: 'cancelled', meetingCancelled: true });
+    expect(late).toEqual({ outcome: 'cancelled', response: null, meetingCancelled: true });
     expect(events.cancelled).toHaveLength(1);
   });
 
@@ -324,5 +324,88 @@ describe('respond (US7.1)', () => {
       venueName: 'Biblioteca',
       attendance: { accepted: 2, declined: 1, noAnswer: 2 },
     });
+  });
+});
+
+describe('answers are final and safe under concurrency (US7.1, NFR10)', () => {
+  it('keeps the first answer: "yes" cannot be turned into "Can\'t go" and back', async () => {
+    const { members, invitation } = await approvedMeeting(4);
+    const [a, b] = members;
+    const yes = await service.respond(invitation(a!).invitationId, a!.participantId, 'yes');
+    expect(yes).toEqual({ outcome: 'recorded', response: 'yes', meetingCancelled: false });
+    const changed = await service.respond(invitation(a!).invitationId, a!.participantId, 'no');
+    expect(changed).toEqual({ outcome: 'recorded', response: 'yes', meetingCancelled: false });
+    expect(events.released).toEqual([]);
+
+    await service.respond(invitation(b!).invitationId, b!.participantId, 'no');
+    const back = await service.respond(invitation(b!).invitationId, b!.participantId, 'yes');
+    expect(back).toEqual({ outcome: 'left', response: 'no', meetingCancelled: false });
+    expect(events.released).toHaveLength(1);
+  });
+
+  it('a double-submitted "Can\'t go" releases the member only once', async () => {
+    const { members, invitation } = await approvedMeeting(5);
+    const leaver = members[0]!;
+    const id = invitation(leaver).invitationId;
+    await Promise.all([
+      service.respond(id, leaver.participantId, 'no'),
+      service.respond(id, leaver.participantId, 'no'),
+    ]);
+    expect(events.released).toHaveLength(1);
+  });
+
+  it('two simultaneous declines that drop the meeting below 3 cancel it exactly once', async () => {
+    const { members, invitation } = await approvedMeeting(4);
+    await Promise.all([
+      service.respond(invitation(members[0]!).invitationId, members[0]!.participantId, 'no'),
+      service.respond(invitation(members[1]!).invitationId, members[1]!.participantId, 'no'),
+    ]);
+    expect(events.released).toHaveLength(2);
+    expect(events.cancelled).toHaveLength(1);
+  });
+
+  it('two simultaneous approvals create one set of invitations and one event', async () => {
+    const members = await people(4);
+    const venue = await world.addVenue({
+      city: 'Madrid',
+      name: 'Free',
+      address: 'a',
+      hostName: 'h',
+      pricePerPerson: 0,
+    });
+    await formedGroup(members.map((m) => m.participantId));
+    const [ticket] = await service.listPending();
+    const results = await Promise.all([
+      service.approve(ticket!.ticketId, venue.venueId),
+      service.approve(ticket!.ticketId, venue.venueId),
+    ]);
+    expect(results.sort()).toEqual(['already_approved', 'approved']);
+    expect(world.invitations).toHaveLength(4);
+    expect(events.approved).toHaveLength(1);
+  });
+});
+
+describe('approve is fast even when a notification channel is slow (B6: < 5 s)', () => {
+  it('stops waiting for a copy that takes too long and still approves', async () => {
+    const members = await people(15, 'email');
+    const venue = await world.addVenue({
+      city: 'Madrid',
+      name: 'Free',
+      address: 'a',
+      hostName: 'h',
+      pricePerPerson: 0,
+    });
+    await formedGroup(members.map((m) => m.participantId));
+    const slow = new MeetingsService({
+      store: world,
+      identity: { getParticipant: async (id) => world.participants.get(id)! },
+      notifications: { deliverInvitation: () => new Promise(() => undefined) },
+      notifyTimeoutMs: 20,
+    });
+    const [ticket] = await slow.listPending();
+    const started = Date.now();
+    expect(await slow.approve(ticket!.ticketId, venue.venueId)).toBe('approved');
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(world.invitations).toHaveLength(15);
   });
 });

@@ -75,7 +75,8 @@ export interface MeetingsStore {
   invitationsForTicket(ticketId: string): Promise<InvitationRecord[]>;
   getInvitation(invitationId: string): Promise<InvitationView | null>;
   latestInvitation(participantId: string): Promise<LatestInvitation | null>;
-  recordResponse(invitationId: string, response: InvitationAnswer): Promise<void>;
+  /** Stores the first answer only; false when the invitation was already answered. */
+  recordResponse(invitationId: string, response: InvitationAnswer): Promise<boolean>;
   /** approved -> cancelled; false when the ticket was not approved. */
   cancelTicket(ticketId: string): Promise<boolean>;
 }
@@ -85,5 +86,7 @@ export type ApproveResult = 'approved' | 'already_approved';
 export interface RespondResult {
   /** `recorded` for yes, `left` for no, `cancelled` when the meeting was already cancelled. */
   outcome: 'recorded' | 'left' | 'cancelled';
+  /** The answer that stands (the first one is final); null when cancelled before any answer. */
+  response: InvitationAnswer | null;
   meetingCancelled: boolean;
 }
