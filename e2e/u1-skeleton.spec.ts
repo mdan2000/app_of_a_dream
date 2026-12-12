@@ -71,11 +71,9 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
   await expect(page.getByTestId('chat-progress')).toContainText('5 of 5');
   await page.getByRole('link', { name: 'See what I learned' }).click();
 
-  // S5 waiting
-  await expect(page).toHaveURL(/\/me$/);
-  await expect(page.getByTestId('status-card')).toContainText("We're finding your group.");
-  await expect(page.getByTestId('my-meetings-empty')).toBeVisible();
-
+  // My profile: what we learned, editable.
+  await expect(page).toHaveURL(/\/me\/profile$/);
+  await expect(page.getByTestId('nav-profile')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('branding', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit How I can help' }).click();
   await page.getByRole('textbox', { name: 'How I can help' }).fill('Product design');
@@ -83,6 +81,12 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
   await expect(page.getByText('Product design', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText('Product design', { exact: true })).toBeVisible();
+
+  // My meetings (S5 waiting), through the navigation.
+  await page.getByTestId('nav-meetings').click();
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(page.getByTestId('status-card')).toContainText("We're finding your group.");
+  await expect(page.getByTestId('my-meetings-empty')).toBeVisible();
 
   // Approver, second context
   const approverContext = await browser.newContext();

@@ -177,7 +177,7 @@ export function ChatPanel({
 
       {complete && (
         <a
-          href="/me"
+          href="/me/profile"
           className="m-4 inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
         >
           {p.seeLearned}
