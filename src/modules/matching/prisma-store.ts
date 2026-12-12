@@ -9,7 +9,14 @@ import type {
 import type { City } from '@/contracts/identity';
 import { isUniqueViolation, withDb } from '@/lib/db';
 import { slotFromRow, slotToRow } from '@/modules/identity/repository';
-import type { MatchingStore, RoundCommit, StartRoundInput } from './store';
+import {
+  withoutClosedPlusOnes,
+  type MatchingStore,
+  type PlusOne,
+  type RoundCommit,
+  type RoundCommitResult,
+  type StartRoundInput,
+} from './store';
 import type {
   GroupStatus,
   NotPlaced,
@@ -87,9 +94,32 @@ export class PrismaMatchingStore implements MatchingStore {
     });
   }
 
-  async commitRound(commit: RoundCommit): Promise<StoredGroup[]> {
+  async commitRound(input: RoundCommit): Promise<RoundCommitResult> {
     return withDb(() =>
       this.db.$transaction(async (tx) => {
+        // Lock every +1 target (in a fixed order) before writing anything. U4's approval takes the
+        // same group lock, so a group whose ticket was approved or cancelled meanwhile is seen as
+        // closed here and keeps its members and cap.
+        const closed: PlusOne[] = [];
+        const targets = [...new Set(input.plusOnes.map((p) => p.groupId))].sort();
+        const open = new Set<string>();
+        for (const groupId of targets) {
+          const [row] = await tx.$queryRaw<Array<{ status: string; ticket: string | null }>>`
+            SELECT g."status"::text AS status, t."status"::text AS ticket
+            FROM "match_group" g LEFT JOIN "meeting_ticket" t ON t."group_id" = g."group_id"
+            WHERE g."group_id" = ${groupId}
+            FOR UPDATE OF g`;
+          if (
+            row &&
+            row.status === 'pending' &&
+            (row.ticket === null || row.ticket === 'pending')
+          ) {
+            open.add(groupId);
+          }
+        }
+        for (const plusOne of input.plusOnes) if (!open.has(plusOne.groupId)) closed.push(plusOne);
+        const commit = withoutClosedPlusOnes(input, closed);
+
         const created: StoredGroup[] = [];
         for (const group of commit.newGroups) {
           const row = await tx.matchGroup.create({
@@ -124,7 +154,7 @@ export class PrismaMatchingStore implements MatchingStore {
             usedFallback: commit.report.usedFallback,
           },
         });
-        return created;
+        return { groups: created, report: commit.report };
       }, TX_OPTIONS),
     );
   }

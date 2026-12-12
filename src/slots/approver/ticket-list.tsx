@@ -1,7 +1,7 @@
 'use client';
 
 /** C10 S7 `ticketList` slot (U4): pending meetings with venue pick and Approve, then approved ones. */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useI18n } from '@/components/i18n-provider';
@@ -11,12 +11,12 @@ import type { TicketView } from '@/modules/meetings/types';
 /** How often S7 reloads the list so attendance counts and new tickets show up on their own. */
 export const TICKETS_POLL_MS = 5_000;
 
-function TicketRow({ ticket }: { ticket: TicketView }) {
+function TicketRow({ ticket, onStale }: { ticket: TicketView; onStale?: () => void }) {
   const { lang, t } = useI18n();
   const [venueId, setVenueId] = useState('');
-  const [state, setState] = useState<'ready' | 'loading' | 'approved' | 'already' | 'error'>(
-    'ready',
-  );
+  const [state, setState] = useState<
+    'ready' | 'loading' | 'approved' | 'already' | 'stale' | 'error'
+  >('ready');
   const sending = useRef(false);
 
   const approve = async () => {
@@ -32,6 +32,13 @@ function TicketRow({ ticket }: { ticket: TicketView }) {
           body: JSON.stringify({ venueId }),
         },
       );
+      if (response.status === 400) {
+        // The group changed under us (a +1 joined and lowered the cap): reload its venues.
+        setVenueId('');
+        setState('stale');
+        onStale?.();
+        return;
+      }
       if (!response.ok) {
         setState('error');
         return;
@@ -122,10 +129,12 @@ function TicketRow({ ticket }: { ticket: TicketView }) {
           </p>
         )}
       </div>
-      {state === 'error' && (
+      {(state === 'error' || state === 'stale') && (
         <p role="alert" className="mt-2 text-sm text-destructive">
           <span aria-hidden="true">⚠ </span>
-          <span>{t('approver.error' satisfies MessageKey)}</span>
+          <span>
+            {t((state === 'stale' ? 'approver.stale' : 'approver.error') satisfies MessageKey)}
+          </span>
         </p>
       )}
     </Card>
@@ -147,18 +156,19 @@ export function TicketList({
     setServed(initialTickets);
     setTickets(initialTickets);
   }
+  const refresh = useCallback(async () => {
+    try {
+      const response = await fetch('/api/meetings/tickets', { cache: 'no-store' });
+      if (response.ok) setTickets((await response.json()) as TicketView[]);
+    } catch {
+      // Keep what is on screen; the next poll retries.
+    }
+  }, []);
   useEffect(() => {
     if (!poll) return;
-    const timer = setInterval(async () => {
-      try {
-        const response = await fetch('/api/meetings/tickets', { cache: 'no-store' });
-        if (response.ok) setTickets((await response.json()) as TicketView[]);
-      } catch {
-        // Keep what is on screen; the next poll retries.
-      }
-    }, TICKETS_POLL_MS);
+    const timer = setInterval(() => void refresh(), TICKETS_POLL_MS);
     return () => clearInterval(timer);
-  }, [poll]);
+  }, [poll, refresh]);
   const pending = tickets.filter((ticket) => ticket.status === 'pending');
   const approved = tickets.filter((ticket) => ticket.status === 'approved');
   return (
@@ -170,7 +180,9 @@ export function TicketList({
         {pending.length === 0 ? (
           <p>{t('approver.empty')}</p>
         ) : (
-          pending.map((ticket) => <TicketRow key={ticket.ticketId} ticket={ticket} />)
+          pending.map((ticket) => (
+            <TicketRow key={ticket.ticketId} ticket={ticket} onStale={() => void refresh()} />
+          ))
         )}
       </section>
       {approved.length > 0 && (

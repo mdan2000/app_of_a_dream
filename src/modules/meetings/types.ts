@@ -72,8 +72,12 @@ export interface MeetingsStore {
   listTickets(status: 'pending' | 'approved'): Promise<StoredTicket[]>;
   findVenue(venueId: string): Promise<Venue | null>;
   venuesFor(city: City, budgetCap: number): Promise<Venue[]>;
-  /** Atomically pending -> approved plus one invitation per member; false when not pending. */
-  approveTicket(ticketId: string, venueId: string, memberIds: string[]): Promise<boolean>;
+  /**
+   * Atomically pending -> approved plus one invitation per member, judged on the group as it is
+   * at commit time (a U3 +1 may have added a member and lowered the cap since it was read).
+   * False when not pending; throws ValidationError when the venue no longer fits the group.
+   */
+  approveTicket(ticketId: string, venueId: string): Promise<boolean>;
   invitationsForTicket(ticketId: string): Promise<InvitationRecord[]>;
   getInvitation(invitationId: string): Promise<InvitationView | null>;
   latestInvitation(participantId: string): Promise<LatestInvitation | null>;

@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { City } from '@/contracts/identity';
 import type { Venue, VenueLookup } from '@/contracts/venues';
 import { NotFound } from '@/lib/errors';
-import type { MatchingStore, RoundCommit, StartRoundInput } from '@/modules/matching/store';
+import {
+  withoutClosedPlusOnes,
+  type MatchingStore,
+  type RoundCommit,
+  type StartRoundInput,
+} from '@/modules/matching/store';
 import type {
   GroupStatus,
   PoolEntry,
@@ -23,6 +28,8 @@ export class MemoryMatchingStore implements MatchingStore {
       groups: GroupRow[];
       /** True when the group has a ticket (pending or approved). */
       hasTicket: (groupId: string) => boolean;
+      /** The group's ticket status, null without a ticket (U4 approval closes the group). */
+      ticketStatus?: (groupId: string) => string | null;
     },
   ) {}
 
@@ -56,7 +63,13 @@ export class MemoryMatchingStore implements MatchingStore {
     return round.roundId;
   }
 
-  async commitRound(commit: RoundCommit) {
+  async commitRound(input: RoundCommit) {
+    const closed = input.plusOnes.filter((p) => {
+      const row = this.world.groups.find((g) => g.groupId === p.groupId);
+      const ticket = this.world.ticketStatus?.(p.groupId) ?? null;
+      return !row || row.status !== 'pending' || (ticket !== null && ticket !== 'pending');
+    });
+    const commit = withoutClosedPlusOnes(input, closed);
     const created: StoredGroup[] = [];
     for (const group of commit.newGroups) {
       this.clock += 1;
@@ -77,7 +90,7 @@ export class MemoryMatchingStore implements MatchingStore {
     for (const id of commit.placedIds) this.pool.delete(id);
     for (const entry of commit.missed) this.pool.set(entry.participantId, { ...entry });
     this.rounds.find((r) => r.roundId === commit.roundId)!.report = structuredClone(commit.report);
-    return created;
+    return { groups: created, report: commit.report };
   }
 
   private end(roundId: string, status: RoundStatus, at: Date) {

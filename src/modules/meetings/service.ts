@@ -89,7 +89,8 @@ export class MeetingsService implements StatusProvider {
     if (!venue || venue.city !== ticket.city || venue.pricePerPerson > ticket.budgetCap) {
       throw new ValidationError('venueId', 'Choose a venue in the ticket city within the budget');
     }
-    if (!(await store.approveTicket(ticketId, venueId, ticket.memberIds))) {
+    // The store re-checks city, price and members on the locked group: a +1 may have landed.
+    if (!(await store.approveTicket(ticketId, venueId))) {
       return 'already_approved';
     }
     log.info('meetings.approved', { requestId: ctx.requestId, detail: { ticketId, venueId } });

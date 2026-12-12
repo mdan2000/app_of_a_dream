@@ -66,7 +66,7 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
         first.ticket.ticketId,
         second.ticket.ticketId,
       ]);
-      await store.approveTicket(first.ticket.ticketId, free.venueId, first.ticket.memberIds);
+      await store.approveTicket(first.ticket.ticketId, free.venueId);
       expect((await store.listTickets('pending')).map((t) => t.ticketId)).toEqual([
         second.ticket.ticketId,
       ]);
@@ -94,10 +94,8 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
     it('approves once and creates one invitation per member', async () => {
       const { ticket, members } = await pendingTicket(4);
       const free = await venue('Madrid', 'Free', 0);
-      expect(await store.approveTicket(ticket.ticketId, free.venueId, ticket.memberIds)).toBe(true);
-      expect(await store.approveTicket(ticket.ticketId, free.venueId, ticket.memberIds)).toBe(
-        false,
-      );
+      expect(await store.approveTicket(ticket.ticketId, free.venueId)).toBe(true);
+      expect(await store.approveTicket(ticket.ticketId, free.venueId)).toBe(false);
       const invitations = await store.invitationsForTicket(ticket.ticketId);
       expect(invitations.map((i) => i.participantId).sort()).toEqual(
         members.map((m) => m.participantId).sort(),
@@ -113,8 +111,8 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
       const { ticket } = await pendingTicket(5);
       const free = await venue('Madrid', 'Free', 0);
       const results = await Promise.all([
-        store.approveTicket(ticket.ticketId, free.venueId, ticket.memberIds),
-        store.approveTicket(ticket.ticketId, free.venueId, ticket.memberIds),
+        store.approveTicket(ticket.ticketId, free.venueId),
+        store.approveTicket(ticket.ticketId, free.venueId),
       ]);
       expect(results.filter(Boolean)).toHaveLength(1);
       expect(await store.invitationsForTicket(ticket.ticketId)).toHaveLength(5);
@@ -125,7 +123,7 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
     async function approved(size = 4) {
       const base = await pendingTicket(size);
       const free = await venue('Madrid', 'Biblioteca', 0);
-      await store.approveTicket(base.ticket.ticketId, free.venueId, base.ticket.memberIds);
+      await store.approveTicket(base.ticket.ticketId, free.venueId);
       const invitations = await store.invitationsForTicket(base.ticket.ticketId);
       const of = (participantId: string) =>
         invitations.find((i) => i.participantId === participantId)!;

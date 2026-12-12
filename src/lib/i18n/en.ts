@@ -83,6 +83,7 @@ export const en = {
   'approver.approved': 'Approved. Invitations sent.',
   'approver.alreadyApproved': 'Already approved.',
   'approver.error': "Couldn't approve. Try again.",
+  'approver.stale': 'This group changed (someone joined). Choose a venue again.',
   'invitation.accept': "I'll be there",
   'invitation.decline': "Can't go",
   'invitation.accepted': 'See you there!',

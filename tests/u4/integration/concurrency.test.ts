@@ -45,7 +45,7 @@ describe('MeetingsStore concurrency on real Postgres', () => {
       expect(tickets).toHaveLength(1);
       const ticketId = tickets[0]!.ticketId;
       const results = await Promise.all(
-        [1, 2].map(() => store.approveTicket(ticketId, venue.venueId, memberIds)),
+        [1, 2].map(() => store.approveTicket(ticketId, venue.venueId)),
       );
       expect(results.filter(Boolean)).toHaveLength(1);
       const invites = await store.invitationsForTicket(ticketId);

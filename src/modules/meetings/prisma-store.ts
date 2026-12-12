@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { City } from '@/contracts/identity';
 import type { Venue } from '@/contracts/venues';
 import { withDb } from '@/lib/db';
+import { ValidationError } from '@/lib/errors';
 import type {
   InvitationAnswer,
   InvitationRecord,
@@ -88,16 +89,37 @@ export class PrismaMeetingsStore implements MeetingsStore {
     return rows.map(toVenue);
   }
 
-  async approveTicket(ticketId: string, venueId: string, memberIds: string[]): Promise<boolean> {
+  async approveTicket(ticketId: string, venueId: string): Promise<boolean> {
     return withDb(() =>
       this.db.$transaction(async (tx) => {
+        // Lock the group row first (U3's +1 takes the same lock in commitRound), so members and
+        // budget cannot change between this check and the invitations below.
+        const [group] = await tx.$queryRaw<
+          Array<{ city: string; member_ids: string[]; budget_cap: number }>
+        >`SELECT g."city"::text AS city, g."member_ids", g."budget_cap"
+          FROM "match_group" g JOIN "meeting_ticket" t ON t."group_id" = g."group_id"
+          WHERE t."ticket_id" = ${ticketId}
+          FOR UPDATE OF g`;
+        if (!group) return false;
+        const ticket = await tx.meetingTicket.findUnique({
+          where: { ticketId },
+          select: { status: true },
+        });
+        if (ticket?.status !== 'pending') return false;
+        const venue = await tx.venue.findUnique({ where: { venueId } });
+        if (!venue || venue.city !== group.city || venue.pricePerPerson > group.budget_cap) {
+          throw new ValidationError(
+            'venueId',
+            'Choose a venue in the ticket city within the budget',
+          );
+        }
         const { count } = await tx.meetingTicket.updateMany({
           where: { ticketId, status: 'pending' },
           data: { status: 'approved', venueId, approvedAt: new Date() },
         });
         if (count === 0) return false;
         await tx.invitation.createMany({
-          data: memberIds.map((participantId) => ({ ticketId, participantId })),
+          data: group.member_ids.map((participantId) => ({ ticketId, participantId })),
           skipDuplicates: true,
         });
         return true;

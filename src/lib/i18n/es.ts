@@ -85,6 +85,7 @@ export const es: Record<MessageKey, string> = {
   'approver.approved': 'Aprobado. Invitaciones enviadas.',
   'approver.alreadyApproved': 'Ya estaba aprobado.',
   'approver.error': 'No se pudo aprobar. Inténtalo de nuevo.',
+  'approver.stale': 'Este grupo ha cambiado (se ha unido alguien). Elige de nuevo el local.',
   'invitation.accept': 'Allí estaré',
   'invitation.decline': 'No puedo ir',
   'invitation.accepted': '¡Nos vemos allí!',

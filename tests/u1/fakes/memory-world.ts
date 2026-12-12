@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { City, Participant } from '@/contracts/identity';
 import type { Venue } from '@/contracts/venues';
+import { ValidationError } from '@/lib/errors';
 import type { StoredGroup } from '@/modules/matching/types';
 import type {
   InvitationAnswer,
@@ -100,12 +101,18 @@ export class MemoryWorld extends MemoryIdentityRepository implements MeetingsSto
       .sort((a, b) => a.pricePerPerson - b.pricePerPerson);
   }
 
-  async approveTicket(ticketId: string, venueId: string, memberIds: string[]) {
+  async approveTicket(ticketId: string, venueId: string) {
     const ticket = this.tickets.find((t) => t.ticketId === ticketId);
     if (!ticket || ticket.status !== 'pending') return false;
+    // Same rule as Postgres: judged on the group as it is now, not as the caller read it.
+    const group = this.groups.find((g) => g.groupId === ticket.groupId)!;
+    const venue = this.venues.find((v) => v.venueId === venueId);
+    if (!venue || venue.city !== group.city || venue.pricePerPerson > group.budgetCap) {
+      throw new ValidationError('venueId', 'Choose a venue in the ticket city within the budget');
+    }
     ticket.status = 'approved';
     ticket.venueId = venueId;
-    for (const participantId of memberIds) {
+    for (const participantId of group.memberIds) {
       this.invitations.push({
         invitationId: randomUUID(),
         ticketId,

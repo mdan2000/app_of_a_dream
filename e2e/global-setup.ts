@@ -14,9 +14,8 @@ export default function globalSetup(): void {
   process.env.SEED_APPROVER_PASSWORD ??= randomBytes(24).toString('base64url');
 
   const env = { ...process.env, DATABASE_URL: url, DIRECT_URL: url };
-  execFileSync('npx', ['prisma', 'migrate', 'reset', '--force', '--skip-seed'], {
-    stdio: 'inherit',
-    env,
-  });
-  execFileSync('npx', ['tsx', 'prisma/seed.ts'], { stdio: 'inherit', env });
+  // `npx` is `npx.cmd` on Windows, which needs a shell; the arguments are fixed strings.
+  const options = { stdio: 'inherit' as const, env, shell: process.platform === 'win32' };
+  execFileSync('npx', ['prisma', 'migrate', 'reset', '--force', '--skip-seed'], options);
+  execFileSync('npx', ['tsx', 'prisma/seed.ts'], options);
 }

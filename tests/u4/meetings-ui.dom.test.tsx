@@ -255,6 +255,26 @@ describe('S7 approve feedback', () => {
     expect(button.getAttribute('aria-describedby')).toBeNull();
   });
 
+  it('reloads the venues when the group changed before approval (a +1 joined)', async () => {
+    const changed: TicketView = { ...pending, memberCount: 5, budgetCap: 5 };
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({ field: 'venueId' }) })
+      .mockResolvedValueOnce(ok([changed]));
+    vi.stubGlobal('fetch', send);
+    list();
+    fireEvent.change(screen.getByTestId('ticket-venue-t1'), { target: { value: 'v1' } });
+    fireEvent.click(screen.getByTestId('ticket-approve-t1'));
+    expect(
+      await screen.findByText('This group changed (someone joined). Choose a venue again.'),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByTestId('ticket-row-t1').textContent).toContain('5 people'),
+    );
+    expect(send).toHaveBeenLastCalledWith('/api/meetings/tickets', { cache: 'no-store' });
+    expect((screen.getByTestId('ticket-venue-t1') as HTMLSelectElement).value).toBe('');
+  });
+
   it('says "Already approved" when the meeting was approved by someone else first', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({ status: 'already_approved' })));
     list();
