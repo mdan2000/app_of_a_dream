@@ -106,6 +106,18 @@ enum OutboxStatus {
   delivered
 }
 
+// U7 — invitation copies outside the app (C5).
+enum DeliveryChannel {
+  email
+  agent
+}
+
+enum DeliveryStatus {
+  sent
+  queued
+  failed
+}
+
 // U1 — entities.md Participant (FR1.1, FR2.2, FR4.2)
 model Participant {
   participantId      String              @id @default(cuid()) @map("participant_id")
@@ -240,11 +252,31 @@ model Invitation {
   response      InvitationResponse?
   respondedAt   DateTime?           @map("responded_at")
 
-  ticket      MeetingTicket @relation(fields: [ticketId], references: [ticketId])
-  participant Participant   @relation(fields: [participantId], references: [participantId])
+  ticket      MeetingTicket    @relation(fields: [ticketId], references: [ticketId])
+  participant Participant      @relation(fields: [participantId], references: [participantId])
+  deliveries  DeliveryRecord[]
 
   @@unique([ticketId, participantId])
   @@map("invitation")
+}
+
+// U7 — delivery log (C5): one row per invitation and channel, updated on each attempt, so a
+// repeated call never sends the same email twice.
+model DeliveryRecord {
+  deliveryId        String          @id @default(cuid()) @map("delivery_id")
+  invitationId      String          @map("invitation_id")
+  channel           DeliveryChannel
+  status            DeliveryStatus
+  error             String?
+  providerMessageId String?         @map("provider_message_id")
+  attempts          Int             @default(1)
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  invitation Invitation @relation(fields: [invitationId], references: [invitationId])
+
+  @@unique([invitationId, channel])
+  @@map("delivery_record")
 }
 
 // U6 — one-time link code tying a Muse/Dots agent to one participant (FR3.3-FR3.5, C7).

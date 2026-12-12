@@ -5,6 +5,7 @@
  *   - U4 Meetings: done — tickets, approve, invitations, responses and the invited/cancelled status.
  *   - U2 ProfileAgent: replaces the S3 stub page; no wiring here.
  *   - U6 Agent gateway: done — Muse/Dots link codes, extraction and the agent outbox (C6, C7).
+ *   - U7 Notifications: done — invitation copies by email (Brevo) and agent (C6), delivery log (C5).
  */
 import type { LlmPort } from '@/contracts/llm';
 import type { NotificationsPort } from '@/contracts/notifications';
@@ -22,6 +23,10 @@ import { PrismaMeetingsStore } from '@/modules/meetings/prisma-store';
 import { MeetingsService } from '@/modules/meetings/service';
 import type { MeetingsStore } from '@/modules/meetings/types';
 import { PrismaVenueLookup } from '@/modules/meetings/venues';
+import { notificationsConfig } from '@/modules/notifications/config';
+import { PrismaDeliveryStore } from '@/modules/notifications/prisma-store';
+import { NotificationsService } from '@/modules/notifications/service';
+import type { DeliveryStore } from '@/modules/notifications/types';
 import { ClaudeGrouper } from '@/modules/matching/claude-grouper';
 import { matchingConfig } from '@/modules/matching/config';
 import { PrismaMatchingStore } from '@/modules/matching/prisma-store';
@@ -43,8 +48,10 @@ export interface AppStores {
   venueLookup: VenueLookup;
   /** U4 meetings: tickets, invitations and responses. */
   ticketStore: MeetingsStore;
-  /** C5; U7 replaces the logging fake. */
+  /** C5 override (tests). Otherwise U7 over `deliveryStore`, or the logging fake without one. */
   notifications?: NotificationsPort;
+  /** U7: delivery_record. */
+  deliveryStore?: DeliveryStore;
   /** U6: agent_link and agent_outbox. */
   agentStore: AgentGatewayStore;
   /** Claude for grouping and agent extraction; defaults to the app's LlmPort (FakeLlm when LLM_MODE=fake). */
@@ -87,12 +94,19 @@ export function buildServices(stores: AppStores, now?: () => Date): AppServices 
   new MatchingTriggers({ store: stores.matchingStore, rounds: matching, config }).subscribeAll();
   registerStatusProvider(new PoolStatusProvider({ store: stores.matchingStore }));
 
+  // U7 Notifications: email and agent copies of each invitation (C5), logged in delivery_record.
+  const notifications =
+    stores.notifications ??
+    (stores.deliveryStore
+      ? new NotificationsService({
+          store: stores.deliveryStore,
+          identity,
+          ...notificationsConfig(),
+        })
+      : loggingNotifications);
+
   // U4 Meetings: tickets, approve, invitations, responses and the invited/cancelled status.
-  const tickets = new MeetingsService({
-    store: stores.ticketStore,
-    identity,
-    notifications: stores.notifications ?? loggingNotifications,
-  });
+  const tickets = new MeetingsService({ store: stores.ticketStore, identity, notifications });
   subscribe('group.formed', (payload) => tickets.handleGroupFormed(payload));
   registerStatusProvider(tickets);
 
@@ -126,6 +140,7 @@ export function prismaStores(): AppStores {
     venueLookup: new PrismaVenueLookup(prisma),
     ticketStore: new PrismaMeetingsStore(prisma),
     agentStore: new PrismaAgentStore(prisma),
+    deliveryStore: new PrismaDeliveryStore(prisma),
     pingDb: pingPrisma,
   };
 }
