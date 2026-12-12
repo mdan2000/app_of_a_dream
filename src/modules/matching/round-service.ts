@@ -1,7 +1,7 @@
 /**
  * U3 round service (FR6.1-FR6.8): one round for one city.
  * Claims the city's lock, re-pools groups whose ticket never came (C3 recovery), groups the
- * complete and ungrouped people (Claude or the rules), applies the 2-retries-then-+1 fallback,
+ * complete, available people (Claude or the rules), applies the 2-retries-then-+1 fallback,
  * saves everything in one transaction with the coverage report, then publishes `group.formed`.
  */
 import type { EventContext } from '@/contracts/events';
@@ -13,6 +13,7 @@ import { joinBlocker } from '@/lib/meeting-time';
 import type { ClaudeGrouper } from './claude-grouper';
 import type { MatchingConfig } from './config';
 import { budgetCap, checkGroup, hasUsableVenue, sharedSlots } from './filters';
+import { priorityOrder, repeatPairs, summarizeHistory, withHistory } from './history';
 import { earliestSlot, nextSlotDateTime } from './slot-time';
 import type { MatchingStore, PlusOne } from './store';
 import type {
@@ -154,13 +155,31 @@ export class RoundService {
     this.clock = deps.clock ?? Date.now;
   }
 
-  /** Complete people in the city who are in no pending or approved group (FR6.1 "waiting"). */
-  async ungrouped(city: City): Promise<Participant[]> {
-    const [eligible, grouped] = await Promise.all([
+  /**
+   * FR6.1 "waiting", as changed by fairness plan step 7: complete people in the city who can still
+   * take a new meeting (fewer than 3 upcoming, and a free time that overlaps none of them).
+   */
+  async available(city: City): Promise<Candidate[]> {
+    return (await this.availability(city, this.now())).available;
+  }
+
+  /** The city's eligible people, every person's meeting times, and who can take one more. */
+  private async availability(city: City, now: Date) {
+    const [complete, live] = await Promise.all([
       this.deps.identity.listEligible(city),
-      this.deps.store.groupedIds(city),
+      this.deps.store.liveGroups(),
     ]);
-    return eligible.filter((p) => !grouped.has(p.participantId));
+    // Fairness plan step 8: people taking a break are left out of every new round.
+    const eligible = complete.filter((p) => !p.pausedAt);
+    const busy = new Map<string, string[]>();
+    for (const group of live) {
+      for (const id of group.memberIds) busy.set(id, [...(busy.get(id) ?? []), group.slotDateTime]);
+    }
+    const busyOf = (id: string) => busy.get(id) ?? [];
+    const available = eligible
+      .map((p) => availableCandidate(p, city, busyOf(p.participantId), now))
+      .filter((c): c is Candidate => c !== null);
+    return { complete, busyOf, available, onBreak: complete.length - eligible.length };
   }
 
   /** Runs one round; null when the city already has one running (AC4.1.2). */
@@ -202,6 +221,7 @@ export class RoundService {
           usedFallback: result.report.usedFallback,
           batches: result.report.batches,
           fallbackBatches: result.report.fallbackBatches,
+          repeatPairs: result.report.repeatPairs,
         },
       });
       return result;
@@ -239,21 +259,27 @@ export class RoundService {
 
     // Step 6: people already in groups take part too, limited to times that fit their meetings.
     const now = this.now();
-    const eligible = await this.deps.identity.listEligible(city);
-    const busy = new Map<string, string[]>();
-    for (const group of await store.liveGroups()) {
-      for (const id of group.memberIds) busy.set(id, [...(busy.get(id) ?? []), group.slotDateTime]);
-    }
-    const busyOf = (id: string) => busy.get(id) ?? [];
-    const candidates = eligible
-      .map((p) => availableCandidate(p, city, busyOf(p.participantId), now))
-      .filter((c): c is Candidate => c !== null);
+    const { complete, busyOf, available } = await this.availability(city, now);
+    // Fairness plan steps 1-2: fewest meetings first (then longest waiting), and who already met.
+    // Pending groups are read now too: a +1 into one must see who met its members (step 6).
+    const pending = (await store.listPendingGroups(city)).map((g) => ({
+      ...g,
+      memberIds: [...g.memberIds],
+    }));
+    const asked = new Set([
+      ...available.map((c) => c.participantId),
+      ...pending.flatMap((g) => g.memberIds),
+    ]);
+    const history = summarizeHistory(await store.meetingHistory([...asked]));
+    const joined = new Map(complete.map((p) => [p.participantId, p.createdAt.toISOString()]));
+    const candidates = priorityOrder(withHistory(available, history, (id) => joined.get(id) ?? ''));
     const venues = await this.deps.venues.usableVenues({ city, budgetCap: MAX_BUDGET });
     const groupingCtx: GroupingContext = {
       minGroup: config.minGroup,
       maxGroup: config.maxGroup,
       cheapestVenuePrice:
         venues.length > 0 ? Math.min(...venues.map((v) => v.pricePerPerson)) : null,
+      metBefore: history.metBefore,
     };
 
     const grouping = await this.deps.grouper.group({
@@ -284,19 +310,14 @@ export class RoundService {
 
     // FR6.4: misses are counted; after `retryRounds` misses a person joins a pending group (+1).
     const pool = new Map((await store.listPool(city)).map((e) => [e.participantId, e]));
-    const pending = (await store.listPendingGroups(city)).map((g) => ({
-      ...g,
-      memberIds: [...g.memberIds],
-    }));
-    const interests = new Map(eligible.map((p) => [p.participantId, p.interestsGoals]));
+    const interests = new Map(complete.map((p) => [p.participantId, p.interestsGoals]));
     const plusOnes: PlusOne[] = [];
     const missed: PoolEntry[] = [];
     const notPlaced: NotPlaced[] = [];
 
     for (const person of candidates.filter((c) => !placed.has(c.participantId))) {
-      // Someone already in a meeting is not waiting: no missed round, no +1 (so a +1 can never
-      // clash with their meetings), and their S5 status stays as it was.
-      if (busyOf(person.participantId).length > 0) continue;
+      // Fairness plan step 7: someone with fewer than 3 meetings is waiting too (missed rounds,
+      // then a +1), but only into a group they are not in, at a time that fits their meetings.
       const roundsMissed = (pool.get(person.participantId)?.roundsMissed ?? 0) + 1;
       const cause = explainNotPlaced(person, candidates, groupingCtx);
       const entry = { participantId: person.participantId, city, roundsMissed };
@@ -307,7 +328,11 @@ export class RoundService {
       }
       const target = bestPlusOneGroup(
         person,
-        pending,
+        pending.filter(
+          (g) =>
+            !g.memberIds.includes(person.participantId) &&
+            joinBlocker(busyOf(person.participantId), g.slotDateTime, now) === null,
+        ),
         (id) => interests.get(id) ?? null,
         groupingCtx,
       );
@@ -342,6 +367,12 @@ export class RoundService {
       usedFallback: grouping.usedFallback,
       batches: grouping.batches,
       fallbackBatches: grouping.fallbackBatches,
+      // Fairness plan step 6: new groups, plus what each +1 added to the group it joined.
+      repeatPairs:
+        repeatPairs(
+          newGroups.map((g) => g.memberIds),
+          history.metBefore,
+        ) + this.plusOneRepeats(pending, plusOnes, history.metBefore),
     };
     const { groups, report: saved } = await store.commitRound({
       roundId,
@@ -397,6 +428,21 @@ export class RoundService {
     });
   }
 
+  /** Repeated pairs the +1s added: each joined group now, minus the members it had before. */
+  private plusOneRepeats(
+    pending: readonly StoredGroup[],
+    plusOnes: readonly PlusOne[],
+    metBefore: ReadonlySet<string>,
+  ): number {
+    const joiners = new Set(plusOnes.map((p) => p.participantId));
+    return pending
+      .filter((g) => g.memberIds.some((id) => joiners.has(id)))
+      .reduce((n, g) => {
+        const before = g.memberIds.filter((id) => !joiners.has(id));
+        return n + repeatPairs([g.memberIds], metBefore) - repeatPairs([before], metBefore);
+      }, 0);
+  }
+
   private who(person: Candidate) {
     return { participantId: person.participantId, name: person.name };
   }
@@ -406,8 +452,8 @@ export class RoundService {
     const { store } = this.deps;
     return Promise.all(
       DEMO_CITIES.map(async (city): Promise<CoverageRow> => {
-        const [waiting, latest, finished] = await Promise.all([
-          this.ungrouped(city),
+        const [{ available: waiting, onBreak }, latest, finished] = await Promise.all([
+          this.availability(city, this.now()),
           store.latestRound(city),
           store.latestRound(city, 'finished'),
         ]);
@@ -415,6 +461,7 @@ export class RoundService {
         return {
           city,
           waiting: waiting.length,
+          onBreak,
           eligible: report?.eligible ?? 0,
           placed: report?.placed ?? 0,
           notPlaced: report?.notPlaced ?? [],

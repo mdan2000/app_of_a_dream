@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 const empty = (city: CoverageRow['city']): CoverageRow => ({
   city,
   waiting: 0,
+  onBreak: 0,
   placed: 0,
   eligible: 0,
   notPlaced: [],
@@ -21,6 +22,7 @@ const empty = (city: CoverageRow['city']): CoverageRow => ({
 const madrid: CoverageRow = {
   city: 'Madrid',
   waiting: 2,
+  onBreak: 3,
   placed: 6,
   eligible: 8,
   notPlaced: [
@@ -150,6 +152,15 @@ describe('S7 city rows (U3, C10 cityRows)', () => {
     expect(screen.getByTestId('city-row-Valencia').textContent).toContain(
       'Rule-based grouping was used',
     );
+  });
+
+  it('shows how many people are on a break, in English and Spanish (fairness plan step 8)', () => {
+    renderRows(rows);
+    expect(screen.getByTestId('city-on-break-Madrid').textContent).toBe('3 on a break');
+    expect(screen.queryByTestId('city-on-break-Barcelona')).toBeNull();
+    cleanup();
+    renderRows(rows, 'es');
+    expect(screen.getByTestId('city-on-break-Madrid').textContent).toBe('3 en pausa');
   });
 
   it('shows a running round and disables its button', () => {

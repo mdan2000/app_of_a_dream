@@ -28,6 +28,8 @@ export interface IdentityRepository {
   createParticipant(input: { name: string; email: string }): Promise<Participant>;
   saveProfile(participantId: string, write: ProfileWrite): Promise<Participant>;
   listCompleteInCity(city: City): Promise<Participant[]>;
+  /** Fairness plan step 8: the person's own break switch (null = looking for meetings). */
+  setPaused(participantId: string, pausedAt: Date | null): Promise<Participant>;
   findApprover(email: string): Promise<ApproverRecord | null>;
 }
 
@@ -61,6 +63,7 @@ export function toParticipant(row: ParticipantRow): Participant {
     isSimulated: row.isSimulated,
     datasetTag: row.datasetTag,
     createdAt: row.createdAt,
+    pausedAt: row.pausedAt,
   };
 }
 
@@ -98,6 +101,13 @@ export class PrismaIdentityRepository implements IdentityRepository {
           ...(freeSlots !== undefined ? { freeSlots: freeSlots.map(slotToRow) } : {}),
         },
       }),
+    );
+    return toParticipant(row);
+  }
+
+  async setPaused(participantId: string, pausedAt: Date | null): Promise<Participant> {
+    const row = await withDb(() =>
+      this.db.participant.update({ where: { participantId }, data: { pausedAt } }),
     );
     return toParticipant(row);
   }

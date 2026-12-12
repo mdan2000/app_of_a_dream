@@ -1,6 +1,7 @@
 /**
  * U3 event handlers (C3). `profile.completed` pools the person and starts an automatic round once
- * the city has `roundThreshold` complete, ungrouped people (FR6.1). U4's events keep group status
+ * the city has `roundThreshold` complete people who can take a meeting (FR6.1, fairness plan
+ * step 7). U4's events keep group status
  * and the pool in step: released or cancelled people go back to the pool (FR6.6).
  * Every handler is idempotent by entity id; the bus logs a handler that throws (NFR10.6).
  */
@@ -13,7 +14,7 @@ import type { MatchingStore } from './store';
 
 export interface MatchingTriggersDeps {
   store: MatchingStore;
-  rounds: Pick<RoundService, 'ungrouped' | 'runRound'>;
+  rounds: Pick<RoundService, 'available' | 'runRound'>;
   config: Pick<MatchingConfig, 'roundThreshold'>;
 }
 
@@ -35,9 +36,12 @@ export class MatchingTriggers {
   ): Promise<void> {
     const { store, rounds, config } = this.deps;
     const { participantId, city } = payload;
-    if ((await store.groupedIds(city)).has(participantId)) return;
+    // Fairness plan step 7: someone in a meeting is pooled again only while still available.
+    const available = await rounds.available(city);
+    const free = available.some((p) => p.participantId === participantId);
+    if (!free && (await store.groupedIds(city)).has(participantId)) return;
     await store.addToPool([participantId], city);
-    const waiting = (await rounds.ungrouped(city)).length;
+    const waiting = available.length;
     if (waiting < config.roundThreshold) {
       log.info('matching.below_threshold', {
         requestId: ctx.requestId,

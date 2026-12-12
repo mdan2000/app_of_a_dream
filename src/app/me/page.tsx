@@ -1,5 +1,6 @@
 import { log } from '@/lib/log';
 import { requireRole } from '@/lib/server-session';
+import { AvailabilitySwitch } from '@/slots/me/availability';
 import { ChannelPicker } from '@/slots/me/channel';
 import { MyMeetings } from '@/slots/me/my-meetings';
 import { ProfileSummary } from '@/slots/me/profile';
@@ -33,6 +34,7 @@ export default async function MePage() {
     <div className="space-y-4">
       <h1 className="sr-only">{participant.name}</h1>
       <StatusCard initialStatus={status} />
+      <AvailabilitySwitch initialPaused={participant.pausedAt !== null} />
       <MyMeetings initialMeetings={meetings} />
       <ProfileSummary participant={participant} estimatedFields={estimatedFields} />
       <ChannelPicker participant={participant} />

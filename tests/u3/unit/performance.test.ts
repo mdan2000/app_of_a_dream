@@ -106,10 +106,14 @@ describe('NFR1 / AC4.2.6 / AC4.4.2 on a kit-shaped pool', () => {
     console.info(`[U3 AC4.4.2] after the +1 fallback: ${grouped} of 114 in a group`);
     expect(grouped).toBeGreaterThanOrEqual(placed);
     expect(grouped / 114).toBeGreaterThanOrEqual(0.95);
-    // Whoever is still out went through the +1 fallback and is told "Not this round".
+    // Whoever is still in no group went through the +1 fallback and is told "Not this round".
+    // (Fairness plan step 7: people already in a meeting may still wait for another one.)
     const after = await rounds.coverage();
-    expect(after.flatMap((r) => r.notPlaced).every((p) => p.status === 'not_this_round')).toBe(
-      true,
-    );
+    const inGroup = new Set<string>();
+    for (const city of DEMO_CITIES) {
+      for (const id of await world.store.groupedIds(city)) inGroup.add(id);
+    }
+    const out = after.flatMap((r) => r.notPlaced).filter((p) => !inGroup.has(p.participantId));
+    expect(out.every((p) => p.status === 'not_this_round')).toBe(true);
   });
 });

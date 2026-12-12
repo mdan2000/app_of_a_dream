@@ -44,6 +44,8 @@ export interface Participant {
   isSimulated: boolean;
   datasetTag: string | null;
   createdAt: Date;
+  /** Fairness plan step 8: taking a break since then (no new rounds); null = looking. */
+  pausedAt: Date | null;
 }
 
 /** Fields a profile update may set; `null` clears a part. */

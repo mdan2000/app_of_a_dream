@@ -3,6 +3,7 @@ import rows from '../../../kit_hackathon_networking/json/respuestas.json';
 import type { Slot } from '@/contracts/identity';
 import { buildDataset } from '@/modules/demo-data/dataset';
 import { BATCH_MAX, planBatches, type BatchPlan } from '@/modules/matching/batches';
+import { pairKey, repeatPairs } from '@/modules/matching/history';
 import type { Candidate } from '@/modules/matching/types';
 import { CTX, candidate, candidates } from '../factories';
 
@@ -120,6 +121,40 @@ describe('planBatches: split a city before calling Claude', () => {
     const people = slots.map((slot) => candidate({ freeSlots: [slot] }));
     expect(planBatches(people, CTX)).toEqual({ batches: [], leftovers: people });
     expect(planBatches([], CTX)).toEqual({ batches: [], leftovers: [] });
+  });
+
+  it('fairness plan step 2: the last place in a batch goes to the person with fewer meetings', () => {
+    const evening = candidates(17, { freeSlots: ['weekday-evening'] });
+    const both = candidates(2, { freeSlots: ['weekday-evening', 'weekend-morning'] });
+    const veteran = candidate({ freeSlots: ['weekend-morning'], meetingCount: 3 });
+    const newcomer = candidate({ freeSlots: ['weekend-morning'], meetingCount: 0 });
+    const people = [...evening, ...both, veteran, newcomer];
+    const plan = planBatches(people, CTX);
+    expect(plan.batches).toHaveLength(1);
+    expect(plan.batches[0]!.members).toContain(newcomer);
+    expect(plan.leftovers).toEqual([veteran]);
+  });
+
+  it('fairness plan step 3: the same pool after a round where each batch met gets mixed batches', () => {
+    const people = candidates(30);
+    const first = planBatches(people, CTX);
+    expect(first.batches.map((b) => b.members.length)).toEqual([15, 15]);
+    const met = new Set<string>();
+    for (const batch of first.batches) {
+      batch.members.forEach((a, i) => {
+        for (const b of batch.members.slice(i + 1))
+          met.add(pairKey(a.participantId, b.participantId));
+      });
+    }
+    const second = planBatches(people, { ...CTX, metBefore: met });
+    expectWellFormed(second, people);
+    const before = first.batches.map((b) => b.members.map((m) => m.participantId));
+    const after = second.batches.map((b) => b.members.map((m) => m.participantId));
+    for (const batch of after) {
+      // Every new batch mixes both old batches.
+      for (const old of before) expect(batch.some((id) => old.includes(id))).toBe(true);
+    }
+    expect(repeatPairs(after, met)).toBeLessThan(repeatPairs(before, met) / 2);
   });
 
   it("makes 3-4 batches of at most 20 from the live dataset's 48 Madrid people", () => {

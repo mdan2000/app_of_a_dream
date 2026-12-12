@@ -9,7 +9,8 @@ import type { City, Participant } from '@/contracts/identity';
 import { resetBus, subscribe } from '@/lib/events';
 import { FakeLlm } from '@/lib/llm/fake';
 import { IdentityService } from '@/modules/identity/service';
-import { ClaudeGrouper } from '@/modules/matching/claude-grouper';
+import { ClaudeGrouper, type GroupInput } from '@/modules/matching/claude-grouper';
+import { pairKey } from '@/modules/matching/history';
 import { matchingConfig } from '@/modules/matching/config';
 import { RoundService } from '@/modules/matching/round-service';
 import { uniqueEmail } from '../../u1/factories';
@@ -98,6 +99,7 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
       usedFallback: true,
       batches: 1,
       fallbackBatches: 1,
+      repeatPairs: 0,
     });
     expect(await world.store.latestRound('Madrid')).toMatchObject({
       roundId: result!.roundId,
@@ -190,7 +192,7 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
       expect(earlier).toEqual(expect.any(String));
     });
 
-    it('someone already in a meeting is not waiting: never counted as missing a round or +1', async () => {
+    it('fairness plan step 7: someone in a meeting still waits for more — missed rounds count, then a +1 at another time', async () => {
       await venue('Madrid');
       const lone = await person('Lone', { freeSlots: ['weekday-evening', 'weekend-morning'] });
       const pair = await people(2, { freeSlots: ['weekend-afternoon'] });
@@ -205,15 +207,221 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
         sharedSlot: 'weekend-morning',
         slotDateTime: '2026-12-12T09:00:00.000Z',
       });
-      for (let i = 0; i < 3; i += 1) {
+      // Lone met one of the trio in a past meeting: the +1 is reported as one repeated pair.
+      await world.addMeeting({
+        memberIds: [lone.participantId, trio[0]!.participantId],
+        slotDateTime: '2026-12-01T18:30:00.000Z',
+        ticketStatus: 'approved',
+      });
+      for (const missed of [1, 2]) {
         const r = await rounds().runRound('Madrid', 'auto');
-        expect(r!.report.notPlaced.map((n) => n.participantId)).not.toContain(lone.participantId);
+        expect(r!.report.notPlaced.map((n) => n.participantId)).toContain(lone.participantId);
+        expect(await world.store.getPoolEntry(lone.participantId)).toMatchObject({
+          roundsMissed: missed,
+          status: 'waiting',
+        });
       }
-      expect(await world.store.getPoolEntry(lone.participantId)).toBeNull();
+      const third = await rounds().runRound('Madrid', 'auto');
+      expect(third!.report).toMatchObject({ placed: 1, repeatPairs: 1 });
       const groups = await world.listGroups();
       expect(groups.find((g) => g.groupId === mine)!.memberIds).toHaveLength(3);
-      expect(groups.find((g) => g.groupId === open)!.memberIds).toHaveLength(3);
+      expect(groups.find((g) => g.groupId === open)!.memberIds).toContain(lone.participantId);
+      expect(await world.store.getPoolEntry(lone.participantId)).toBeNull();
     });
+
+    it('fairness plan step 7: a +1 never joins a group at an overlapping time, nor one they are in', async () => {
+      await venue('Madrid');
+      const lone = await person('Lone', { freeSlots: ['weekday-evening', 'weekend-morning'] });
+      const others = await people(2, { freeSlots: ['weekend-afternoon'] });
+      // Their own meeting, Saturday 09:00; the only other pending group starts an hour later.
+      await world.addGroup({
+        memberIds: [lone.participantId, ...others.map((p) => p.participantId)],
+        sharedSlot: 'weekend-morning',
+        slotDateTime: '2026-12-12T09:00:00.000Z',
+      });
+      const trio = await people(3, { freeSlots: ['weekend-afternoon'] });
+      const clash = await world.addGroup({
+        memberIds: trio.map((p) => p.participantId),
+        sharedSlot: 'weekend-morning',
+        slotDateTime: '2026-12-12T10:00:00.000Z',
+      });
+      for (let i = 0; i < 3; i += 1) await rounds().runRound('Madrid', 'auto');
+      const groups = await world.listGroups();
+      expect(groups.find((g) => g.groupId === clash)!.memberIds).toHaveLength(3);
+      expect(await world.store.getPoolEntry(lone.participantId)).toMatchObject({
+        status: 'not_this_round',
+        roundsMissed: 3,
+      });
+    });
+
+    it('fairness plan step 7: coverage counts people with a meeting who are still available as waiting', async () => {
+      await venue('Madrid');
+      await people(6, { freeSlots: ['weekday-evening', 'weekend-morning'] });
+      await rounds().runRound('Madrid', 'auto');
+      // In one meeting (Saturday morning), still free on Tuesday evening.
+      expect((await rounds().coverage())[0]!.waiting).toBe(6);
+      await rounds().runRound('Madrid', 'auto');
+      // Both free times are taken now.
+      expect((await rounds().coverage())[0]!.waiting).toBe(0);
+    });
+  });
+
+  describe('fairness plan step 8: taking a break', () => {
+    const pause = (id: string, paused = true) =>
+      world.identityRepo.setPaused(id, paused ? FRIDAY : null);
+
+    it('leaves a paused person out of new rounds and the waiting count, and back at once', async () => {
+      await venue('Madrid');
+      const six = await people(6);
+      const away = six[0]!.participantId;
+      await pause(away);
+      const result = await rounds().runRound('Madrid', 'manual');
+      expect(result!.report).toMatchObject({ eligible: 5, placed: 5, notPlaced: [] });
+      expect(await groupOf(away)).toEqual([]);
+      // Not counted as missing a round either.
+      expect(await world.store.getPoolEntry(away)).toBeNull();
+      expect((await rounds().coverage())[0]).toMatchObject({ waiting: 0, onBreak: 1 });
+
+      await pause(away, false);
+      expect((await rounds().available('Madrid')).map((c) => c.participantId)).toEqual([away]);
+      expect((await rounds().coverage())[0]).toMatchObject({ waiting: 1, onBreak: 0 });
+    });
+
+    it('keeps their pending group as it is, and never makes them a +1', async () => {
+      await venue('Madrid');
+      const six = await people(6);
+      const first = await rounds().runRound('Madrid', 'auto');
+      const late = await person('Late', { budgetMax: 5 });
+      for (let i = 0; i < 2; i += 1) await rounds().runRound('Madrid', 'auto');
+      expect((await world.store.getPoolEntry(late.participantId))!.roundsMissed).toBe(2);
+      await pause(late.participantId);
+      await pause(six[0]!.participantId);
+      await rounds().runRound('Madrid', 'auto');
+      const group = (await world.listGroups()).find(
+        (g) => g.groupId === first!.groups[0]!.groupId,
+      )!;
+      expect(group.status).toBe('pending');
+      expect(group.memberIds).toHaveLength(6);
+      expect(group.memberIds).toContain(six[0]!.participantId);
+      expect(group.memberIds).not.toContain(late.participantId);
+      expect((await world.store.getPoolEntry(late.participantId))!.roundsMissed).toBe(2);
+    });
+  });
+
+  describe('fairness plan step 1: meeting history', () => {
+    const sorted = (ids: string[]) => [...ids].sort();
+
+    it('loads approved meetings with the members who did not decline, among the given people', async () => {
+      const [a, b, c, d, outsider] = (await people(5)).map((p) => p.participantId) as [
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+      const first = new Date('2026-12-01T10:00:00Z');
+      const second = new Date('2026-12-05T10:00:00Z');
+      await world.addMeeting({
+        memberIds: [a, b, c, outsider],
+        slotDateTime: '2026-12-02T18:30:00.000Z',
+        ticketStatus: 'approved',
+        approvedAt: first,
+        accepted: [a],
+        declined: [c],
+      });
+      await world.addMeeting({
+        memberIds: [a, d, outsider],
+        slotDateTime: '2026-12-20T18:30:00.000Z',
+        ticketStatus: 'approved',
+        approvedAt: second,
+        removed: [d],
+      });
+      // Never approved, or cancelled: not a meeting anyone had.
+      await world.addMeeting({
+        memberIds: [b, c, d],
+        slotDateTime: '2026-12-22T18:30:00.000Z',
+        ticketStatus: 'pending',
+      });
+      await world.addMeeting({
+        memberIds: [a, b, d],
+        slotDateTime: '2026-12-23T18:30:00.000Z',
+        ticketStatus: 'cancelled',
+        approvedAt: second,
+      });
+
+      const history = await world.store.meetingHistory([a, b, c, d]);
+      const view = history
+        .map((m) => ({ attendeeIds: sorted(m.attendeeIds), approvedAt: m.approvedAt }))
+        .sort((x, y) => x.approvedAt.localeCompare(y.approvedAt));
+      expect(view).toEqual([
+        { attendeeIds: sorted([a, b]), approvedAt: first.toISOString() },
+        { attendeeIds: [a], approvedAt: second.toISOString() },
+      ]);
+    });
+
+    it('is empty for nobody and for people without meetings', async () => {
+      const [a] = await people(1);
+      expect(await world.store.meetingHistory([])).toEqual([]);
+      expect(await world.store.meetingHistory([a!.participantId])).toEqual([]);
+    });
+  });
+
+  it('fairness plan step 2: the grouper gets people fewest meetings first, with who already met', async () => {
+    await venue('Madrid');
+    const vet = (await person('Vet')).participantId;
+    const reg = (await person('Reg')).participantId;
+    const fresh = (await person('New')).participantId;
+    const away = (await people(2, { city: 'Sevilla' })).map((p) => p.participantId);
+    // Past meetings: they count, but do not block a new one.
+    await world.addMeeting({
+      memberIds: [vet, reg, away[0]!],
+      slotDateTime: '2026-12-01T18:30:00.000Z',
+      ticketStatus: 'approved',
+      approvedAt: new Date('2026-11-30T10:00:00Z'),
+    });
+    await world.addMeeting({
+      memberIds: [vet, ...away],
+      slotDateTime: '2026-12-03T18:30:00.000Z',
+      ticketStatus: 'approved',
+      approvedAt: new Date('2026-12-02T10:00:00Z'),
+    });
+    let seen: GroupInput | null = null;
+    const capture = {
+      group: async (input: GroupInput) => {
+        seen = input;
+        return { groups: [], usedFallback: false, batches: 0, fallbackBatches: 0 };
+      },
+    };
+    await rounds(capture).runRound('Madrid', 'manual');
+    const got = seen as GroupInput | null;
+    expect(got!.candidates.map((c) => [c.participantId, c.meetingCount])).toEqual([
+      [fresh, 0],
+      [reg, 1],
+      [vet, 2],
+    ]);
+    expect(got!.candidates[2]!.waitingSince).toBe('2026-12-02T10:00:00.000Z');
+    expect(got!.ctx.metBefore?.has(pairKey(vet, reg))).toBe(true);
+    expect(got!.ctx.metBefore?.has(pairKey(fresh, reg))).toBe(false);
+  });
+
+  it('fairness plan step 6: the coverage report counts pairs placed together again', async () => {
+    await venue('Madrid');
+    const six = (await people(6)).map((p) => p.participantId);
+    // Three of them met in an earlier meeting (3 pairs); one of a second meeting declined.
+    await world.addMeeting({
+      memberIds: six.slice(0, 3),
+      slotDateTime: '2026-12-01T18:30:00.000Z',
+      ticketStatus: 'approved',
+    });
+    await world.addMeeting({
+      memberIds: six.slice(3),
+      slotDateTime: '2026-12-02T18:30:00.000Z',
+      ticketStatus: 'approved',
+      declined: [six[5]!],
+    });
+    const result = await rounds().runRound('Madrid', 'manual');
+    // Six people make one group: nobody is left out to avoid a repeat (FR6.4).
+    expect(result!.report).toMatchObject({ eligible: 6, placed: 6, repeatPairs: 4 });
   });
 
   it('runs one round at a time per city (AC4.1.2)', async () => {
@@ -417,6 +625,7 @@ export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<Matching
     expect(rows[3]).toEqual({
       city: 'Sevilla',
       waiting: 0,
+      onBreak: 0,
       eligible: 0,
       placed: 0,
       notPlaced: [],

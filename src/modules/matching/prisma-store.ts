@@ -18,6 +18,7 @@ import {
   type StartRoundInput,
 } from './store';
 import type {
+  AttendedMeeting,
   GroupStatus,
   NotPlaced,
   PoolEntry,
@@ -306,5 +307,35 @@ export class PrismaMatchingStore implements MatchingStore {
       }),
     );
     return row ? toRound(row) : null;
+  }
+
+  async meetingHistory(participantIds: string[]): Promise<AttendedMeeting[]> {
+    if (participantIds.length === 0) return [];
+    // Declined and removed invitations are stored as "no"; a null answer is still invited.
+    const rows = await withDb(() =>
+      this.db.invitation.findMany({
+        where: {
+          participantId: { in: participantIds },
+          removedAt: null,
+          OR: [{ response: null }, { response: 'yes' }],
+          ticket: { status: 'approved' },
+        },
+        select: {
+          ticketId: true,
+          participantId: true,
+          ticket: { select: { approvedAt: true, createdAt: true } },
+        },
+      }),
+    );
+    const meetings = new Map<string, AttendedMeeting>();
+    for (const row of rows) {
+      const meeting = meetings.get(row.ticketId) ?? {
+        attendeeIds: [],
+        approvedAt: (row.ticket.approvedAt ?? row.ticket.createdAt).toISOString(),
+      };
+      meeting.attendeeIds.push(row.participantId);
+      meetings.set(row.ticketId, meeting);
+    }
+    return [...meetings.values()];
   }
 }

@@ -9,7 +9,8 @@ import { cityVenues, founders } from './catalogue';
 
 type Row = Record<string, unknown>;
 export type Dataset = 'live' | 'recorded';
-type Profile = Omit<Participant, 'createdAt'> & { city: City };
+// Demo people are always looking for meetings (no break: fairness plan step 8).
+type Profile = Omit<Participant, 'createdAt' | 'pausedAt'> & { city: City };
 const prices = new Map([
   ['No', 0],
   ['Solo si lo paga mi empresa', 0],

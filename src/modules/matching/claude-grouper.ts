@@ -15,6 +15,7 @@ import {
   type LlmResponse,
 } from '@/contracts/llm';
 import { log } from '@/lib/log';
+import { pairKey } from './history';
 import { extendGrouping, ruleGroup } from './rule-grouper';
 import { planBatches } from './batches';
 import { cleanReason } from './reason';
@@ -35,7 +36,11 @@ export interface GroupingRequestData {
     preferredGroupSize: PreferredGroupSize | null;
     freeSlots: Slot[];
     budgetMax: number;
+    /** Approved meetings the person attends or attended (fairness plan step 2). */
+    meetingCount: number;
   }>;
+  /** Fairness plan step 4: alias pairs of candidates who already met (aliases only). */
+  metBefore: Array<[string, string]>;
 }
 
 export const GROUPING_JSON_SCHEMA: Record<string, unknown> = {
@@ -69,9 +74,28 @@ export function groupingSystemPrompt(ctx: Pick<GroupingContext, 'minGroup' | 'ma
     "- the group's budget cap is the lowest budgetMax among its members, and it must be at least cheapestVenuePrice;",
     '- use only the candidate ids you were given.',
     'Within those rules, put together people whose interests, goals and communication style (comfortLevel, preferredGroupSize) fit well. Place as many candidates as you can.',
+    'meetingCount is how many meetings a candidate has had or has coming up. Make sure everyone with 0 or 1 meetings is placed; if someone has to be left out, leave out people with more meetings.',
+    'metBefore lists pairs of candidate ids who have already met. Prefer people who have not met before. Avoid putting a pair from metBefore in the same group when another good option exists. Never leave someone out just to avoid a repeat.',
     'For each group write one short sentence, addressed to the members, saying why they were matched: their shared interests and goals. Do not include names. Do not mention any day, time of day or place; the app shows when and where they meet.',
     'Answer only with JSON: {"groups": [{"memberIds": ["c1", "c2", "c3"], "reason": "..."}]}.',
   ].join('\n');
+}
+
+/** The batch's pairs who already met, as alias pairs (c1, c2, ...); never ids or names. */
+function metBeforeAliases(
+  members: readonly Candidate[],
+  metBefore: ReadonlySet<string> | undefined,
+): Array<[string, string]> {
+  const pairs: Array<[string, string]> = [];
+  if (!metBefore || metBefore.size === 0) return pairs;
+  members.forEach((a, i) => {
+    members.slice(i + 1).forEach((b, k) => {
+      if (metBefore.has(pairKey(a.participantId, b.participantId))) {
+        pairs.push([`c${i + 1}`, `c${i + k + 2}`]);
+      }
+    });
+  });
+  return pairs;
 }
 
 /** Per attempt, never more than this (the round has a 60 s budget minus a reserve for saving). */
@@ -182,7 +206,9 @@ export class ClaudeGrouper {
         preferredGroupSize: a.preferredGroupSize,
         freeSlots: a.freeSlots,
         budgetMax: a.budgetMax,
+        meetingCount: a.meetingCount ?? 0,
       })),
+      metBefore: metBeforeAliases(members, ctx.metBefore),
     };
     const system = groupingSystemPrompt(ctx);
     const content = JSON.stringify(data);

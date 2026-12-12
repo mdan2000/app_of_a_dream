@@ -41,6 +41,7 @@ export class MemoryIdentityRepository implements IdentityRepository {
       isSimulated: false,
       datasetTag: null,
       createdAt: new Date(),
+      pausedAt: null,
     };
     this.participants.set(participant.participantId, participant);
     return participant;
@@ -53,6 +54,14 @@ export class MemoryIdentityRepository implements IdentityRepository {
     for (const [key, value] of Object.entries(write)) if (value !== undefined) next[key] = value;
     this.participants.set(participantId, next as unknown as Participant);
     return next as unknown as Participant;
+  }
+
+  async setPaused(participantId: string, pausedAt: Date | null) {
+    const current = this.participants.get(participantId);
+    if (!current) throw new Error('record not found');
+    const next = { ...current, pausedAt };
+    this.participants.set(participantId, next);
+    return next;
   }
 
   async listCompleteInCity(city: City) {

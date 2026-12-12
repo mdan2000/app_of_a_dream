@@ -33,6 +33,11 @@ function CityRow({
           <p className="text-sm" data-testid={`city-waiting-${city}`}>
             {t('matching.waiting', { count: row.waiting })}
           </p>
+          {row.onBreak > 0 && (
+            <p className="text-sm text-muted-foreground" data-testid={`city-on-break-${city}`}>
+              {t('matching.onBreak', { count: row.onBreak })}
+            </p>
+          )}
           <p className="text-sm" data-testid={`city-placed-${city}`}>
             {row.lastRound
               ? t('matching.placed', { placed: row.placed, eligible: row.eligible })

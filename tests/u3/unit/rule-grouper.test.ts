@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SLOTS } from '@/contracts/identity';
 import { checkGroup } from '@/modules/matching/filters';
+import { pairKey, repeatPairs } from '@/modules/matching/history';
 import { extendGrouping, ruleGroup } from '@/modules/matching/rule-grouper';
 import type { Candidate, ProposedGroup } from '@/modules/matching/types';
 import { CTX, candidate, candidates } from '../factories';
@@ -99,6 +100,81 @@ describe('rule-based grouper (fallback, AC4.2.4)', () => {
     expect(groups[0]!.memberIds).toHaveLength(4);
     expect(groups).toHaveLength(2);
     expectValid(groups, people);
+  });
+
+  describe('fairness plan step 2: people with fewer meetings go first', () => {
+    it('when a bucket is cut, the people with more meetings wait', () => {
+      const veteran = candidate({ meetingCount: 2, budgetMax: 30 });
+      const b = candidate({ meetingCount: 1, budgetMax: 20 });
+      const c = candidate({ meetingCount: 1, budgetMax: 20 });
+      // The lowest budget would have been cut before: priority comes first now.
+      const newcomer = candidate({ meetingCount: 0, budgetMax: 0 });
+      const people = [veteran, b, c, newcomer];
+      const { groups, unplaced } = ruleGroup(people, { ...CTX, maxGroup: 3 });
+      expect(unplaced).toEqual([veteran.participantId]);
+      expect([...groups[0]!.memberIds].sort()).toEqual(
+        [newcomer, b, c].map((p) => p.participantId).sort(),
+      );
+    });
+
+    it('a leftover newcomer takes the last place in a group before a veteran', () => {
+      const claudes = candidates(14);
+      const veteran = candidate({ meetingCount: 2 });
+      const newcomer = candidate({ meetingCount: 0 });
+      const people = [...claudes, veteran, newcomer];
+      const existing: ProposedGroup[] = [
+        { memberIds: claudes.map((p) => p.participantId), reason: 'Claude said so.' },
+      ];
+      const { groups, unplaced } = extendGrouping(existing, people, CTX);
+      expect(unplaced).toEqual([veteran.participantId]);
+      expect(groups[0]!.memberIds).toContain(newcomer.participantId);
+    });
+  });
+
+  describe('fairness plan step 5: a fallback round mixes people too', () => {
+    const metIn = (groups: ProposedGroup[]) => {
+      const met = new Set<string>();
+      for (const { memberIds } of groups) {
+        memberIds.forEach((a, i) => {
+          for (const b of memberIds.slice(i + 1)) met.add(pairKey(a, b));
+        });
+      }
+      return met;
+    };
+
+    it('the same pool again makes groups that mix the earlier ones', () => {
+      const people = candidates(30);
+      const first = ruleGroup(people, CTX).groups;
+      expect(first.map((g) => g.memberIds.length)).toEqual([15, 15]);
+      const met = metIn(first);
+      const again = ruleGroup(people, CTX).groups;
+      expect(again).toEqual(first);
+      const second = ruleGroup(people, { ...CTX, metBefore: met });
+      expect(second.unplaced).toEqual([]);
+      expectValid(second.groups, people);
+      for (const group of second.groups) {
+        for (const old of first) {
+          expect(group.memberIds.some((id) => old.memberIds.includes(id))).toBe(true);
+        }
+      }
+      const before = repeatPairs(
+        first.map((g) => g.memberIds),
+        met,
+      );
+      const after = repeatPairs(
+        second.groups.map((g) => g.memberIds),
+        met,
+      );
+      expect(after).toBeLessThan(before / 2);
+    });
+
+    it('still places everyone when everybody already met (a soft preference only)', () => {
+      const people = candidates(6);
+      const met = metIn([{ memberIds: people.map((p) => p.participantId), reason: '' }]);
+      const { groups, unplaced } = ruleGroup(people, { ...CTX, metBefore: met });
+      expect(unplaced).toEqual([]);
+      expect(groups.flatMap((g) => g.memberIds)).toHaveLength(6);
+    });
   });
 
   it('groups 114 people in well under a second', () => {

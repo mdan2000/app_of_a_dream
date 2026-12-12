@@ -9,13 +9,14 @@ import {
   type StartRoundInput,
 } from '@/modules/matching/store';
 import type {
+  AttendedMeeting,
   GroupStatus,
   PoolEntry,
   RoundRecord,
   RoundStatus,
   StoredGroup,
 } from '@/modules/matching/types';
-import type { GroupRow } from '../../u1/fakes/memory-world';
+import type { GroupRow, InvitationRow, TicketRow } from '../../u1/fakes/memory-world';
 
 /** In-memory MatchingStore over a shared group list (the U1 MemoryWorld's, so tickets see it). */
 export class MemoryMatchingStore implements MatchingStore {
@@ -30,6 +31,9 @@ export class MemoryMatchingStore implements MatchingStore {
       hasTicket: (groupId: string) => boolean;
       /** The group's ticket status, null without a ticket (U4 approval closes the group). */
       ticketStatus?: (groupId: string) => string | null;
+      /** U4's tickets and invitations, for the meeting history (fairness plan step 1). */
+      tickets?: readonly TicketRow[];
+      invitations?: readonly InvitationRow[];
     },
   ) {}
 
@@ -200,6 +204,24 @@ export class MemoryMatchingStore implements MatchingStore {
       ...structuredClone(found),
       report: found.status === 'finished' ? structuredClone(found.report) : null,
     };
+  }
+
+  async meetingHistory(participantIds: string[]) {
+    const asked = new Set(participantIds);
+    const out: AttendedMeeting[] = [];
+    for (const ticket of this.world.tickets ?? []) {
+      if (ticket.status !== 'approved') continue;
+      const attendeeIds = (this.world.invitations ?? [])
+        .filter((i) => i.ticketId === ticket.ticketId && asked.has(i.participantId))
+        .filter((i) => i.response !== 'no' && !i.removedAt)
+        .map((i) => i.participantId);
+      if (attendeeIds.length === 0) continue;
+      out.push({
+        attendeeIds,
+        approvedAt: (ticket.approvedAt ?? ticket.createdAt).toISOString(),
+      });
+    }
+    return out;
   }
 }
 

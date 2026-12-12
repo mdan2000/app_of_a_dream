@@ -18,16 +18,17 @@ import { MemoryIdentityRepository } from './memory-identity-repo';
 
 /** One match_group row (U3 owns the table; the ticket stub reads it). */
 export type GroupRow = StoredGroup & { createdAt: Date };
-interface TicketRow {
+export interface TicketRow {
   ticketId: string;
   groupId: string;
   venueId: string | null;
   status: TicketStatus;
   createdAt: Date;
+  approvedAt?: Date;
   cancelledAt?: Date;
   cancelledBy?: CancelledBy;
 }
-interface InvitationRow {
+export interface InvitationRow {
   invitationId: string;
   ticketId: string;
   participantId: string;
@@ -120,6 +121,7 @@ export class MemoryWorld extends MemoryIdentityRepository implements MeetingsSto
     }
     ticket.status = 'approved';
     ticket.venueId = venueId;
+    ticket.approvedAt = new Date();
     for (const participantId of group.memberIds) {
       this.invitations.push({
         invitationId: randomUUID(),
