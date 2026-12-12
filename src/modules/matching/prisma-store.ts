@@ -104,16 +104,15 @@ export class PrismaMatchingStore implements MatchingStore {
         const targets = [...new Set(input.plusOnes.map((p) => p.groupId))].sort();
         const open = new Set<string>();
         for (const groupId of targets) {
-          const [row] = await tx.$queryRaw<Array<{ status: string; ticket: string | null }>>`
-            SELECT g."status"::text AS status, t."status"::text AS ticket
-            FROM "match_group" g LEFT JOIN "meeting_ticket" t ON t."group_id" = g."group_id"
-            WHERE g."group_id" = ${groupId}
-            FOR UPDATE OF g`;
-          if (
-            row &&
-            row.status === 'pending' &&
-            (row.ticket === null || row.ticket === 'pending')
-          ) {
+          const [row] = await tx.$queryRaw<Array<{ status: string }>>`
+            SELECT status::text AS status FROM match_group WHERE group_id = ${groupId} FOR UPDATE`;
+          if (row?.status !== 'pending') continue;
+          // A join would see the ticket snapshot from before the lock wait.
+          const ticket = await tx.meetingTicket.findUnique({
+            where: { groupId },
+            select: { status: true },
+          });
+          if (!ticket || ticket.status === 'pending') {
             open.add(groupId);
           }
         }

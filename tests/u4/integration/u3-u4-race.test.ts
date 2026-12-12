@@ -186,6 +186,30 @@ describe('U3 +1 and U4 approval on the same group', () => {
     expect(await matching.groupedIds('Madrid')).not.toContain(fourth);
   });
 
+  it('reads the committed ticket when the round waits on the approval lock', async () => {
+    const commit = await staleRound();
+    let saving!: ReturnType<typeof matching.commitRound>;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT group_id FROM match_group WHERE group_id = ${groupId} FOR UPDATE`;
+      await tx.meetingTicket.update({
+        where: { ticketId },
+        data: { status: 'approved', venueId: dear, approvedAt: new Date() },
+      });
+      saving = matching.commitRound(commit);
+      // Release the lock only once the other transaction has started its SELECT.
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline) {
+        const waiting = await tx.$queryRaw`
+          SELECT pid FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
+        if (Array.isArray(waiting) && waiting.length) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      throw new Error('Matching did not wait for the group lock');
+    });
+    expect((await saving).report.placed).toBe(0);
+    expect(await matching.getPoolEntry(fourth)).not.toBeNull();
+  });
+
   it('order 2, before the approval event is handled: the approved ticket alone closes the group', async () => {
     const commit = await staleRound();
     // No MatchingTriggers: the group row is still `pending`, only the ticket is approved.
