@@ -17,7 +17,9 @@ import { getLlm } from '@/lib/llm/port';
 import { runtimeConfig } from '@/lib/config';
 import { prisma, withDb } from '@/lib/db';
 import { log } from '@/lib/log';
+import { BrevoEmailSender } from '@/modules/notifications/brevo';
 import { notificationsConfig } from '@/modules/notifications/config';
+import type { EmailSender } from '@/modules/notifications/types';
 import { services } from '@/stubs/register';
 import { signAnswer } from './answer-links';
 import { decide } from './agents';
@@ -44,6 +46,18 @@ function appOrigin(): string {
   if (configured) return configured.replace(/\/+$/, '');
   const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   return vercel ? `https://${vercel}` : 'http://localhost:3000';
+}
+
+/** Brevo with a 10 s limit: a cold function's first call can take longer than U7's 2.5 s. */
+function demoEmailSender(): EmailSender {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  const from = process.env.EMAIL_FROM?.trim();
+  if (!apiKey || !from) return notificationsConfig().email;
+  return new BrevoEmailSender({
+    apiKey,
+    sender: { email: from, name: process.env.EMAIL_FROM_NAME?.trim() || 'DEGE' },
+    timeoutMs: 10_000,
+  });
 }
 
 function whenText(date: Date): string {
@@ -108,7 +122,7 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
   const recipients = stillIn(all, data);
   const going = recipients.map((m) => m.name);
   const secret = runtimeConfig().sessionSecret;
-  const { email: sender } = notificationsConfig();
+  const sender = demoEmailSender();
   for (const m of recipients) {
     const link = (answer: 'yes' | 'no') =>
       `${appOrigin()}/a/${signAnswer(
@@ -131,8 +145,9 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
     };
     if (m.isSimulated) continue;
     data.personEmail = { round: data.round, invitationId: m.invitationId, text: emailText(input) };
+    data.roundSentAt = Date.now();
     try {
-      await sender.send(demoEmail(input), { timeoutMs: 8_000 });
+      await sender.send(demoEmail(input), { timeoutMs: 10_000 });
       await addEvent(run.runId, {
         actor: 'email',
         kind: 'email',
@@ -144,7 +159,9 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
       await addEvent(run.runId, {
         actor: 'system',
         kind: 'error',
-        title: `The email to ${m.name} could not be sent; their agent can still answer in the app`,
+        title: `The email to ${m.name} could not be sent (${
+          error instanceof Error ? error.message.slice(0, 160) : 'unknown error'
+        }); their agent can still answer on the site`,
         body: emailText(input),
       });
     }
@@ -392,7 +409,27 @@ async function stepDeciding(run: Run): Promise<Step> {
     return 'deciding';
   }
 
-  // The real person: their agent answers through the email link (or in the app).
+  // The real person: their agent answers through the email link, MCP, or in the app.
+  if (person && !answers[person.participantId]) {
+    const inApp = await withDb(() =>
+      prisma.invitation.findUnique({
+        where: { invitationId: person.invitationId },
+        select: { response: true, respondedAt: true },
+      }),
+    );
+    if (
+      inApp?.response &&
+      inApp.respondedAt &&
+      inApp.respondedAt.getTime() >= (data.roundSentAt ?? 0)
+    ) {
+      answers[person.participantId] = inApp.response;
+      await addEvent(run.runId, {
+        actor: `agent:${person.name}`,
+        kind: inApp.response,
+        title: `${person.name}'s agent → DEGE: ${inApp.response === 'yes' ? "I'm in" : "can't go"} (answered on the site)`,
+      });
+    }
+  }
   if (person && !answers[person.participantId]) {
     if (Date.now() < (data.personDeadline ?? 0)) {
       data.nextAt = Date.now() + 1_000;

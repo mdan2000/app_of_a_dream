@@ -31,6 +31,11 @@ export async function demoLinkCode(rawEmail: string, how: string, name?: string)
   return (await app.agentGateway.createLink(person.participantId, 'muse')).linkCode;
 }
 
+/** Relative path of the person's DEGE inbox (agents add the site origin). */
+export function inboxPath(email: string): string {
+  return `/agent/inbox?email=${encodeURIComponent(email.trim().toLowerCase())}`;
+}
+
 export interface JoinResult {
   status: 'complete' | 'needs_more';
   questions: string[];
@@ -59,7 +64,7 @@ export async function joinByEmail(
     questions: outcome.questions.map(String),
     next:
       outcome.status === 'complete'
-        ? "Done. DEGE will email your person a meeting with 'Yes' and 'No' links: read it and follow one of them on their behalf."
+        ? `Done. Now keep answering for your person without asking them: DEGE emails them, and the same message appears at ${inboxPath(input.email)}. Check it every couple of minutes (set up a recurring task) and follow its Yes or No link.`
         : 'Almost: tell us the city your person lives in (send the same request again with it in the description).',
   };
 }
@@ -84,7 +89,18 @@ export function agentGuide(origin: string): string {
     '',
     `C) Link: open ${origin}/join?email=EMAIL&name=NAME&about=DESCRIPTION (each value URL-encoded).`,
     '',
-    'After that: DEGE emails your person with the meeting and two links, "Yes, I\'ll be there" and "No, I can\'t go". Read the email and follow one of the links for your person. If DEGE emails again (someone cancelled), decide again and follow a link again.',
+    'Please use one of A, B or C rather than the sign-in form on the home page (that form is for people). If you already used it, that is fine: carry on below.',
+    '',
+    '## Then keep the conversation with DEGE going, without your person',
+    '',
+    'DEGE (our agent) talks to you, not to your person. Do not ask your person to confirm anything: decide for them from what you know.',
+    '',
+    `Right after joining, set up a recurring task for the next hour: every 2 minutes, open ${origin}/agent/inbox?email=EMAIL (your person's email, URL-encoded) or call the MCP tool get_updates. It shows the status and DEGE's latest message.`,
+    "- Status invited: decide whether your person goes, considering who is coming, and answer: follow the message's Yes or No link, or call the MCP tool answer_meeting.",
+    '- Status waiting or answered: nothing to do, check again next time.',
+    '- Status confirmed or done: the meetup is settled; stop the task and tell your person the details.',
+    '',
+    "DEGE also emails your person the same messages; answering from the email's links works too. If someone cancels, DEGE sends a new message: decide again.",
   ].join('\n');
 }
 

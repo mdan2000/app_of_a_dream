@@ -18,7 +18,7 @@ describe('agent discovery (demo mode)', () => {
     expect(text).toContain("linkCode = your person's email address");
     expect(text).toContain(`POST ${SITE}/api/agent/join`);
     expect(text).toContain(`${SITE}/join?email=EMAIL`);
-    expect(text).toContain("Yes, I'll be there");
+    expect(text).toContain('Yes or No link');
     expect(text).toContain('interests and goals');
   });
 
@@ -66,5 +66,33 @@ describe('agent or browser', () => {
     expect(looksLikeAgent('Mozilla/5.0 (Macintosh)')).toBe(false);
     expect(looksLikeAgent('python-httpx/0.27')).toBe(true);
     expect(looksLikeAgent(null)).toBe(true);
+  });
+});
+
+describe('agent inbox and autonomy guide', () => {
+  afterEach(() => {
+    delete process.env.DEMO_MODE;
+  });
+
+  it('tells the agent to keep answering by itself on a schedule', () => {
+    const text = agentGuide(SITE);
+    expect(text).toContain(`${SITE}/agent/inbox?email=EMAIL`);
+    expect(text).toContain('recurring task');
+    expect(text).toContain('Do not ask your person to confirm anything');
+    expect(text).toContain('rather than the sign-in form');
+  });
+
+  it('serves the inbox only in demo mode and asks for an email', async () => {
+    const { GET: inbox } = await import('@/app/agent/inbox/route');
+    expect((await inbox(new Request(`${SITE}/agent/inbox?email=a@b.co`))).status).toBe(404);
+    process.env.DEMO_MODE = 'true';
+    const bad = await inbox(new Request(`${SITE}/agent/inbox`));
+    expect(bad.status).toBe(400);
+    expect(await bad.text()).toContain('/agent/inbox?email=EMAIL');
+  });
+
+  it('builds the inbox path from the email', async () => {
+    const { inboxPath } = await import('@/modules/demo/join');
+    expect(inboxPath(' Ana@Example.com ')).toBe('/agent/inbox?email=ana%40example.com');
   });
 });

@@ -49,6 +49,8 @@ describe('demo story on real Postgres', () => {
     });
 
     const followed = new Set<string>();
+    let answeredInApp = false;
+    const { services } = await import('@/stubs/register');
     let step = 'await_profile';
     for (let i = 0; i < 80 && !['done', 'failed'].includes(step); i += 1) {
       // Skip the reading pauses.
@@ -63,6 +65,23 @@ describe('demo story on real Postgres', () => {
           /already answered/,
         );
         expect((await demoUpdates(ENV.DEMO_PERSON_EMAIL)).status).toBe('answered');
+      }
+      // A later email is answered on the site, the way a browsing agent does it.
+      const now = await latestRun();
+      if (
+        update.status === 'invited' &&
+        followed.size > 0 &&
+        now!.data.round === 1 &&
+        !answeredInApp
+      ) {
+        answeredInApp = true;
+        await services().tickets.respond(
+          now!.data.personEmail!.invitationId,
+          now!.data.personId!,
+          'yes',
+        );
+        followed.add('in-app');
+        continue;
       }
       // The person's agent reads DEGE's email and follows the "yes" link once per email.
       for (const event of await listEvents(run.runId)) {
@@ -104,7 +123,7 @@ describe('demo story on real Postgres', () => {
     expect(going.length).toBeGreaterThanOrEqual(3);
 
     // An answer link is single-use per round and a forged one is refused.
-    const [token] = [...followed];
+    const [token] = [...followed].filter((t) => t !== 'in-app');
     const again = await answerLink(new Request('http://localhost/a/x'), {
       params: Promise.resolve({ token: token! }),
     });
