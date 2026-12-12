@@ -1,0 +1,28 @@
+## Review
+
+**Verdict:** NOT-READY
+**Reviewer:** aidlc-architecture-reviewer-agent
+**Date:** 2026-12-12T11:19:38Z
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Major | aidlc/spaces/default/intents/261212-connection-platform/inception/units-generation/unit-of-work.md > U1 Responsibilities ("database schema with migrations"), U3, U4, U5; unit-of-work-dependency.md > Dependency DAG (U3, U5) | The units share one database, but no unit owns the tables for the other components' entities (ChatConversation, AgentLink, MatchingRound/Group/PoolEntry, MeetingTicket/Invitation, DeliveryRecord, Venue). U1 owns "a schema with migrations" but nothing says whether U1 pre-creates every table or each unit adds its own. If each unit adds its own, parallel developers will collide on migrations. Venues is a U4 component, yet U3 (venue check) and U5 (venue seed) depend on it. The DAG shows only U1 for both, and the U5 -> U4 link appears only in the Integration Points table. U5's reset must also clear every unit's tables, which it cannot know about. | Say in unit-of-work.md that U1 owns the full schema for all components' entities, with each unit changing only its own tables. State that the Venue table and lookup interface also live in U1, so U3 and U5 build against them without U4. Record how U5's reset finds all tables, for example a table registry in U1. | New |
+| R-02 | Major | aidlc/spaces/default/intents/261212-connection-platform/inception/units-generation/unit-of-work-story-map.md > Screens to Units and Cross-Unit Rows (S5, S7) | Single screens are split among several parallel units. S5 is built by U2 and also gets status values from U3 and U4. S7 is built by U3 (city rows) and U4 (tickets, venue select, Approve), and U1 puts a bare S7 behind it. S2 is built by U6 over a U1 page shell that U1's "Builds screens" list never mentions. Developers working at the same time will edit the same page files, and nothing says which unit owns the page or how the sections compose. | Name one owning unit per screen file (S5 -> U2, S7 -> U4, S2 -> U6). Have U1 fix named slots or sub-components for the other units' sections, for example a status-card slot on S5 and a city-rows panel and ticket-list panel on S7. Add S2's page shell to U1's "Builds screens". | New |
+| R-03 | Major | aidlc/spaces/default/intents/261212-connection-platform/inception/units-generation/unit-of-work.md > Deployment Model and U1/U6 | The MCP service is a second deployable, but only U1 deploys ("a deploy to the demo environment") and it covers the web app alone. No unit owns deploying the public HTTPS MCP service, its secrets or its shared database access. The web app talks to AgentGateway in two ways. S4 (link code, status) is a web-app screen built by U6 but backed by a service in a different deployable, and the notification delivery call (U7 to U6) goes over HTTP. The Deployment Model describes only the HTTP call for invitations. How S4 gets its link code is unspecified, so U6's developer cannot start without asking. | Assign deployment of the MCP service to U6 or U1, and state it. State how S4 reaches AgentGateway (direct DB read/write or HTTP) and which unit owns the link-code table. Decide this in the Deployment Model before Contract Design. | New |
+| R-04 | Minor | aidlc/spaces/default/intents/261212-connection-platform/inception/units-generation/unit-of-work-dependency.md > Integration Points and DAG | The DAG says U7 depends on U4. The Integration Points table says U4 calls U7 ("deliver invitation copies"). The component catalogue makes Meetings depend on Notifications, not the reverse. The two directions disagree. Parallel work still holds only if the contract is fixed first. | Either record the contract that Meetings calls and U7 implements, so U4 can use a fake, or explain why U7 must be built after U4. | New |
+| R-05 | Minor | aidlc/spaces/default/intents/261212-connection-platform/inception/units-generation/unit-of-work.md > U1 Notes | The note says U2-U4 replace U1's stubs "without touching U1 code". The stubs are U1 code, for example the bare S3/S5/S6/S7 and the hard-coded venue. U1 is also size L and blocks all six other units, and it covers Identity, setup, a deploy, four stubs and the event bus. | Say how the stubs are swapped (registered implementations behind the interface, or unit-owned files). Cut U1 to the minimum needed for the skeleton demo, because every other developer waits on it. | New |
+| R-06 | Minor | aidlc/spaces/default/intents/261212-connection-platform/inception/units-generation/unit-of-work-story-map.md > Implementation Order Within Units | This section sets a per-unit build sequence, which belongs to Delivery Planning. The stage must not recommend an implementation order. | Delete the section, or move it to Delivery Planning input. | New |
+
+### Validation Tool Results
+
+| Tool | Result | Interpretation |
+|---|---|---|
+| (none listed for this stage) | Not run | By hand: the yaml edge block is acyclic. All 18 stories (US1.1-US7.1) map to a unit. The Matching/Meetings event cycle is deliberate (ADR-004) and is not a DAG edge. |
+
+### Summary
+
+The unit split is sound: seven units, an acyclic DAG, all 18 stories assigned, and a clear parallel fan-out after U1. Three gaps will cause friction between parallel developers: who owns the shared DB schema and Venues, who owns each shared screen (S5 and S7), and who deploys the separate MCP service and how S4 reaches it. These are cheap to fix on paper now. If left open they cost a lot when three developers build at once.

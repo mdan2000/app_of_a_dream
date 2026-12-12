@@ -68,3 +68,4 @@
 
 <!-- Project-specific corrections from human feedback. -->
 <!-- Format: NEVER/ALWAYS [behavior] (learned [date]) -->
+- Prefer free options for hosting and services; AWS is acceptable up to about 20-30 USD. Before choosing any paid service or tier, ask the person first, stating what it is needed for, how much it costs, and what the paid option gives over the free one. (learned 2026-12-12) <!-- cid:261212-connection-platform:feasibility:c68465a695c7c1f0f70572b6996402832e9d268166bd4a150997c77e19023df2 -->
