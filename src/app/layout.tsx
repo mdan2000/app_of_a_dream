@@ -15,7 +15,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={lang}>
       <body className="min-h-screen">
         <I18nProvider initialLang={lang}>
-          <AppHeader signedIn={session !== null} />
+          <AppHeader role={session?.role ?? null} />
           <main className="mx-auto w-full max-w-[640px] px-4 py-6 md:px-6">{children}</main>
         </I18nProvider>
       </body>

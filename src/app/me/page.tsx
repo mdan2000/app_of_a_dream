@@ -35,9 +35,13 @@ export default async function MePage() {
       <h1 className="sr-only">{participant.name}</h1>
       <StatusCard initialStatus={status} />
       <AvailabilitySwitch initialPaused={participant.pausedAt !== null} />
-      <MyMeetings initialMeetings={meetings} />
-      <ProfileSummary participant={participant} estimatedFields={estimatedFields} />
-      <ChannelPicker participant={participant} />
+      <section id="meetings" className="scroll-mt-4">
+        <MyMeetings initialMeetings={meetings} />
+      </section>
+      <section id="profile" className="scroll-mt-4 space-y-4">
+        <ProfileSummary participant={participant} estimatedFields={estimatedFields} />
+        <ChannelPicker participant={participant} />
+      </section>
     </div>
   );
 }
