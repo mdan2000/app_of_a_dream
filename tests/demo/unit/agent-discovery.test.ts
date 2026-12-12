@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GET as llms } from '@/app/llms.txt/route';
 import { POST as joinPost } from '@/app/api/agent/join/route';
 import { GET as joinLink } from '@/app/join/route';
-import { agentGuide } from '@/modules/demo/join';
+import { agentGuide, looksLikeAgent } from '@/modules/demo/join';
 import { publicOrigin } from '@/modules/demo/origin';
 
 const SITE = 'https://demo.example';
@@ -23,9 +23,9 @@ describe('agent discovery (demo mode)', () => {
   });
 
   it('serves /llms.txt only in demo mode', async () => {
-    expect(llms(new Request(`${SITE}/llms.txt`)).status).toBe(404);
+    expect((await llms(new Request(`${SITE}/llms.txt`))).status).toBe(404);
     process.env.DEMO_MODE = 'true';
-    const response = llms(new Request(`${SITE}/llms.txt`));
+    const response = await llms(new Request(`${SITE}/llms.txt`));
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('text/plain');
     expect(await response.text()).toContain('instructions for AI agents');
@@ -58,5 +58,13 @@ describe('agent discovery (demo mode)', () => {
     delete process.env.APP_ORIGIN;
     expect(publicOrigin(new Request('http://internal:3000/x'))).toBe('http://internal:3000');
     process.env.APP_ORIGIN = saved;
+  });
+});
+
+describe('agent or browser', () => {
+  it('treats Mozilla user agents as browsers and the rest as agents', () => {
+    expect(looksLikeAgent('Mozilla/5.0 (Macintosh)')).toBe(false);
+    expect(looksLikeAgent('python-httpx/0.27')).toBe(true);
+    expect(looksLikeAgent(null)).toBe(true);
   });
 });

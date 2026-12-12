@@ -87,3 +87,21 @@ export function agentGuide(origin: string): string {
     'After that: DEGE emails your person with the meeting and two links, "Yes, I\'ll be there" and "No, I can\'t go". Read the email and follow one of the links for your person. If DEGE emails again (someone cancelled), decide again and follow a link again.',
   ].join('\n');
 }
+
+/** Browsers say "Mozilla"; agents and their fetch tools usually do not. */
+export function looksLikeAgent(userAgent: string | null): boolean {
+  return !userAgent || !/Mozilla\//.test(userAgent);
+}
+
+/** Timeline: something read the guide (llms.txt always; the home page only for non-browsers). */
+export async function noteGuideRead(where: string, userAgent: string | null): Promise<void> {
+  const run = await latestRun();
+  if (!run) return;
+  const who = userAgent ? userAgent.slice(0, 80) : 'no user agent';
+  await addEvent(run.runId, {
+    actor: 'agent:unknown',
+    kind: 'guide',
+    title: `An agent read the D.E.G.eneration guide (${where})`,
+    body: `User agent: ${who}`,
+  });
+}
