@@ -8,7 +8,9 @@ import { isProfileComplete, profileProgress } from '@/modules/identity/rules';
 import { services } from '@/stubs/register';
 
 export const runtime = 'nodejs';
-export const maxDuration = 10;
+// The profile that completes a city's sixth waiting person runs the U3 round inline
+// (profile.completed), which may use Claude for up to the 60 s round budget (AC4.2.6).
+export const maxDuration = 60;
 
 export const PATCH = withRequest(async (ctx) => {
   const participantId = requireParticipantId(ctx);

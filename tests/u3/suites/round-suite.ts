@@ -1,0 +1,306 @@
+/**
+ * Round service behaviour (FR6.1-FR6.8, US4.1-US4.4), shared by the in-memory unit run
+ * (tests/u3/unit/round-memory.test.ts) and the real-Postgres integration run
+ * (tests/u3/integration/round.test.ts).
+ */
+import { beforeEach, expect, it } from 'vitest';
+import type { EventMap } from '@/contracts/events';
+import type { City, Participant } from '@/contracts/identity';
+import { resetBus, subscribe } from '@/lib/events';
+import { FakeLlm } from '@/lib/llm/fake';
+import { IdentityService } from '@/modules/identity/service';
+import { ClaudeGrouper } from '@/modules/matching/claude-grouper';
+import { matchingConfig } from '@/modules/matching/config';
+import { RoundService } from '@/modules/matching/round-service';
+import { uniqueEmail } from '../../u1/factories';
+import { FRIDAY, simulatedPerson } from '../factories';
+import { slotGroupingClaude } from '../fake-claude';
+import type { MatchingWorld } from './world';
+
+export function roundBehaviour(makeWorld: () => MatchingWorld | Promise<MatchingWorld>): void {
+  let world: MatchingWorld;
+  let identity: IdentityService;
+  let formed: Array<EventMap['group.formed']>;
+  let ticketsOn: boolean;
+
+  const person = (name: string, overrides: Partial<Participant> = {}) =>
+    world.addParticipant(simulatedPerson(name, uniqueEmail('u3'), overrides));
+  const people = async (count: number, overrides: Partial<Participant> = {}) => {
+    const out: Participant[] = [];
+    for (let i = 0; i < count; i += 1) out.push(await person(`P${i}`, overrides));
+    return out;
+  };
+  const venue = (city: City, pricePerPerson = 0) =>
+    world.addVenue({
+      city,
+      name: `${city} venue`,
+      address: 'Calle 1',
+      hostName: 'Lola',
+      pricePerPerson,
+    });
+  const rounds = (
+    grouper: Pick<ClaudeGrouper, 'group'> = new ClaudeGrouper({ llm: new FakeLlm() }),
+  ) =>
+    new RoundService({
+      store: world.store,
+      identity,
+      venues: world.venues,
+      grouper,
+      config: matchingConfig(),
+      now: () => FRIDAY,
+    });
+  const groupOf = async (participantId: string) =>
+    (await world.listGroups()).filter((g) => g.memberIds.includes(participantId));
+
+  beforeEach(async () => {
+    resetBus();
+    world = await makeWorld();
+    identity = new IdentityService({
+      repo: world.identityRepo,
+      status: { getStatus: async () => ({ state: 'waiting' }) },
+    });
+    formed = [];
+    ticketsOn = true;
+    subscribe('group.formed', async (payload) => {
+      if (ticketsOn) await world.createTicket(payload.groupId);
+    });
+    subscribe('group.formed', (payload) => {
+      formed.push(payload);
+    });
+  });
+
+  it('forms pending groups, saves them with the round, then publishes group.formed', async () => {
+    await venue('Madrid');
+    const six = await people(6);
+    let savedWhenPublished = false;
+    subscribe('group.formed', async (payload) => {
+      savedWhenPublished = (await world.listGroups()).some((g) => g.groupId === payload.groupId);
+    });
+    const result = await rounds().runRound('Madrid', 'manual');
+    expect(result).not.toBeNull();
+    expect(formed).toHaveLength(1);
+    expect(savedWhenPublished).toBe(true);
+    expect(formed[0]).toMatchObject({
+      groupId: result!.groups[0]!.groupId,
+      city: 'Madrid',
+      sharedSlot: 'weekday-evening',
+      slotDateTime: '2026-12-15T18:30:00.000Z',
+      budgetCap: 10,
+    });
+    expect([...formed[0]!.memberIds].sort()).toEqual(six.map((p) => p.participantId).sort());
+    expect(formed[0]!.reason.trim()).not.toBe('');
+    const [group] = await world.listGroups();
+    expect(group).toMatchObject({ status: 'pending', roundId: result!.roundId });
+    expect(result!.report).toEqual({ eligible: 6, placed: 6, notPlaced: [], usedFallback: true });
+    expect(await world.store.latestRound('Madrid')).toMatchObject({
+      roundId: result!.roundId,
+      status: 'finished',
+      trigger: 'manual',
+      report: { eligible: 6, placed: 6 },
+    });
+  });
+
+  it('never puts a person in two pending or approved groups (FR6.6, AC4.2.5)', async () => {
+    await venue('Madrid');
+    await people(6);
+    const first = await rounds().runRound('Madrid', 'auto');
+    const later = await people(2);
+    const second = await rounds().runRound('Madrid', 'auto');
+    expect(second!.report).toMatchObject({ eligible: 2, placed: 0 });
+    expect(formed).toHaveLength(1);
+
+    const groupId = first!.groups[0]!.groupId;
+    await world.store.setGroupStatus(groupId, ['pending'], 'approved');
+    expect((await rounds().runRound('Madrid', 'auto'))!.report.eligible).toBe(2);
+
+    await world.store.setGroupStatus(groupId, ['pending', 'approved'], 'cancelled');
+    const third = await rounds().runRound('Madrid', 'auto');
+    expect(third!.report).toMatchObject({ eligible: 8, placed: 8 });
+    for (const p of later) {
+      const live = (await groupOf(p.participantId)).filter((g) => g.status !== 'cancelled');
+      expect(live).toHaveLength(1);
+    }
+  });
+
+  it('runs one round at a time per city (AC4.1.2)', async () => {
+    await venue('Madrid');
+    await people(6);
+    const lock = { trigger: 'auto' as const, now: FRIDAY, staleBefore: new Date(0) };
+    const held = await world.store.startRound({ city: 'Madrid', ...lock });
+    expect(held).toEqual(expect.any(String));
+    expect(await world.store.startRound({ city: 'Madrid', ...lock })).toBeNull();
+    expect(await world.store.startRound({ city: 'Sevilla', ...lock })).toEqual(expect.any(String));
+    expect(await rounds().runRound('Madrid', 'manual')).toBeNull();
+    expect(formed).toHaveLength(0);
+
+    await world.store.finishRound(held!, FRIDAY);
+    expect(await rounds().runRound('Madrid', 'manual')).not.toBeNull();
+    expect(formed).toHaveLength(1);
+  });
+
+  it('takes over a round left running by a crashed process', async () => {
+    await venue('Madrid');
+    await people(6);
+    const tenMinutesAgo = new Date(FRIDAY.getTime() - 10 * 60_000);
+    const stale = await world.store.startRound({
+      city: 'Madrid',
+      trigger: 'auto',
+      now: tenMinutesAgo,
+      staleBefore: new Date(0),
+    });
+    const result = await rounds().runRound('Madrid', 'manual');
+    expect(result).not.toBeNull();
+    expect(await world.store.latestRound('Madrid', 'failed')).toMatchObject({ roundId: stale });
+  });
+
+  it('records each person it could not place with a reason and counts the missed round (FR6.8)', async () => {
+    await venue('Madrid', 5);
+    await people(5);
+    const morning = await person('Mora', { freeSlots: ['weekend-morning'] });
+    const poor = await person('Pobre', { budgetMax: 0 });
+    const result = await rounds().runRound('Madrid', 'auto');
+    expect(result!.report.eligible).toBe(7);
+    expect(result!.report.placed).toBe(5);
+    expect(result!.report.notPlaced).toEqual(
+      expect.arrayContaining([
+        {
+          participantId: morning.participantId,
+          name: 'Mora',
+          reason: 'no_shared_slot',
+          status: 'waiting',
+        },
+        { participantId: poor.participantId, name: 'Pobre', reason: 'no_venue', status: 'waiting' },
+      ]),
+    );
+    expect(await world.store.getPoolEntry(morning.participantId)).toMatchObject({
+      roundsMissed: 1,
+      status: 'waiting',
+      city: 'Madrid',
+    });
+    const placedId = formed[0]!.memberIds[0]!;
+    expect(await world.store.getPoolEntry(placedId)).toBeNull();
+  });
+
+  it('after 2 missed rounds puts a person into the best-fitting pending group as +1 (FR6.4, AC4.3.2)', async () => {
+    await venue('Madrid');
+    await people(6);
+    const first = await rounds().runRound('Madrid', 'auto');
+    const groupId = first!.groups[0]!.groupId;
+    const late = await person('Lola', { budgetMax: 5 });
+    const odd = await person('Odd', { freeSlots: ['weekend-morning'] });
+
+    for (const missed of [1, 2]) {
+      const r = await rounds().runRound('Madrid', 'auto');
+      expect(r!.report.placed).toBe(0);
+      expect((await world.store.getPoolEntry(late.participantId))!.roundsMissed).toBe(missed);
+    }
+    const third = await rounds().runRound('Madrid', 'auto');
+    expect(third!.report.placed).toBe(1);
+    const group = (await world.listGroups()).find((g) => g.groupId === groupId)!;
+    expect(group.memberIds).toHaveLength(7);
+    expect(group.memberIds).toContain(late.participantId);
+    expect(group.budgetCap).toBe(5);
+    expect(await world.store.getPoolEntry(late.participantId)).toBeNull();
+    // Nobody fits the odd one: "Not this round", named in the coverage report (AC4.3.3).
+    expect(third!.report.notPlaced).toEqual([
+      {
+        participantId: odd.participantId,
+        name: 'Odd',
+        reason: 'no_group_fits',
+        status: 'not_this_round',
+      },
+    ]);
+    expect(await world.store.getPoolEntry(odd.participantId)).toMatchObject({
+      status: 'not_this_round',
+      roundsMissed: 3,
+    });
+    expect(formed).toHaveLength(1);
+  });
+
+  it('+1 never goes into a full (15) or an approved group', async () => {
+    await venue('Madrid');
+    await people(15);
+    await people(6, { freeSlots: ['weekend-morning'] });
+    const first = await rounds().runRound('Madrid', 'auto');
+    expect(first!.groups.map((g) => g.memberIds.length).sort((a, b) => a - b)).toEqual([6, 15]);
+    const small = first!.groups.find((g) => g.memberIds.length === 6)!;
+    await world.store.setGroupStatus(small.groupId, ['pending'], 'approved');
+    const lone = await person('Lone', { freeSlots: ['weekday-evening', 'weekend-morning'] });
+    for (let i = 0; i < 3; i += 1) await rounds().runRound('Madrid', 'auto');
+    expect(await world.store.getPoolEntry(lone.participantId)).toMatchObject({
+      status: 'not_this_round',
+    });
+    expect(await groupOf(lone.participantId)).toEqual([]);
+  });
+
+  it('re-pools the members of a group whose ticket never came (C3 recovery)', async () => {
+    await venue('Madrid');
+    const six = await people(6);
+    ticketsOn = false;
+    const first = await rounds().runRound('Madrid', 'auto');
+    ticketsOn = true;
+    const second = await rounds().runRound('Madrid', 'auto');
+    expect(second!.report).toMatchObject({ eligible: 6, placed: 6 });
+    const groups = await world.listGroups();
+    expect(groups.find((g) => g.groupId === first!.groups[0]!.groupId)!.status).toBe('cancelled');
+    for (const p of six) {
+      expect((await groupOf(p.participantId)).filter((g) => g.status === 'pending')).toHaveLength(
+        1,
+      );
+    }
+  });
+
+  it('marks the round failed and frees the city when grouping throws', async () => {
+    await venue('Madrid');
+    await people(6);
+    const broken = { group: () => Promise.reject(new Error('boom')) };
+    await expect(rounds(broken).runRound('Madrid', 'auto')).rejects.toThrow('boom');
+    expect(await world.store.latestRound('Madrid')).toMatchObject({ status: 'failed' });
+    expect(await rounds().runRound('Madrid', 'auto')).not.toBeNull();
+  });
+
+  it("keeps Claude's groups and reasons when its output is valid", async () => {
+    await venue('Madrid');
+    await people(6);
+    const result = await rounds(new ClaudeGrouper({ llm: slotGroupingClaude() })).runRound(
+      'Madrid',
+      'auto',
+    );
+    expect(result!.report.usedFallback).toBe(false);
+    expect(formed[0]!.reason).toBe('You share interests and a free evening.');
+  });
+
+  it('reports coverage for every demo city (C8, AC4.4.1)', async () => {
+    await venue('Madrid');
+    await people(6);
+    const odd = await person('Odd', { freeSlots: ['weekend-morning'] });
+    await rounds().runRound('Madrid', 'auto');
+    const rows = await rounds().coverage();
+    expect(rows.map((r) => r.city)).toEqual(['Madrid', 'Barcelona', 'Valencia', 'Sevilla']);
+    expect(rows[0]).toMatchObject({
+      city: 'Madrid',
+      waiting: 1,
+      eligible: 7,
+      placed: 6,
+      notPlaced: [
+        {
+          participantId: odd.participantId,
+          name: 'Odd',
+          reason: 'no_shared_slot',
+          status: 'waiting',
+        },
+      ],
+      running: false,
+      lastRound: { status: 'finished', trigger: 'auto', usedFallback: true },
+    });
+    expect(rows[3]).toEqual({
+      city: 'Sevilla',
+      waiting: 0,
+      eligible: 0,
+      placed: 0,
+      notPlaced: [],
+      running: false,
+      lastRound: null,
+    });
+  });
+}

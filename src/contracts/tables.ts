@@ -44,7 +44,13 @@ export const tableRegistry: readonly RegisteredTable[] = [
     references: ['participant'],
     keptOnReset: false,
   },
-  { name: 'match_group', owner: 'U3', key: 'group_id', references: [], keptOnReset: false },
+  {
+    name: 'match_group',
+    owner: 'U3',
+    key: 'group_id',
+    references: ['matching_round'],
+    keptOnReset: false,
+  },
   { name: 'matching_round', owner: 'U3', key: 'round_id', references: [], keptOnReset: false },
   {
     name: 'agent_outbox',

@@ -1,24 +1,30 @@
 /**
  * Skeleton stubs (W3, W4) behaviour, shared by the real-Postgres integration run
  * (tests/u1/integration/stubs.test.ts) and the in-memory unit run.
+ * U3 replaced the round stub: the journey now runs through the real matching round, wired by
+ * buildServices exactly as the app does (threshold 6, rule-based grouping with FakeLlm).
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EventMap } from '@/contracts/events';
 import type { Participant } from '@/contracts/identity';
 import type { StatusProvider } from '@/contracts/status';
-import type { Venue } from '@/contracts/venues';
-import { publish, resetBus, subscribe } from '@/lib/events';
+import type { Venue, VenueLookup } from '@/contracts/venues';
+import { publish, subscribe } from '@/lib/events';
 import { NotFound } from '@/lib/errors';
+import { FakeLlm } from '@/lib/llm/fake';
 import type { IdentityRepository } from '@/modules/identity/repository';
-import { IdentityService } from '@/modules/identity/service';
+import type { IdentityService } from '@/modules/identity/service';
+import { nextSlotDateTime } from '@/modules/matching/slot-time';
+import type { MatchingStore } from '@/modules/matching/store';
 import { StatusService } from '@/modules/status/status-service';
-import { RoundStub, nextSlotDateTime, type RoundStubStore } from '@/stubs/round-stub';
-import { TicketStub, type TicketStubStore } from '@/stubs/ticket-stub';
+import { buildServices } from '@/stubs/register';
+import type { TicketStub, TicketStubStore } from '@/stubs/ticket-stub';
 import { completeProfile, uniqueEmail } from '../factories';
 
 export interface StubWorld {
   identityRepo: IdentityRepository;
-  roundStore: RoundStubStore;
+  matchingStore: MatchingStore;
+  venueLookup: VenueLookup;
   ticketStore: TicketStubStore;
   addParticipant(
     fields: Partial<Participant> & { name: string; email: string },
@@ -28,6 +34,8 @@ export interface StubWorld {
 }
 
 const FRIDAY = new Date('2026-12-11T10:00:00Z');
+/** The seed's 5 simulated Madrid people; with the participant that makes the threshold of 6. */
+const SEEDED = ['S1', 'S2', 'S3', 'S4', 'S5'];
 
 export function stubsBehaviour(makeWorld: () => StubWorld | Promise<StubWorld>): void {
   let world: StubWorld;
@@ -52,17 +60,31 @@ export function stubsBehaviour(makeWorld: () => StubWorld | Promise<StubWorld>):
       ...overrides,
     });
 
-  beforeEach(async () => {
-    resetBus();
-    world = await makeWorld();
-    identity = new IdentityService({
-      repo: world.identityRepo,
-      status: { getStatus: async () => ({ state: 'waiting' }) },
+  /** The seed's 0 EUR venue in Madrid (every demo city has one). */
+  const seedVenue = () =>
+    world.addVenue({
+      city: 'Madrid',
+      name: 'Biblioteca Café',
+      address: 'Calle de Atocha 10',
+      hostName: 'Lucía',
+      pricePerPerson: 0,
     });
-    const round = new RoundStub({ store: world.roundStore, identity, now: () => FRIDAY });
-    ticketStub = new TicketStub({ store: world.ticketStore });
-    subscribe('profile.completed', (p, ctx) => round.handleProfileCompleted(p, ctx));
-    subscribe('group.formed', (p) => ticketStub.handleGroupFormed(p));
+
+  beforeEach(async () => {
+    world = await makeWorld();
+    const app = buildServices(
+      {
+        identityRepo: world.identityRepo,
+        matchingStore: world.matchingStore,
+        venueLookup: world.venueLookup,
+        ticketStore: world.ticketStore,
+        llm: new FakeLlm(),
+        pingDb: async () => true,
+      },
+      () => FRIDAY,
+    );
+    identity = app.identity;
+    ticketStub = app.tickets;
     formed = [];
     approved = [];
     subscribe('group.formed', (p) => {
@@ -82,25 +104,27 @@ export function stubsBehaviour(makeWorld: () => StubWorld | Promise<StubWorld>):
     });
   };
 
-  describe('round stub', () => {
-    it('groups the participant with same-city simulated people sharing a slot (3-5 total)', async () => {
-      for (const n of ['S1', 'S2', 'S3', 'S4', 'S5']) await simulated(n);
+  describe('automatic round (U3, replaced the round stub)', () => {
+    it('groups the participant with same-city people sharing a slot once 6 are waiting', async () => {
+      await seedVenue();
+      for (const n of SEEDED) await simulated(n);
       await simulated('Elsewhere', { city: 'Sevilla' });
       const me = await signUpComplete();
       expect(formed).toHaveLength(1);
       const group = formed[0]!;
-      expect(group.memberIds[0]).toBe(me.participantId);
-      expect(group.memberIds).toHaveLength(5);
+      expect(group.memberIds).toContain(me.participantId);
+      expect(group.memberIds).toHaveLength(6);
       expect(group).toMatchObject({
         city: 'Madrid',
         sharedSlot: 'weekday-evening',
         budgetCap: 10,
-        reason: 'Skeleton match',
         slotDateTime: '2026-12-15T18:30:00.000Z',
       });
+      expect(group.reason.trim()).not.toBe('');
     });
 
-    it('forms no group with fewer than 3 people', async () => {
+    it('forms no group below the threshold', async () => {
+      await seedVenue();
       await simulated('S1');
       await simulated('S2', { freeSlots: ['weekend-morning'] });
       await signUpComplete();
@@ -108,7 +132,8 @@ export function stubsBehaviour(makeWorld: () => StubWorld | Promise<StubWorld>):
     });
 
     it('ignores a participant already in a group (idempotent)', async () => {
-      for (const n of ['S1', 'S2', 'S3']) await simulated(n);
+      await seedVenue();
+      for (const n of SEEDED) await simulated(n);
       const me = await signUpComplete();
       expect(formed).toHaveLength(1);
       await publish('profile.completed', { participantId: me.participantId, city: 'Madrid' });
@@ -148,14 +173,14 @@ export function stubsBehaviour(makeWorld: () => StubWorld | Promise<StubWorld>):
         hostName: 'Pep',
         pricePerPerson: 50,
       });
-      for (const n of ['S1', 'S2', 'S3']) await simulated(n);
+      for (const n of SEEDED) await simulated(n);
       await signUpComplete();
       await ticketStub.handleGroupFormed(formed[0]!);
       const pending = await ticketStub.listPending();
       expect(pending).toHaveLength(1);
       expect(pending[0]).toMatchObject({
         city: 'Madrid',
-        memberCount: 4,
+        memberCount: 6,
         budgetCap: 10,
         status: 'pending',
       });
@@ -170,16 +195,16 @@ export function stubsBehaviour(makeWorld: () => StubWorld | Promise<StubWorld>):
         hostName: 'Lola',
         pricePerPerson: 0,
       });
-      for (const n of ['S1', 'S2', 'S3']) await simulated(n);
+      for (const n of SEEDED) await simulated(n);
       const me = await signUpComplete();
       const [ticket] = await ticketStub.listPending();
       expect(await ticketStub.approve(ticket!.ticketId, venue.venueId)).toBe('approved');
       expect(approved).toEqual([
         { ticketId: ticket!.ticketId, groupId: formed[0]!.groupId, venueId: venue.venueId },
       ]);
-      expect(await world.countInvitations(ticket!.ticketId)).toBe(4);
+      expect(await world.countInvitations(ticket!.ticketId)).toBe(6);
       expect(await ticketStub.approve(ticket!.ticketId, venue.venueId)).toBe('already_approved');
-      expect(await world.countInvitations(ticket!.ticketId)).toBe(4);
+      expect(await world.countInvitations(ticket!.ticketId)).toBe(6);
       expect(approved).toHaveLength(1);
       expect(await ticketStub.listPending()).toEqual([]);
 
@@ -197,7 +222,8 @@ export function stubsBehaviour(makeWorld: () => StubWorld | Promise<StubWorld>):
 
     it('rejects an unknown ticket or venue', async () => {
       await expect(ticketStub.approve('missing', 'nope')).rejects.toBeInstanceOf(NotFound);
-      for (const n of ['S1', 'S2', 'S3']) await simulated(n);
+      await seedVenue();
+      for (const n of SEEDED) await simulated(n);
       await signUpComplete();
       const [ticket] = await ticketStub.listPending();
       await expect(ticketStub.approve(ticket!.ticketId, 'no-such-venue')).rejects.toMatchObject({

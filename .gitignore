@@ -36,6 +36,6 @@ node_modules/
 .next/
 next-env.d.ts
 *.tsbuildinfo
-coverage/
+/coverage/
 playwright-report/
 test-results/
