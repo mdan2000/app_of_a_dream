@@ -2,7 +2,15 @@ import { randomUUID } from 'node:crypto';
 import type { City, Participant } from '@/contracts/identity';
 import type { Venue } from '@/contracts/venues';
 import type { StoredGroup } from '@/modules/matching/types';
-import type { InvitationView, StoredTicket, TicketStubStore } from '@/stubs/ticket-stub';
+import type {
+  InvitationAnswer,
+  InvitationRecord,
+  InvitationView,
+  LatestInvitation,
+  MeetingsStore,
+  StoredTicket,
+  TicketStatus,
+} from '@/modules/meetings/types';
 import { MemoryIdentityRepository } from './memory-identity-repo';
 
 /** One match_group row (U3 owns the table; the ticket stub reads it). */
@@ -11,13 +19,14 @@ interface TicketRow {
   ticketId: string;
   groupId: string;
   venueId: string | null;
-  status: 'pending' | 'approved';
+  status: TicketStatus;
   createdAt: Date;
 }
 interface InvitationRow {
   invitationId: string;
   ticketId: string;
   participantId: string;
+  response: InvitationAnswer | null;
   createdAt: Date;
 }
 
@@ -25,7 +34,7 @@ interface InvitationRow {
  * In-memory participants, groups, tickets, venues and invitations for fast unit runs.
  * U3's MemoryMatchingStore (tests/u3/fakes) writes `groups`; the ticket stub reads them.
  */
-export class MemoryWorld extends MemoryIdentityRepository implements TicketStubStore {
+export class MemoryWorld extends MemoryIdentityRepository implements MeetingsStore {
   readonly groups: GroupRow[] = [];
   readonly tickets: TicketRow[] = [];
   readonly venues: Venue[] = [];
@@ -45,7 +54,7 @@ export class MemoryWorld extends MemoryIdentityRepository implements TicketStubS
     return row;
   }
 
-  // TicketStubStore
+  // MeetingsStore
   async createTicketIfAbsent(groupId: string) {
     if (this.tickets.some((t) => t.groupId === groupId)) return;
     this.tickets.push({
@@ -63,6 +72,7 @@ export class MemoryWorld extends MemoryIdentityRepository implements TicketStubS
       ticketId: ticket.ticketId,
       groupId: ticket.groupId,
       status: ticket.status,
+      venueId: ticket.venueId,
       city: group.city,
       memberIds: group.memberIds,
       slotDateTime: group.slotDateTime,
@@ -76,8 +86,8 @@ export class MemoryWorld extends MemoryIdentityRepository implements TicketStubS
     return ticket ? this.view(ticket) : null;
   }
 
-  async listPendingTickets() {
-    return this.tickets.filter((t) => t.status === 'pending').map((t) => this.view(t));
+  async listTickets(status: 'pending' | 'approved') {
+    return this.tickets.filter((t) => t.status === status).map((t) => this.view(t));
   }
 
   async findVenue(venueId: string) {
@@ -100,15 +110,44 @@ export class MemoryWorld extends MemoryIdentityRepository implements TicketStubS
         invitationId: randomUUID(),
         ticketId,
         participantId,
+        response: null,
         createdAt: new Date(),
       });
     }
     return true;
   }
 
-  async latestInvitationId(participantId: string) {
-    const mine = this.invitations.filter((i) => i.participantId === participantId);
-    return mine.at(-1)?.invitationId ?? null;
+  async invitationsForTicket(ticketId: string): Promise<InvitationRecord[]> {
+    return this.invitations
+      .filter((i) => i.ticketId === ticketId)
+      .map(({ invitationId, participantId, response }) => ({
+        invitationId,
+        participantId,
+        response,
+      }));
+  }
+
+  async latestInvitation(participantId: string): Promise<LatestInvitation | null> {
+    const mine = this.invitations.filter((i) => i.participantId === participantId).at(-1);
+    if (!mine) return null;
+    const ticket = this.tickets.find((t) => t.ticketId === mine.ticketId)!;
+    return {
+      invitationId: mine.invitationId,
+      response: mine.response,
+      ticketStatus: ticket.status,
+    };
+  }
+
+  async recordResponse(invitationId: string, response: InvitationAnswer) {
+    const invitation = this.invitations.find((i) => i.invitationId === invitationId);
+    if (invitation) invitation.response = response;
+  }
+
+  async cancelTicket(ticketId: string) {
+    const ticket = this.tickets.find((t) => t.ticketId === ticketId);
+    if (!ticket || ticket.status !== 'approved') return false;
+    ticket.status = 'cancelled';
+    return true;
   }
 
   async getInvitation(invitationId: string): Promise<InvitationView | null> {
@@ -119,11 +158,14 @@ export class MemoryWorld extends MemoryIdentityRepository implements TicketStubS
     const venue = this.venues.find((v) => v.venueId === ticket.venueId)!;
     return {
       invitationId,
+      ticketId: ticket.ticketId,
       participantId: invitation.participantId,
       slotDateTime: group.slotDateTime,
       venueName: venue.name,
       address: venue.address,
       hostName: venue.hostName,
+      response: invitation.response,
+      cancelled: ticket.status === 'cancelled',
     };
   }
 }

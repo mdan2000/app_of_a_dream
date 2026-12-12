@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/db';
 import { NotFound } from '@/lib/errors';
-import { PrismaVenueLookup } from '@/stubs/venue-lookup-stub';
+import { PrismaVenueLookup } from '@/modules/meetings/venues';
 
 const lookup = new PrismaVenueLookup(prisma);
 const venue = (city: 'Madrid' | 'Sevilla', name: string, pricePerPerson: number) =>

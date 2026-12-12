@@ -2,16 +2,22 @@
  * Start-up wiring: builds the services, subscribes event handlers and registers status
  * providers. To replace a skeleton stub, a later unit edits only its own lines here:
  *   - U3 Matching: done — round service, triggers (C3 handlers) and the pool StatusProvider.
- *   - U4 Meetings: replace TicketStub (group.formed, approve, invitations, StatusProvider).
+ *   - U4 Meetings: done — tickets, approve, invitations, responses and the invited/cancelled status.
  *   - U2 ProfileAgent: replaces the S3 stub page; no wiring here.
  */
 import type { LlmPort } from '@/contracts/llm';
+import type { NotificationsPort } from '@/contracts/notifications';
 import type { VenueLookup } from '@/contracts/venues';
 import { prisma, withDb } from '@/lib/db';
 import { resetBus, subscribe } from '@/lib/events';
 import { getLlm } from '@/lib/llm/port';
 import { PrismaIdentityRepository, type IdentityRepository } from '@/modules/identity/repository';
 import { IdentityService } from '@/modules/identity/service';
+import { loggingNotifications } from '@/modules/meetings/notifications-fake';
+import { PrismaMeetingsStore } from '@/modules/meetings/prisma-store';
+import { MeetingsService } from '@/modules/meetings/service';
+import type { MeetingsStore } from '@/modules/meetings/types';
+import { PrismaVenueLookup } from '@/modules/meetings/venues';
 import { ClaudeGrouper } from '@/modules/matching/claude-grouper';
 import { matchingConfig } from '@/modules/matching/config';
 import { PrismaMatchingStore } from '@/modules/matching/prisma-store';
@@ -25,15 +31,16 @@ import {
   registerStatusProvider,
   registeredStatusProviders,
 } from '@/modules/status/status-service';
-import { PrismaTicketStubStore, TicketStub, type TicketStubStore } from './ticket-stub';
-import { PrismaVenueLookup } from './venue-lookup-stub';
 
 export interface AppStores {
   identityRepo: IdentityRepository;
   matchingStore: MatchingStore;
-  /** C4; the temporary stub until U4 replaces it. */
+  /** C4 (U4). */
   venueLookup: VenueLookup;
-  ticketStore: TicketStubStore;
+  /** U4 meetings: tickets, invitations and responses. */
+  ticketStore: MeetingsStore;
+  /** C5; U7 replaces the logging fake. */
+  notifications?: NotificationsPort;
   /** Claude for grouping; defaults to the app's LlmPort (FakeLlm when LLM_MODE=fake). */
   llm?: LlmPort;
   /** Health check: resolves true when the database answers. */
@@ -44,7 +51,7 @@ export interface AppServices {
   identity: IdentityService;
   status: StatusService;
   matching: RoundService;
-  tickets: TicketStub;
+  tickets: MeetingsService;
   pingDb: () => Promise<boolean>;
 }
 
@@ -73,8 +80,12 @@ export function buildServices(stores: AppStores, now?: () => Date): AppServices 
   new MatchingTriggers({ store: stores.matchingStore, rounds: matching, config }).subscribeAll();
   registerStatusProvider(new PoolStatusProvider({ store: stores.matchingStore }));
 
-  // U4 stub: tickets, approve, invitations, `invited` status.
-  const tickets = new TicketStub({ store: stores.ticketStore });
+  // U4 Meetings: tickets, approve, invitations, responses and the invited/cancelled status.
+  const tickets = new MeetingsService({
+    store: stores.ticketStore,
+    identity,
+    notifications: stores.notifications ?? loggingNotifications,
+  });
   subscribe('group.formed', (payload) => tickets.handleGroupFormed(payload));
   registerStatusProvider(tickets);
 
@@ -103,7 +114,7 @@ export function prismaStores(): AppStores {
     identityRepo: new PrismaIdentityRepository(prisma),
     matchingStore: new PrismaMatchingStore(prisma),
     venueLookup: new PrismaVenueLookup(prisma),
-    ticketStore: new PrismaTicketStubStore(prisma),
+    ticketStore: new PrismaMeetingsStore(prisma),
     pingDb: pingPrisma,
   };
 }

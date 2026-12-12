@@ -1,7 +1,4 @@
-/**
- * TEMPORARY STUB — C4 VenueLookup over the `venue` table, so U3 can apply the venue hard filter
- * (AC4.2.1). U4 Meetings owns venues and replaces this file in place.
- */
+/** C4 VenueLookup over the `venue` table (U4 owns venues; replaced the U1 stub). */
 import type { PrismaClient, Venue as VenueRow } from '@prisma/client';
 import type { City } from '@/contracts/identity';
 import type { Venue, VenueLookup } from '@/contracts/venues';

@@ -56,6 +56,13 @@ enum ProfileStatus {
 enum TicketStatus {
   pending
   approved
+  cancelled
+}
+
+// U4 — the participant's answer to an invitation (null = no answer yet).
+enum InvitationResponse {
+  yes
+  no
 }
 
 // U3 — match_group.status mirrors the ticket (C3); FR6.6 counts pending and approved groups.
@@ -208,6 +215,8 @@ model Invitation {
   ticketId      String   @map("ticket_id")
   participantId String   @map("participant_id")
   createdAt     DateTime @default(now()) @map("created_at")
+  response      InvitationResponse?
+  respondedAt   DateTime? @map("responded_at")
 
   ticket      MeetingTicket @relation(fields: [ticketId], references: [ticketId])
   participant Participant   @relation(fields: [participantId], references: [participantId])

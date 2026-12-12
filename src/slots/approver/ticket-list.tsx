@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useI18n } from '@/components/i18n-provider';
 import type { MessageKey } from '@/lib/i18n';
-import type { TicketView } from '@/stubs/ticket-stub';
+import type { TicketView } from '@/modules/meetings/types';
 
 function TicketRow({ ticket }: { ticket: TicketView }) {
   const { lang, t } = useI18n();
@@ -37,6 +37,19 @@ function TicketRow({ ticket }: { ticket: TicketView }) {
     timeZone: 'Europe/Madrid',
   }).format(new Date(ticket.slotDateTime));
   const selectId = `venue-${ticket.ticketId}`;
+
+  if (ticket.status === 'approved') {
+    const a = ticket.attendance ?? { accepted: 0, declined: 0, noAnswer: 0 };
+    return (
+      <Card data-testid={`ticket-row-${ticket.ticketId}`}>
+        <h2 className="text-lg font-semibold">
+          {ticket.city} | {t('approver.people', { count: ticket.memberCount })} | {when}
+        </h2>
+        <p className="text-sm">{ticket.venueName}</p>
+        <p className="text-sm text-muted-foreground">{t('approver.attendance', { ...a })}</p>
+      </Card>
+    );
+  }
 
   if (state === 'approved') {
     return (
@@ -98,16 +111,28 @@ function TicketRow({ ticket }: { ticket: TicketView }) {
 
 export function TicketList({ initialTickets }: { initialTickets: TicketView[] }) {
   const { t } = useI18n();
+  const pending = initialTickets.filter((ticket) => ticket.status === 'pending');
+  const approved = initialTickets.filter((ticket) => ticket.status === 'approved');
   return (
-    <section aria-labelledby="pending-title" className="mt-6 space-y-3">
-      <h2 id="pending-title" className="text-lg font-semibold">
-        {t('approver.title')} ({initialTickets.length})
-      </h2>
-      {initialTickets.length === 0 ? (
-        <p>{t('approver.empty')}</p>
-      ) : (
-        initialTickets.map((ticket) => <TicketRow key={ticket.ticketId} ticket={ticket} />)
+    <>
+      <section aria-labelledby="pending-title" className="mt-6 space-y-3">
+        <h2 id="pending-title" className="text-lg font-semibold">
+          {t('approver.title')} ({pending.length})
+        </h2>
+        {pending.length === 0
+          ? approved.length === 0 && <p>{t('approver.empty')}</p>
+          : pending.map((ticket) => <TicketRow key={ticket.ticketId} ticket={ticket} />)}
+      </section>
+      {approved.length > 0 && (
+        <section aria-labelledby="approved-title" className="mt-6 space-y-3">
+          <h2 id="approved-title" className="text-lg font-semibold">
+            {t('approver.meetings')} ({approved.length})
+          </h2>
+          {approved.map((ticket) => (
+            <TicketRow key={ticket.ticketId} ticket={ticket} />
+          ))}
+        </section>
       )}
-    </section>
+    </>
   );
 }
