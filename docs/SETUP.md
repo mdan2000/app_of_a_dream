@@ -42,21 +42,22 @@ Set `LLM_MODE=fake` to run without a Claude key (tests and CI always do).
 
 ## Environment variables
 
-| Variable                                          | Used by                                                                         | Where                              |
-| ------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------- |
-| `DATABASE_URL`                                    | runtime (Neon pooled URL)                                                       | Vercel env, `.env.local`           |
-| `DIRECT_URL`                                      | migrations (Neon direct URL)                                                    | Vercel env, `.env.local`           |
-| `SESSION_SECRET`                                  | signed session cookie, 32+ characters                                           | Vercel env, `.env.local`           |
-| `ANTHROPIC_API_KEY`                               | LlmPort (not needed with `LLM_MODE=fake`)                                       | Vercel env, `.env.local`           |
-| `LLM_MODE`                                        | `real` or `fake`                                                                | `fake` in tests and CI             |
-| `LLM_TOTAL_BUDGET_MS`                             | optional, default 41000 (must stay under the 60 s `maxDuration`)                | Vercel env                         |
-| `INTERNAL_TOKEN`                                  | C6 internal route                                                               | Vercel env, `.env.local`           |
-| `MATCHING_ROUND_THRESHOLD`                        | optional, default 6: complete, ungrouped people in a city that start a round    | Vercel env                         |
-| `APP_ORIGIN`                                      | optional; expected `Origin` for the CSRF check (defaults to the request origin) | Vercel env                         |
-| `SEED_APPROVER_EMAIL`, `SEED_APPROVER_PASSWORD`   | seed script only                                                                | your shell when seeding            |
-| `SMOKE_APPROVER_EMAIL`, `SMOKE_APPROVER_PASSWORD` | seed (optional) and the post-deploy smoke                                       | GitHub Actions secrets             |
-| `TEST_DATABASE_URL`                               | tests and e2e                                                                   | `.env.test`, CI                    |
-| `PROD_URL`                                        | post-deploy smoke, warm-up                                                      | GitHub Actions repository variable |
+| Variable                                          | Used by                                                                                                         | Where                              |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `DATABASE_URL`                                    | runtime (Neon pooled URL)                                                                                       | Vercel env, `.env.local`           |
+| `DIRECT_URL`                                      | migrations (Neon direct URL)                                                                                    | Vercel env, `.env.local`           |
+| `SESSION_SECRET`                                  | signed session cookie, 32+ characters                                                                           | Vercel env, `.env.local`           |
+| `ANTHROPIC_API_KEY`                               | LlmPort (not needed with `LLM_MODE=fake`)                                                                       | Vercel env, `.env.local`           |
+| `LLM_MODE`                                        | `real` or `fake`                                                                                                | `fake` in tests and CI             |
+| `LLM_TOTAL_BUDGET_MS`                             | optional, default 41000 (must stay under the 60 s `maxDuration`)                                                | Vercel env                         |
+| `INTERNAL_TOKEN`                                  | C6 internal route                                                                                               | Vercel env, `.env.local`           |
+| `MATCHING_ROUND_THRESHOLD`                        | optional, default 6: complete, ungrouped people in a city that start a round                                    | Vercel env                         |
+| `AGENT_GATEWAY_ENABLED`                           | optional, default on; `false` hides Muse/Dots on S2 and switches off the MCP agent tools (see `docs/agents.md`) | Vercel env                         |
+| `APP_ORIGIN`                                      | optional; expected `Origin` for the CSRF check (defaults to the request origin)                                 | Vercel env                         |
+| `SEED_APPROVER_EMAIL`, `SEED_APPROVER_PASSWORD`   | seed script only                                                                                                | your shell when seeding            |
+| `SMOKE_APPROVER_EMAIL`, `SMOKE_APPROVER_PASSWORD` | seed (optional) and the post-deploy smoke                                                                       | GitHub Actions secrets             |
+| `TEST_DATABASE_URL`                               | tests and e2e                                                                                                   | `.env.test`, CI                    |
+| `PROD_URL`                                        | post-deploy smoke, warm-up                                                                                      | GitHub Actions repository variable |
 
 The app checks only what the running process needs and fails fast naming any missing
 variable. Secrets live only in the Vercel and GitHub settings and in git-ignored `.env*` files.

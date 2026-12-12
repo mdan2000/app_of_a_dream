@@ -5,6 +5,7 @@ import { registeredStatusProviders } from '@/modules/status/status-service';
 import * as stubProfileRoute from '@/app/api/stub/profile/route';
 import { buildServices } from '@/stubs/register';
 import { completeProfile, uniqueEmail } from '../../u1/factories';
+import { MemoryAgentStore } from '../../u6/fakes/memory-agent-store';
 import { memoryMatchingWorld } from '../fakes/memory-matching-world';
 import { FRIDAY } from '../factories';
 
@@ -16,6 +17,7 @@ function app() {
       matchingStore: matching.store,
       venueLookup: matching.venues,
       ticketStore: matching.world,
+      agentStore: new MemoryAgentStore(),
       llm: new FakeLlm(),
       pingDb: async () => true,
     },
