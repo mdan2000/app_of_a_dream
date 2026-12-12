@@ -1,19 +1,27 @@
 'use client';
 
-/** C10 S7 `ticketList` slot — SKELETON STUB, U4 replaces it: bare ticket list + Approve. */
-import { useState } from 'react';
+/** C10 S7 `ticketList` slot (U4): pending meetings with venue pick and Approve, then approved ones. */
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useI18n } from '@/components/i18n-provider';
 import type { MessageKey } from '@/lib/i18n';
 import type { TicketView } from '@/modules/meetings/types';
 
+/** How often S7 reloads the list so attendance counts and new tickets show up on their own. */
+export const TICKETS_POLL_MS = 5_000;
+
 function TicketRow({ ticket }: { ticket: TicketView }) {
   const { lang, t } = useI18n();
   const [venueId, setVenueId] = useState('');
-  const [state, setState] = useState<'ready' | 'loading' | 'approved' | 'error'>('ready');
+  const [state, setState] = useState<'ready' | 'loading' | 'approved' | 'already' | 'error'>(
+    'ready',
+  );
+  const sending = useRef(false);
 
   const approve = async () => {
+    if (sending.current) return;
+    sending.current = true;
     setState('loading');
     try {
       const response = await fetch(
@@ -24,9 +32,16 @@ function TicketRow({ ticket }: { ticket: TicketView }) {
           body: JSON.stringify({ venueId }),
         },
       );
-      setState(response.ok ? 'approved' : 'error');
+      if (!response.ok) {
+        setState('error');
+        return;
+      }
+      const body = (await response.json().catch(() => null)) as { status?: string } | null;
+      setState(body?.status === 'already_approved' ? 'already' : 'approved');
     } catch {
       setState('error');
+    } finally {
+      sending.current = false;
     }
   };
 
@@ -37,8 +52,9 @@ function TicketRow({ ticket }: { ticket: TicketView }) {
     timeZone: 'Europe/Madrid',
   }).format(new Date(ticket.slotDateTime));
   const selectId = `venue-${ticket.ticketId}`;
+  const hintId = `venue-hint-${ticket.ticketId}`;
 
-  if (ticket.status === 'approved') {
+  if (ticket.status === 'approved' && state !== 'approved' && state !== 'already') {
     const a = ticket.attendance ?? { accepted: 0, declined: 0, noAnswer: 0 };
     return (
       <Card data-testid={`ticket-row-${ticket.ticketId}`}>
@@ -51,12 +67,12 @@ function TicketRow({ ticket }: { ticket: TicketView }) {
     );
   }
 
-  if (state === 'approved') {
+  if (state === 'approved' || state === 'already') {
     return (
       <Card data-testid={`ticket-row-${ticket.ticketId}`}>
-        <p role="status">
+        <p role="status" aria-live="polite">
           <span aria-hidden="true">✓ </span>
-          <span>{t('approver.approved')}</span>
+          <span>{t(state === 'approved' ? 'approver.approved' : 'approver.alreadyApproved')}</span>
         </p>
       </Card>
     );
@@ -94,10 +110,17 @@ function TicketRow({ ticket }: { ticket: TicketView }) {
         <Button
           data-testid={`ticket-approve-${ticket.ticketId}`}
           disabled={venueId === '' || state === 'loading'}
+          aria-busy={state === 'loading'}
+          aria-describedby={venueId === '' ? hintId : undefined}
           onClick={approve}
         >
           {t('approver.approve')}
         </Button>
+        {venueId === '' && (
+          <p id={hintId} className="text-sm text-muted-foreground">
+            {t('approver.chooseVenue')}
+          </p>
+        )}
       </div>
       {state === 'error' && (
         <p role="alert" className="mt-2 text-sm text-destructive">
@@ -109,10 +132,35 @@ function TicketRow({ ticket }: { ticket: TicketView }) {
   );
 }
 
-export function TicketList({ initialTickets }: { initialTickets: TicketView[] }) {
+export function TicketList({
+  initialTickets,
+  poll = true,
+}: {
+  initialTickets: TicketView[];
+  poll?: boolean;
+}) {
   const { t } = useI18n();
-  const pending = initialTickets.filter((ticket) => ticket.status === 'pending');
-  const approved = initialTickets.filter((ticket) => ticket.status === 'approved');
+  const [tickets, setTickets] = useState(initialTickets);
+  // The server page re-renders (a round finished, router.refresh) with fresh tickets.
+  const [served, setServed] = useState(initialTickets);
+  if (served !== initialTickets) {
+    setServed(initialTickets);
+    setTickets(initialTickets);
+  }
+  useEffect(() => {
+    if (!poll) return;
+    const timer = setInterval(async () => {
+      try {
+        const response = await fetch('/api/meetings/tickets', { cache: 'no-store' });
+        if (response.ok) setTickets((await response.json()) as TicketView[]);
+      } catch {
+        // Keep what is on screen; the next poll retries.
+      }
+    }, TICKETS_POLL_MS);
+    return () => clearInterval(timer);
+  }, [poll]);
+  const pending = tickets.filter((ticket) => ticket.status === 'pending');
+  const approved = tickets.filter((ticket) => ticket.status === 'approved');
   return (
     <>
       <section aria-labelledby="pending-title" className="mt-6 space-y-3">

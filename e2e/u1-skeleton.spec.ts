@@ -108,6 +108,11 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
   await expect(page.getByTestId('invitation-when')).not.toBeEmpty();
   await expect(page.getByTestId('invitation-where')).toContainText('Madrid');
   await expect(page.getByTestId('invitation-host')).not.toBeEmpty();
+
+  // U4: the answer is recorded and cannot be undone.
+  await page.getByRole('button', { name: "I'll be there" }).click();
+  await expect(page.getByText('See you there!')).toBeVisible();
+  await expect(page.getByRole('button', { name: "Can't go" })).toHaveCount(0);
 });
 
 test('S3 Spanish short answers, invalid budget, other city and restored conversation', async ({

@@ -36,8 +36,14 @@ export function InvitationCard({ invitation, city }: { invitation: InvitationVie
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const result = (await res.json()) as RespondResult;
+      // The first answer is final, so show the one the server says stands.
+      const standing = result.response ?? response;
       setPhase(
-        result.outcome === 'cancelled' ? 'cancelled' : response === 'yes' ? 'accepted' : 'declined',
+        result.outcome === 'cancelled' && result.response === null
+          ? 'cancelled'
+          : standing === 'yes'
+            ? 'accepted'
+            : 'declined',
       );
     } catch {
       setFailed(true);
@@ -54,7 +60,7 @@ export function InvitationCard({ invitation, city }: { invitation: InvitationVie
 
   if (phase === 'declined') {
     return (
-      <p role="status" className="mt-4">
+      <p role="status" aria-live="polite" className="mt-4">
         {t('invitation.declined')}
       </p>
     );
@@ -81,18 +87,19 @@ export function InvitationCard({ invitation, city }: { invitation: InvitationVie
       </Card>
 
       {phase === 'cancelled' ? (
-        <p role="status" className="mt-4">
+        <p role="status" aria-live="polite" className="mt-4">
           {t('invitation.cancelled')}
         </p>
+      ) : phase === 'accepted' ? (
+        <p role="status" aria-live="polite" className="mt-4">
+          {t('invitation.accepted')}
+        </p>
       ) : (
-        <div className="mt-4 space-y-3">
-          {phase === 'accepted' && <p role="status">{t('invitation.accepted')}</p>}
+        <div className="mt-4 space-y-3" aria-live="polite">
           <div className="flex flex-wrap gap-2">
-            {phase === 'open' && (
-              <Button onClick={() => void answer('yes')} disabled={busy}>
-                {t('invitation.accept')}
-              </Button>
-            )}
+            <Button onClick={() => void answer('yes')} disabled={busy}>
+              {t('invitation.accept')}
+            </Button>
             <Button variant="outline" onClick={() => void answer('no')} disabled={busy}>
               {t('invitation.decline')}
             </Button>
