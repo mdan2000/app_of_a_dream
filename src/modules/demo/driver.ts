@@ -307,7 +307,7 @@ async function stepBooking(run: Run): Promise<Step> {
     actor: 'dege',
     kind: 'venue',
     title: `DEGE → ${venue.name}'s agent: booking request`,
-    body: `Hello ${venue.hostName}, could you host a table for ${ticket.group.memberIds.length} people on ${whenText(
+    body: `Hello ${venue.name} team, could you host a table for ${ticket.group.memberIds.length} people on ${whenText(
       ticket.group.slotDateTime,
     )} for 2 hours? Budget up to ${ticket.group.budgetCap} EUR per person.`,
   });
@@ -323,7 +323,7 @@ async function stepVenueReply(run: Run): Promise<Step> {
     actor: 'venue',
     kind: 'venue',
     title: `${venue.name}'s agent → DEGE: confirmed`,
-    body: `Confirmed. ${venue.hostName} will welcome the group and keep a table for you. ${
+    body: `Confirmed. We will welcome the group and keep a table for you. ${
       venue.pricePerPerson === 0 ? 'Entry is free.' : `${venue.pricePerPerson} EUR per person.`
     }`,
   });
@@ -462,7 +462,7 @@ async function stepConfirmed(run: Run): Promise<Step> {
     actor: 'dege',
     kind: 'venue',
     title: `DEGE → ${venue.name}'s agent: final headcount ${going.length}`,
-    body: `Final headcount: ${going.length} people. Thank you, ${venue.hostName}!`,
+    body: `Final headcount: ${going.length} people. Thank you!`,
   });
   await sendRound(run, 'final', all, []);
   return 'meeting';
