@@ -45,6 +45,11 @@
 
 ## Decided
 
+DECIDED: **DEGE** is the engine’s agent. A **personal agent** represents a participant
+(e.g. Muse, Instinct or Grokbot). DEGE normally communicates with personal agents.
+Direct conversation between DEGE and a participant is an exceptional fallback and
+is discouraged. Existing references to “our agent” mean DEGE. (Stage requirements-analysis, 2026-12-12)
+
 <!-- Decisions made in earlier stages that should not be re-asked. -->
 <!-- Format: DECIDED: [decision] (Stage [slug], [date]) -->
 
