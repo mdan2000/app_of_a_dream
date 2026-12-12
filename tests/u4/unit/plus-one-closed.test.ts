@@ -77,7 +77,14 @@ async function round(): Promise<RoundCommit> {
     ],
     placedIds: [fourth],
     missed: [],
-    report: { eligible: 1, placed: 1, notPlaced: [], usedFallback: true },
+    report: {
+      eligible: 1,
+      placed: 1,
+      notPlaced: [],
+      usedFallback: true,
+      batches: 1,
+      fallbackBatches: 1,
+    },
   };
 }
 
