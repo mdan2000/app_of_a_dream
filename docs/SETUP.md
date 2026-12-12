@@ -124,3 +124,54 @@ All wiring lives in `src/stubs/register.ts`. Each later unit edits only its own 
 
 Shared types live in `src/contracts/` (C1-C10); units import from there, never from each
 other's folders. The table registry is `src/contracts/tables.ts`.
+
+## U5 local demo
+
+Use Node 22.12+ and a running local Docker engine with Compose v2 or later.
+From a fresh checkout, run these commands from the repository root.
+
+```bash
+npm ci
+npm run demo:reset recorded
+npm run demo:dev
+```
+
+Open [the local app](http://127.0.0.1:3055). Use a separate browser profile for the approver
+(`approver@example.com` / `local-demo-only`). Session keys rotate on server restart.
+No environment file or cloud database is required. The first reset may download Postgres 16.
+Subsequent resets work while the app runs. Finish any active round first and sign in again after reset.
+
+- `npm run demo:preview live` or `npm run demo:preview recorded` prints counts, exclusions, defaults
+  and availability without Docker, database writes or model calls.
+- `npm run demo:reset live` loads 114 simulated profiles from the 200 survey responses
+  (Madrid 48, Barcelona 28, Valencia 22, Sevilla 16) and four fictional venues per city at €0/5/10/20.
+- `npm run demo:reset recorded` adds six Madrid peers from the founder scenario.
+- `docker compose -p connection-demo -f docker-compose.demo.yml stop` stops the demo database.
+
+The reset command pins both Prisma URLs to `app_demo` on 127.0.0.1 port 5434 and applies migrations.
+It replaces participants (including anyone who signed in), conversations, agent links and outbox,
+venues, matches, tickets and invitations in one transaction. It keeps spend history and approver
+accounts and restores the local demo login. The regular seed and test database are independent.
+
+### Rehearse the recorded demo
+
+Sign in as Alex with a new email. During chat, choose Madrid and explain that you recently moved
+there, run a B2B SaaS startup, want help raising your first round and can offer product and AI
+automation advice. Choose a small group (3–5), weekday evenings and €30. Complete the profile
+before running any manual rounds. The existing matching engine starts a Madrid round. In the
+approver window, choose a venue within the group budget and approve. Check Alex's invitation.
+
+The demo server defaults to deterministic chat and rule-based matching. For Claude, export
+`ANTHROPIC_API_KEY` and explicitly run `LLM_MODE=real npm run demo:dev` (paid API calls).
+Group size preferences and specific introductions are never guaranteed.
+
+### Import rules
+
+The importer reads only the kit's JSON survey responses. Role, sector, goals and desired connections
+form the interests field. Contributions and mentoring topics form the help field. No relationship
+data is loaded. P18 maps no/company-only to €0 and the three paid bands to €10/20/35.
+P15 comfort 1–2, 3 and 4–5 map to small, medium and large. P16 monthly hours 0–2, 3–6
+and 7+ give one, two and three slots respectively. Within each city, sorted kit IDs take
+consecutive slots cyclically across all six options to avoid uncovered mornings.
+Invalid budget, comfort and hours default to €0, 3 and one slot. Missing names use the kit ID.
+Empty interests and help use generic Spanish text. The report counts substitutions by field.
