@@ -44,13 +44,13 @@ export function Editable({ label, value, children, patch }: FieldProps) {
     <section className="space-y-2 py-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm text-muted-foreground">{label}</h3>
-          <p className="break-words">{value}</p>
+          <h3 className="text-sm text-muted-foreground mb-1">{label}</h3>
+          <p className="break-words font-medium">{value}</p>
         </div>
         {!editing && (
           <button
             type="button"
-            className="min-h-11 text-sm font-medium underline underline-offset-4"
+            className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-teal-800 hover:bg-teal-50 focus-visible:outline-2"
             aria-label={(es ? 'Editar ' : 'Edit ') + label}
             onClick={() => {
               setState('idle');
@@ -86,8 +86,16 @@ export function Editable({ label, value, children, patch }: FieldProps) {
           </fieldset>
         </form>
       )}
-      {state === 'error' && <p role="alert">{t('chat.error')}</p>}
-      {state === 'saved' && <p role="status">{es ? 'Guardado' : 'Saved'}</p>}
+      {state === 'error' && (
+        <p role="alert" className="text-sm text-destructive">
+          {t('chat.error')}
+        </p>
+      )}
+      {state === 'saved' && (
+        <p role="status" className="text-sm font-medium text-teal-800">
+          {es ? 'Guardado' : 'Saved'}
+        </p>
+      )}
     </section>
   );
 }

@@ -30,7 +30,7 @@ it('keeps the previous city on failure and sends just the changed field on retry
   const send = vi.fn().mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true });
   vi.stubGlobal('fetch', send);
   await mount();
-  fireEvent.click(screen.getByRole('button', { name: /Edit Which city/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit City' }));
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Barcelona' } });
   fireEvent.click(screen.getByText('Save'));
   expect((await screen.findByRole('alert')).textContent).toContain("Couldn't save");

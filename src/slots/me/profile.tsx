@@ -8,11 +8,28 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
   const { t, lang } = useI18n();
   const cityName = (city: string) => (city === 'Other' && lang === 'es' ? 'Otra' : city);
   return (
-    <Card>
-      <CardTitle>{t('me.profileTitle')}</CardTitle>
-      <div className="divide-y divide-border">
+    <Card className="overflow-hidden rounded-2xl p-0">
+      <header className="flex items-center gap-3 bg-primary px-5 py-5 text-primary-foreground">
+        <span
+          aria-hidden="true"
+          className="grid size-12 shrink-0 place-items-center rounded-full bg-teal-100 text-lg font-bold text-teal-950"
+        >
+          {p.name
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((word) => Array.from(word)[0])
+            .join('')
+            .toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <span className="text-sm text-teal-100">{t('me.profileTitle')}</span>
+          <CardTitle className="break-words text-xl">{p.name}</CardTitle>
+        </div>
+      </header>
+      <div className="divide-y divide-border px-5">
         <Editable
-          label={t('chat.interests')}
+          label={lang === 'es' ? 'Intereses y objetivos' : 'Interests and goals'}
           value={p.interestsGoals || '—'}
           patch={([v]) => (v?.trim() ? { interestsGoals: v.trim() } : null)}
         >
@@ -26,8 +43,8 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
           />
         </Editable>
         <Editable
-          label={t('chat.comfort')}
-          value={String(p.comfortLevel ?? '—')}
+          label={lang === 'es' ? 'Comodidad al conocer gente' : 'Comfort meeting new people'}
+          value={p.comfortLevel ? p.comfortLevel + ' / 5' : '—'}
           patch={([v]) => ({ comfortLevel: Number(v) })}
         >
           <select
@@ -42,7 +59,7 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
           </select>
         </Editable>
         <Editable
-          label={t('chat.groupSize')}
+          label={lang === 'es' ? 'Tamaño del grupo' : 'Group size'}
           value={p.preferredGroupSize ? t(`size.${p.preferredGroupSize}`) : '—'}
           patch={([v]) => ({ preferredGroupSize: GROUP_SIZES.find((s) => s === v) })}
         >
@@ -60,7 +77,7 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
           </select>
         </Editable>
         <Editable
-          label={t('chat.slots')}
+          label={lang === 'es' ? 'Disponibilidad' : 'Availability'}
           value={p.freeSlots.map((s) => t(`slot.${s}`)).join(', ') || '—'}
           patch={(values) => (values.length ? { freeSlots: values as Slot[] } : null)}
         >
@@ -77,7 +94,7 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
           ))}
         </Editable>
         <Editable
-          label={t('chat.budget')}
+          label={lang === 'es' ? 'Presupuesto por encuentro' : 'Budget per meeting'}
           value={p.budgetMax === null ? '—' : p.budgetMax + ' EUR'}
           patch={([v]) => ({ budgetMax: Number(v) })}
         >
@@ -94,7 +111,7 @@ export function ProfileSummary({ participant: p }: { participant: Participant })
           />
         </Editable>
         <Editable
-          label={t('chat.city')}
+          label={lang === 'es' ? 'Ciudad' : 'City'}
           value={cityName(p.city ?? '—')}
           patch={([v]) => ({ city: CITY_VALUES.find((c) => c === v) })}
         >

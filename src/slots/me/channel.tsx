@@ -14,7 +14,7 @@ export function ChannelPicker({ participant }: { participant: Participant }) {
   };
   const channels = INVITATION_CHANNELS.filter((c) => c !== 'agent' || agent);
   return (
-    <Card>
+    <Card className="rounded-2xl px-5 pb-2">
       <CardTitle>{t('me.channelTitle')}</CardTitle>
       <Editable
         label={lang === 'es' ? 'Canal de invitación' : 'Invitation channel'}
