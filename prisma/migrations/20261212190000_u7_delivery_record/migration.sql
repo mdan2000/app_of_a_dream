@@ -26,4 +26,3 @@ CREATE UNIQUE INDEX "delivery_record_invitation_id_channel_key" ON "delivery_rec
 
 -- AddForeignKey
 ALTER TABLE "delivery_record" ADD CONSTRAINT "delivery_record_invitation_id_fkey" FOREIGN KEY ("invitation_id") REFERENCES "invitation"("invitation_id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
