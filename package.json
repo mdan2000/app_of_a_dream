@@ -26,6 +26,7 @@
     "verify": "npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build && npm run e2e",
     "demo:reset": "tsx scripts/demo.ts reset",
     "demo:preview": "tsx scripts/demo.ts preview",
+    "demo:agents": "tsx scripts/demo-agents.ts",
     "demo:dev": "tsx scripts/demo.ts dev"
   },
   "prisma": {

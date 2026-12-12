@@ -167,11 +167,47 @@ Group size preferences and specific introductions are never guaranteed.
 
 ### Import rules
 
-The importer reads only the kit's JSON survey responses. Role, sector, goals and desired connections
-form the interests field. Contributions and mentoring topics form the help field. No relationship
+The importer reads only the kit's JSON survey responses. Inspect one participant with
+`npm run demo:preview live R031` or `npm run demo:preview recorded founder-sofia`.
+The interests field includes the current role, sector, professional challenge, goals,
+desired connections, preferred introductions, career history and recent changes.
+These are survey answers for kit profiles and fictional stories for the six extra peers.
+The model receives this context for grouping. Offline rule-based grouping still uses
+availability and budget, so it cannot demonstrate semantic fit. Contributions and mentoring topics form the help field. No relationship
 data is loaded. P18 maps no/company-only to €0 and the three paid bands to €10/20/35.
 P15 comfort 1–2, 3 and 4–5 map to small, medium and large. P16 monthly hours 0–2, 3–6
 and 7+ give one, two and three slots respectively. Within each city, sorted kit IDs take
 consecutive slots cyclically across all six options to avoid uncovered mornings.
 Invalid budget, comfort and hours default to €0, 3 and one slot. Missing names use the kit ID.
 Empty interests and help use generic Spanish text. The report counts substitutions by field.
+
+### Evaluate encounters with the demo agents
+
+```bash
+npm run demo:agents live
+npm run demo:agents recorded
+npm run demo:agents recorded founder-sofia
+```
+
+Each command explicitly runs a deterministic local simulation for all 114 kit agents in
+`live` or all 120 agents in `recorded`. It prints totals and a trace per person with the
+proposed city, time slot, price per person, format, objective, group size, and the other
+seats' interests and contributions. The optional ID shows only the chosen founder’s trace after the totals and appends their fictional
+private memory in a separate terminal section. Kit memories are private and unavailable via
+the CLI. Agents join the source rows by the importer’s stable IDs.
+
+City, assigned demo slots and budget are hard limits. Two fictional peers also rule out
+pitch sessions. A preferred format can make a larger group acceptable. The evaluator maps
+selected kit answers to broad topic categories using Spanish keywords and uses authored
+preferences for the founders. These are demo heuristics. Missing survey answers remain
+unknown. An encounter needs a relevant objective, at least one peer who can help with
+something the agent seeks, and at least one peer interested in something the agent offers.
+
+The script uses two fictional agendas per city. The Madrid workshop includes a seat with
+Alex's stated interests and contributions from the recorded rehearsal. Each rejection may
+revalidate one complete local alternative with a demo slot, €0 price and workshop format.
+Only a passing alternative becomes a counterproposal. Attendees and time slots are
+simulation inputs. Candidate status and counterproposals leave approval pending and create
+no attendance commitments. The CLI works offline without credentials or Docker. It does
+not send messages, write to the database, run matching, or add memory to reset, preview,
+persisted profiles or matching prompts.
