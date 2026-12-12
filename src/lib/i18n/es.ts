@@ -179,4 +179,13 @@ export const es: Record<MessageKey, string> = {
     'Ningún grupo pendiente encaja con su ciudad, horario y presupuesto',
   'matching.status.waiting': 'Se reintenta en la próxima ronda',
   'matching.status.not_this_round': 'Esta vez no',
+  'meetings.title': 'Mis encuentros',
+  'meetings.empty': 'Aún no tienes encuentros. Los verás aquí en cuanto se apruebe un grupo.',
+  'meetings.loadError':
+    'No se pudieron cargar tus encuentros. Recarga la página para intentarlo de nuevo.',
+  'meetings.details': 'Detalles',
+  'meetings.state.invited': 'Invitado/a',
+  'meetings.state.going': 'Vas a ir',
+  'meetings.state.updated': 'Actualizado',
+  'meetings.state.cancelled': 'Cancelado',
 };

@@ -38,6 +38,8 @@ export interface InvitationContent {
   venueName: string;
   address: string;
   hostName: string;
+  /** The place link (venue's own, or a map search); additive, my-meetings plan step 2. */
+  mapUrl?: string;
 }
 
 export interface OutboxItem {

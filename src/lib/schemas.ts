@@ -67,4 +67,9 @@ export const agentInvitationContentSchema = z.object({
   venueName: z.string().min(1).max(200),
   address: z.string().min(1).max(300),
   hostName: z.string().min(1).max(200),
+  /** My-meetings plan step 2 (additive): the place link, https only. */
+  mapUrl: z
+    .url({ protocol: /^https$/, error: 'Send an https link' })
+    .max(2000)
+    .optional(),
 });

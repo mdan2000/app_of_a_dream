@@ -458,5 +458,23 @@ export function gatewayBehaviour(makeWorld: () => AgentWorld | Promise<AgentWorl
       expect(await gateway.getUpdates({ linkCode })).toEqual({ invitations: [INVITE] });
       expect(await gateway.getUpdates({ linkCode })).toEqual({ invitations: [] });
     });
+
+    it('passes on the place link (my-meetings plan step 2) and refuses one that is not https', async () => {
+      const marta = await person();
+      const { linkCode } = await gateway.createLink(marta.participantId, 'muse');
+      claudeSays(fullExtraction());
+      await gateway.introduce({ linkCode, description: 'x' });
+      const placed = { ...INVITE, mapUrl: 'https://maps.app.goo.gl/abc123' };
+      const input = { participantId: marta.participantId, invitationId: 'inv-2', content: placed };
+      expect(await gateway.queueInvitation(input)).toBe('queued');
+      expect(await gateway.getUpdates({ linkCode })).toEqual({ invitations: [placed] });
+      await expect(
+        gateway.queueInvitation({
+          ...input,
+          invitationId: 'inv-3',
+          content: { ...INVITE, mapUrl: 'javascript:alert(1)' },
+        }),
+      ).rejects.toMatchObject({ field: 'content.mapUrl' });
+    });
   });
 }

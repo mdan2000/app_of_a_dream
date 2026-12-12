@@ -96,6 +96,29 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
       expect(await store.findVenue(mid.venueId)).toMatchObject({ pricePerPerson: 10 });
       expect(await store.findVenue('missing')).toBeNull();
     });
+
+    it("keeps a venue's place link (my-meetings plan step 1); none stays null", async () => {
+      const linked = await world.addVenue({
+        city: 'Madrid',
+        name: 'Placed',
+        address: 'Gran Vía 1',
+        hostName: 'Lola',
+        pricePerPerson: 0,
+        mapUrl: 'https://maps.app.goo.gl/abc123',
+      });
+      const plain = await venue('Madrid', 'Plain', 0);
+      expect(await store.findVenue(linked.venueId)).toMatchObject({
+        mapUrl: 'https://maps.app.goo.gl/abc123',
+      });
+      expect((await store.findVenue(plain.venueId))!.mapUrl ?? null).toBeNull();
+      const { ticket, members } = await pendingTicket(3);
+      await store.approveTicket(ticket.ticketId, linked.venueId);
+      const [first] = await store.invitationsForTicket(ticket.ticketId);
+      expect(members.map((m) => m.participantId)).toContain(first!.participantId);
+      expect((await store.getInvitation(first!.invitationId))!.venueMapUrl).toBe(
+        'https://maps.app.goo.gl/abc123',
+      );
+    });
   });
 
   describe('approveTicket', () => {
@@ -157,6 +180,7 @@ export function meetingsStoreBehaviour(makeWorld: () => MeetingsWorld | Promise<
         updatedAt: null,
         removed: false,
         cancelled: false,
+        venueMapUrl: null,
       });
       expect(JSON.stringify(view)).not.toContain(members[1]!.participantId);
       expect(await store.getInvitation('missing')).toBeNull();

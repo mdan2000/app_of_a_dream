@@ -8,6 +8,8 @@ export interface Venue {
   address: string;
   hostName: string;
   pricePerPerson: number;
+  /** The place's own map link (https); null or absent keeps the map search link. */
+  mapUrl?: string | null;
 }
 
 export interface VenueLookup {

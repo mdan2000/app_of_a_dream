@@ -2,6 +2,7 @@ import type { EventContext, EventMap } from '@/contracts/events';
 import { SLOTS, type IdentityPort, type Slot } from '@/contracts/identity';
 import type { NotificationsPort } from '@/contracts/notifications';
 import type { Status, StatusProvider } from '@/contracts/status';
+import type { Venue } from '@/contracts/venues';
 import { NotFound, ValidationError } from '@/lib/errors';
 import { publish } from '@/lib/events';
 import { log } from '@/lib/log';
@@ -18,6 +19,8 @@ import type {
   InvitationView,
   MeetingScope,
   MeetingsStore,
+  MyMeeting,
+  MyMeetingState,
   ParticipantInvitation,
   RefusedReason,
   RemoveResult,
@@ -58,6 +61,12 @@ function countAttendance(invitations: ReadonlyArray<{ response: InvitationAnswer
 /** Slots every one of these people has free, in the fixed SLOTS order. */
 function sharedSlotsOf(people: ReadonlyArray<{ freeSlots: Slot[] }>): Slot[] {
   return SLOTS.filter((slot) => people.every((p) => p.freeSlots.includes(slot)));
+}
+
+function myMeetingState(view: InvitationView): MyMeetingState {
+  if (view.cancelled) return 'cancelled';
+  if (view.updated) return 'updated';
+  return view.response === 'yes' ? 'going' : 'invited';
 }
 
 function standing(response: InvitationAnswer, cancelled: boolean): RespondResult {
@@ -256,11 +265,7 @@ export class MeetingsService implements StatusProvider {
    * in parallel and a slow channel is abandoned after `notifyTimeoutMs`, so approving stays well
    * inside the 5 s target of B6 whatever U7 does.
    */
-  private async notify(
-    ticket: StoredTicket,
-    venue: { name: string; address: string; hostName: string },
-    ctx: EventContext,
-  ): Promise<void> {
+  private async notify(ticket: StoredTicket, venue: Venue, ctx: EventContext): Promise<void> {
     const invitations = await this.deps.store.invitationsForTicket(ticket.ticketId);
     const timeoutMs = this.deps.notifyTimeoutMs ?? NOTIFY_TIMEOUT_MS;
     await Promise.all(
@@ -283,6 +288,12 @@ export class MeetingsService implements StatusProvider {
               venueName: venue.name,
               address: venue.address,
               hostName: venue.hostName,
+              mapUrl: mapUrl({
+                venueName: venue.name,
+                address: venue.address,
+                city: ticket.city,
+                venueMapUrl: venue.mapUrl,
+              }),
             },
           });
           const timeout = new Promise<never>((_, reject) => {
@@ -310,6 +321,35 @@ export class MeetingsService implements StatusProvider {
       started: meetingPhase(invitation.slotDateTime, this.now()) !== 'upcoming',
       updated: !invitation.cancelled && changedSinceAnswer(invitation),
     };
+  }
+
+  /**
+   * My-meetings plan step 3 (S5 "My meetings"): the person's own upcoming and current meetings,
+   * newest invitation first. A meeting they left (or were removed from) or that is over is not
+   * listed; a cancelled one is, so they see it fell through. Approve and "I'll be there" keep
+   * the live ones to at most 3 (step 6 limits).
+   */
+  async myMeetings(participantId: string): Promise<MyMeeting[]> {
+    const now = this.now();
+    const mine = (await this.deps.store.invitationsOf(participantId))
+      .filter((i) => i.response !== 'no' && meetingPhase(i.slotDateTime, now) !== 'past')
+      .reverse();
+    const views = await Promise.all(mine.map((i) => this.getInvitation(i.invitationId)));
+    return views
+      .filter((v) => !v.removed && v.response !== 'no')
+      .map((v) => ({
+        invitationId: v.invitationId,
+        slotDateTime: v.slotDateTime,
+        venueName: v.venueName,
+        address: v.address,
+        city: v.city,
+        mapUrl: v.mapUrl,
+        pricePerPerson: v.pricePerPerson,
+        reason: v.reason,
+        response: v.response,
+        state: myMeetingState(v),
+        started: v.started,
+      }));
   }
 
   /** "Add to calendar": the invitation as an .ics file (the caller checks ownership). */

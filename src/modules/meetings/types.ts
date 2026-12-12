@@ -88,6 +88,8 @@ export interface StoredInvitation {
   removed: boolean;
   /** The meeting was cancelled (fewer than 3 attending, or by the approver). */
   cancelled: boolean;
+  /** The venue's own place link (venue.map_url), null when it has none (my-meetings step 1). */
+  venueMapUrl: string | null;
 }
 
 /**
@@ -97,12 +99,33 @@ export interface StoredInvitation {
 export interface InvitationView extends StoredInvitation {
   /** Always MEETING_DURATION_MIN (2 hours). */
   durationMin: number;
-  /** Google Maps search for the venue. */
+  /** The venue's place link, or a Google Maps search for it (my-meetings plan step 2). */
   mapUrl: string;
   /** The meeting has started: answers can no longer change (meetings plan step 2). */
   started: boolean;
   /** The venue or time changed after the person's last answer (S5 "Meeting updated"). */
   updated: boolean;
+}
+
+/** S5 "My meetings" card state (my-meetings plan step 3). */
+export type MyMeetingState = 'invited' | 'going' | 'cancelled' | 'updated';
+
+/** One row of GET /api/me/meetings: the person's own upcoming or current meeting. */
+export interface MyMeeting {
+  invitationId: string;
+  slotDateTime: string;
+  venueName: string;
+  address: string;
+  city: City;
+  /** The venue's place link, or a map search for it. */
+  mapUrl: string;
+  pricePerPerson: number;
+  reason: string;
+  /** The person's standing answer (never "no": a meeting they left is not listed). */
+  response: InvitationAnswer | null;
+  state: MyMeetingState;
+  /** The meeting has started: answers can no longer change. */
+  started: boolean;
 }
 
 /** One of a person's invitations, for the S5 status (oldest first). */

@@ -48,6 +48,8 @@ const invitationShape = {
       venueName: z.string(),
       address: z.string(),
       hostName: z.string(),
+      /** The place's map link (additive). */
+      mapUrl: z.string().optional(),
     }),
   ),
 };

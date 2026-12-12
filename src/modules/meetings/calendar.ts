@@ -1,7 +1,27 @@
 /** S6 extras (meetings plan step 1): a map link and an .ics file for "Add to calendar". */
 import { MEETING_DURATION_MS } from '@/lib/meeting-time';
 
-export function mapUrl(place: { venueName: string; address: string; city: string }): string {
+/** An absolute https URL; anything else (another scheme, a relative path, junk) is not a link. */
+export function isHttpsUrl(value: string | null | undefined): value is string {
+  if (!value) return false;
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * My-meetings plan step 2: the venue's own place link when it has a usable one, otherwise a
+ * Google Maps search for the venue name, address and city.
+ */
+export function mapUrl(place: {
+  venueName: string;
+  address: string;
+  city: string;
+  venueMapUrl?: string | null;
+}): string {
+  if (isHttpsUrl(place.venueMapUrl)) return place.venueMapUrl;
   const query = `${place.venueName}, ${place.address}, ${place.city}`;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
@@ -32,6 +52,8 @@ export interface CalendarInvitation {
   hostName: string;
   reason: string;
   cancelled: boolean;
+  /** The place link (my-meetings plan step 2), written as the event's URL. */
+  mapUrl?: string;
 }
 
 /** One 2-hour VEVENT at the venue; `now` is the DTSTAMP. */
@@ -52,6 +74,8 @@ export function invitationIcs(invitation: CalendarInvitation, now: Date): string
     `LOCATION:${text(`${invitation.venueName}, ${invitation.address}, ${invitation.city}`)}`,
     `DESCRIPTION:${text(`Host: ${invitation.hostName}\n${invitation.reason}`)}`,
     `STATUS:${invitation.cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
+    // A URI value, not TEXT: nothing is escaped, but a line break could start a new property.
+    ...(invitation.mapUrl ? [`URL:${invitation.mapUrl.replace(/[\r\n]/g, '')}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
   ];

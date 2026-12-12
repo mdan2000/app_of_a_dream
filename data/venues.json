@@ -1,0 +1,162 @@
+[
+  {
+    "city": "Madrid",
+    "name": "CentroCentro (Palacio de Cibeles)",
+    "address": "Plaza de Cibeles, 1, 28014 Madrid",
+    "hostName": "Lucía",
+    "pricePerPerson": 0,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=CentroCentro%20%28Palacio%20de%20Cibeles%29%2C%20Plaza%20de%20Cibeles%2C%201%2C%2028014%20Madrid",
+    "source": "https://www.timeout.es/madrid/es/museos-y-lugares-de-interes/centrocentro",
+    "notes": "Free entry to the building (rooftop viewpoint is paid, 3 EUR). Tue-Sun 10:00-20:00 per Time Out; public seating/reading areas inside the Palacio de Cibeles cultural centre. Price 0 verified."
+  },
+  {
+    "city": "Madrid",
+    "name": "Toma Café",
+    "address": "Calle de la Palma, 49, 28004 Madrid",
+    "hostName": "Pablo",
+    "pricePerPerson": 5,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Toma%20Caf%C3%A9%2C%20Calle%20de%20la%20Palma%2C%2049%2C%2028004%20Madrid",
+    "source": "https://www.timeout.es/madrid/es/restaurantes/toma-cafe",
+    "notes": "Specialty coffee in Malasaña, open daily (about 08:00-20:00, hours vary by source). Price is an estimate: coffee + pastry about 5 EUR. Small venue, best for groups of 3-6."
+  },
+  {
+    "city": "Madrid",
+    "name": "La Bicicleta Café",
+    "address": "Plaza de San Ildefonso, 9, 28004 Madrid",
+    "hostName": "Marta",
+    "pricePerPerson": 10,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=La%20Bicicleta%20Caf%C3%A9%2C%20Plaza%20de%20San%20Ildefonso%2C%209%2C%2028004%20Madrid",
+    "source": "https://www.esmadrid.com/noche/bicicleta-cafe",
+    "notes": "Café-bar with workspace in Malasaña, open daily from 10:00 to late per esmadrid. Price is an estimate: drink + snack about 10 EUR."
+  },
+  {
+    "city": "Madrid",
+    "name": "Café Gijón",
+    "address": "Paseo de Recoletos, 21, 28004 Madrid",
+    "hostName": "Javier",
+    "pricePerPerson": 20,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Caf%C3%A9%20Gij%C3%B3n%2C%20Paseo%20de%20Recoletos%2C%2021%2C%2028004%20Madrid",
+    "source": "https://www.timeout.com/madrid/bars-and-pubs/cafe-gijon",
+    "notes": "Historic literary café (1888), open daily 07:30-01:30 per Time Out. Price is an estimate for coffee/drinks plus a light bite (full meals 40-50 EUR). Some tourism pages give postcode 28001; 28004 per Time Out and esmadrid restaurants guide."
+  },
+  {
+    "city": "Barcelona",
+    "name": "Biblioteca Jaume Fuster",
+    "address": "Plaça de Lesseps, 20-22, 08023 Barcelona",
+    "hostName": "Núria",
+    "pricePerPerson": 0,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Biblioteca%20Jaume%20Fuster%2C%20Pla%C3%A7a%20de%20Lesseps%2C%2020-22%2C%2008023%20Barcelona",
+    "source": "https://ajuntament.barcelona.cat/biblioteques/en/bibjaumefuster",
+    "notes": "Free municipal library (Gràcia), large modern building with open public areas and terrace; Mon-Fri approx. 09:30-20:30 (check Saturday hours). Price 0 verified (public library)."
+  },
+  {
+    "city": "Barcelona",
+    "name": "Bar Marsella",
+    "address": "Carrer de Sant Pau, 65, 08001 Barcelona",
+    "hostName": "Jordi",
+    "pricePerPerson": 5,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Bar%20Marsella%2C%20Carrer%20de%20Sant%20Pau%2C%2065%2C%2008001%20Barcelona",
+    "source": "https://www.timeout.com/barcelona/bars-and-pubs/bar-marsella",
+    "notes": "Historic absinthe bar in El Raval (since 1820), still listed as open in 2026 guides; opens in the evening only (approx. 22:00-02:30, hours vary). Price is an estimate: one drink about 5 EUR. Replaced Satan's Coffee Corner, whose current status was unclear."
+  },
+  {
+    "city": "Barcelona",
+    "name": "Federal Café",
+    "address": "Carrer del Parlament, 39, 08015 Barcelona",
+    "hostName": "Laura",
+    "pricePerPerson": 10,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Federal%20Caf%C3%A9%2C%20Carrer%20del%20Parlament%2C%2039%2C%2008015%20Barcelona",
+    "source": "https://www.timeout.com/barcelona/restaurants/federal-cafe",
+    "notes": "Brunch café in Sant Antoni, corner Parlament/Comte Borrell; open daily (hours vary by source). No reservations. Price is an estimate: coffee + brunch dish about 10-15 EUR."
+  },
+  {
+    "city": "Barcelona",
+    "name": "Els Quatre Gats",
+    "address": "Carrer de Montsió, 3 bis, 08002 Barcelona",
+    "hostName": "Marc",
+    "pricePerPerson": 20,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Els%20Quatre%20Gats%2C%20Carrer%20de%20Montsi%C3%B3%2C%203%20bis%2C%2008002%20Barcelona",
+    "source": "https://www.timeout.com/barcelona/restaurants/els-4-gats",
+    "notes": "Historic Modernista café-restaurant (Picasso era), open daily ~10:00-01:00 per Salir. Price is an estimate for the café area (drinks + tapas about 20 EUR); a full restaurant meal is 30-50 EUR."
+  },
+  {
+    "city": "Valencia",
+    "name": "Centre del Carme Cultura Contemporània (CCCC)",
+    "address": "Carrer del Museu, 2, 46003 València",
+    "hostName": "Carmen",
+    "pricePerPerson": 0,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Centre%20del%20Carme%20Cultura%20Contempor%C3%A0nia%20%28CCCC%29%2C%20Carrer%20del%20Museu%2C%202%2C%2046003%20Val%C3%A8ncia",
+    "source": "https://www.valencia.es/es/-/infociudad-centro-del-carmen",
+    "notes": "Free entry (official Ajuntament Infociudad listing). Former convent with cloisters in Barrio del Carmen; Tue-Sun approx. 11:00-21:00 (hours vary by source). Price 0 verified."
+  },
+  {
+    "city": "Valencia",
+    "name": "Horchatería Santa Catalina",
+    "address": "Plaça de Santa Caterina, 6, 46001 València",
+    "hostName": "Vicente",
+    "pricePerPerson": 5,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Horchater%C3%ADa%20Santa%20Catalina%2C%20Pla%C3%A7a%20de%20Santa%20Caterina%2C%206%2C%2046001%20Val%C3%A8ncia",
+    "source": "https://www.timeout.com/es/valencia/bares-y-pubs/horchateria-santa-catalina",
+    "notes": "Historic horchatería opposite Santa Catalina church, open daily ~08:15-21:30. Price is an estimate: horchata + fartons about 5 EUR."
+  },
+  {
+    "city": "Valencia",
+    "name": "Café de las Horas",
+    "address": "Carrer del Comte d'Almodóvar, 1, 46003 València",
+    "hostName": "Elena",
+    "pricePerPerson": 10,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Caf%C3%A9%20de%20las%20Horas%2C%20Carrer%20del%20Comte%20d%27Almod%C3%B3var%2C%201%2C%2046003%20Val%C3%A8ncia&query_place_id=ChIJuZ71xlJPYA0R457gKjvJmLE",
+    "source": "https://www.valenciabonita.es/2016/03/30/el-cafe-de-las-horas/",
+    "notes": "Baroque-style literary café near Plaza de la Virgen, open since 1994. Price is an estimate: coffee/cake or one drink about 10 EUR (Agua de Valencia costs more). place_id taken from Airbnb's Google-backed place page (airbnb.com/things-to-do/places/t-g-ChIJuZ71xlJPYA0R457gKjvJmLE), which shows Cafe de las Horas, Valencia."
+  },
+  {
+    "city": "Valencia",
+    "name": "Ubik Café",
+    "address": "Carrer del Literat Azorín, 13, 46004 València",
+    "hostName": "Andrea",
+    "pricePerPerson": 20,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Ubik%20Caf%C3%A9%2C%20Carrer%20del%20Literat%20Azor%C3%ADn%2C%2013%2C%2046004%20Val%C3%A8ncia",
+    "source": "https://lovevalencia.com/en/lugares/ubik-cafe",
+    "notes": "Bookshop-café-bar in Russafa, open daily from 12:00 (Mon-Tue from 17:00) to 01:00/02:00. Price is an estimate: drinks + food about 15-20 EUR. Postcode uncertain (sources give 46003 or 46004)."
+  },
+  {
+    "city": "Sevilla",
+    "name": "Biblioteca Pública Infanta Elena",
+    "address": "Avenida de María Luisa, 8, 41013 Sevilla",
+    "hostName": "Rocío",
+    "pricePerPerson": 0,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Biblioteca%20P%C3%BAblica%20Infanta%20Elena%2C%20Avenida%20de%20Mar%C3%ADa%20Luisa%2C%208%2C%2041013%20Sevilla",
+    "source": "https://en.wikipedia.org/wiki/Seville_Public_Library",
+    "notes": "Free state public library next to Parque de María Luisa, run by the Junta de Andalucía; active 2026 programme PDFs on juntadeandalucia.es. Opening hours not confirmed online. Price 0 verified (public library)."
+  },
+  {
+    "city": "Sevilla",
+    "name": "Confitería La Campana",
+    "address": "Calle Sierpes, 1, 41004 Sevilla",
+    "hostName": "Manuel",
+    "pricePerPerson": 5,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Confiter%C3%ADa%20La%20Campana%2C%20Calle%20Sierpes%2C%201%2C%2041004%20Sevilla",
+    "source": "https://www.timeout.com/es/sevilla/tiendas/confiteria-la-campana",
+    "notes": "Historic pastry shop and café (since 1885), open daily 08:00-22:00 per Time Out. Price is an estimate: coffee + pastry about 5 EUR. Some sources give Sierpes 1-3."
+  },
+  {
+    "city": "Sevilla",
+    "name": "Café de la Prensa",
+    "address": "Calle Betis, 8, 41010 Sevilla",
+    "hostName": "Carlos",
+    "pricePerPerson": 10,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Caf%C3%A9%20de%20la%20Prensa%2C%20Calle%20Betis%2C%208%2C%2041010%20Sevilla",
+    "source": "https://www.andalucia.org/en/sevilla-leisure-and-fun-nightlife-cafe-de-la-prensa",
+    "notes": "Riverside café-bar in Triana listed by the official Andalucía tourism site. Price is an estimate: a couple of drinks/coffee about 10 EUR. Current hours not confirmed online."
+  },
+  {
+    "city": "Sevilla",
+    "name": "El Rinconcillo",
+    "address": "Calle Gerona, 40, 41003 Sevilla",
+    "hostName": "Antonio",
+    "pricePerPerson": 20,
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=El%20Rinconcillo%2C%20Calle%20Gerona%2C%2040%2C%2041003%20Sevilla",
+    "source": "https://www.timeout.com/es/sevilla/bares-y-pubs/el-rinconcillo",
+    "notes": "Seville's oldest bar (1670), tapas bar with a sit-down area; official site lists 2025-2026 menus. Price is an estimate for tapas + drinks about 20 EUR; set group menus are 36-45 EUR."
+  }
+]

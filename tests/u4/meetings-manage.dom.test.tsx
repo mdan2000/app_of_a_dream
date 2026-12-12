@@ -31,6 +31,7 @@ const invitation: InvitationView = {
   updated: false,
   durationMin: 120,
   mapUrl: 'https://www.google.com/maps/search/?api=1&query=Biblioteca',
+  venueMapUrl: null,
 };
 
 function mount(view: Partial<InvitationView> = {}, lang: 'en' | 'es' = 'en') {

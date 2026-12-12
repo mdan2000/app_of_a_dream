@@ -74,6 +74,7 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
   // S5 waiting
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.getByTestId('status-card')).toContainText("We're finding your group.");
+  await expect(page.getByTestId('my-meetings-empty')).toBeVisible();
 
   await expect(page.getByText('branding', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit How I can help' }).click();
@@ -103,6 +104,15 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
   await expect(page.getByTestId('status-card')).toContainText("You're invited!", {
     timeout: 15_000,
   });
+  // My-meetings plan step 3: the meeting is listed on S5 with its place link and answers.
+  await page.reload();
+  const mine = page.getByTestId('my-meeting').first();
+  await expect(mine.getByTestId('my-meeting-state')).toHaveText('Invited');
+  await expect(mine.getByTestId('my-meeting-where')).toContainText('Madrid');
+  await expect(mine.getByTestId('my-meeting-map')).toHaveAttribute('href', /^https:\/\//);
+  await expect(mine.getByTestId('my-meeting-accept')).toBeVisible();
+  await expect(mine.getByTestId('my-meeting-decline')).toBeVisible();
+  await expect(mine.getByTestId('my-meeting-details')).toHaveAttribute('href', /^\/invitation\//);
   await page.getByTestId('status-invitation-link').click();
   await expect(page).toHaveURL(/\/invitation\//);
   await expect(page.getByTestId('invitation-when')).not.toBeEmpty();
@@ -153,6 +163,10 @@ test('skeleton journey: sign in -> profile -> round -> approve -> invitation', a
   await expect(page.getByTestId('status-card')).toContainText('was cancelled', {
     timeout: 15_000,
   });
+  await expect(page.getByTestId('my-meeting').first().getByTestId('my-meeting-state')).toHaveText(
+    'Cancelled',
+  );
+  await expect(page.getByTestId('my-meeting-accept')).toHaveCount(0);
 });
 
 test('S3 Spanish short answers, invalid budget, other city and restored conversation', async ({

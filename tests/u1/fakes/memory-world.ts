@@ -222,6 +222,7 @@ export class MemoryWorld extends MemoryIdentityRepository implements MeetingsSto
       updatedAt: invitation.updatedAt?.toISOString() ?? null,
       removed: invitation.removedAt !== undefined,
       cancelled: ticket.status === 'cancelled',
+      venueMapUrl: venue.mapUrl ?? null,
     };
   }
 
