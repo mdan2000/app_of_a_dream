@@ -6,6 +6,8 @@ import { LANG_COOKIE, parseLang } from '@/lib/i18n';
 import { log } from '@/lib/log';
 import { chatService, ChatModelError } from '@/modules/profile-agent/chat';
 import { PHRASES } from '@/modules/profile-agent/chat/phrases';
+import { demoMode } from '@/modules/demo/config';
+import { completeWithEstimates } from '@/modules/demo/complete';
 
 export const runtime = 'nodejs';
 // 60 s: a turn that completes the profile may start a matching round after the response.
@@ -27,7 +29,20 @@ export const POST = withRequest(async (ctx) => {
   const { text } = await parseBody(ctx.request, bodySchema);
   const lang = langOf(ctx.request);
   try {
-    const result = await chatService().handleMessage({ participantId, text, lang });
+    let result = await chatService().handleMessage({ participantId, text, lang });
+    // Demo mode: never ask the person (or their agent) more; DEGE estimates the rest.
+    if (demoMode() && !result.complete) {
+      await completeWithEstimates(participantId);
+      result = {
+        ...result,
+        reply:
+          lang === 'es'
+            ? 'Gracias, con esto basta: DEGE ha estimado el resto de tu perfil. Ya está todo listo; DEGE te escribirá cuando encuentre tu grupo.'
+            : "Thanks, that's enough: DEGE estimated the rest of your profile. You're all set; DEGE will write when it finds your group.",
+        progress: { done: 5, of: 5 },
+        complete: true,
+      };
+    }
     await saveTurn(participantId, text, result);
     return json(result);
   } catch (error) {

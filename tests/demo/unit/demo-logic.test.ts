@@ -188,3 +188,49 @@ describe('email setup check', () => {
     expect(emailSetup({ BREVO_API_KEY: 'k' })).toEqual({ configured: false, sender: null });
   });
 });
+
+describe('demo profile estimates', () => {
+  const base = {
+    participantId: 'p1',
+    name: 'Danil',
+    email: 'd@example.test',
+    city: null,
+    interestsGoals: 'AI and chess',
+    helpWith: null,
+    comfortLevel: null,
+    preferredGroupSize: null,
+    freeSlots: [],
+    budgetMax: null,
+    invitationChannel: 'email',
+    profileSource: 'chat',
+    profileStatus: 'incomplete',
+    pausedAt: null,
+  } as unknown as import('@/contracts/identity').Participant;
+
+  it('fills every missing part, with a 20 EUR budget and Madrid when the city is unknown', async () => {
+    const { demoCompletion, DEMO_DEFAULT_BUDGET } = await import('@/modules/demo/complete');
+    const patch = demoCompletion(base)!;
+    expect(patch.city).toBe('Madrid');
+    expect(patch.budgetMax).toBe(DEMO_DEFAULT_BUDGET);
+    expect(patch.comfortLevel).toBe(3);
+    expect(patch.preferredGroupSize).toBe('medium');
+    expect(patch.freeSlots).toHaveLength(6);
+    expect(patch.interestsGoals).toBeUndefined();
+  });
+
+  it('keeps what the agent said and leaves a complete profile alone', async () => {
+    const { demoCompletion } = await import('@/modules/demo/complete');
+    const partial = demoCompletion({ ...base, city: 'Sevilla', budgetMax: 5 })!;
+    expect(partial.city).toBeUndefined();
+    expect(partial.budgetMax).toBeUndefined();
+    const full = {
+      ...base,
+      city: 'Sevilla',
+      comfortLevel: 4,
+      preferredGroupSize: 'small',
+      freeSlots: ['weekday-evening'],
+      budgetMax: 10,
+    } as typeof base;
+    expect(demoCompletion(full)).toBeNull();
+  });
+});
