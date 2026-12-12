@@ -372,7 +372,7 @@ describe('S5 status card follows the meeting (polling)', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(STATUS_POLL_MS + 100);
       });
-      expect(card().textContent).toBe('¡Estás invitado/a! Ver tu encuentro ->');
+      expect(card().textContent).toBe('¡Estás invitado/a! Ver tu encuentro →');
       expect(screen.getByTestId('status-invitation-link').getAttribute('href')).toBe(
         '/invitation/i1',
       );

@@ -9,7 +9,7 @@ export const en = {
   'signIn.password': 'Password',
   'signIn.continue': 'Continue',
   'signIn.loading': 'Signing in...',
-  'signIn.approverLink': 'I approve meetings ->',
+  'signIn.approverLink': 'I approve meetings →',
   'signIn.participantLink': 'I want to meet people',
   'signIn.approverSubmit': 'Sign in as approver',
   'signIn.approverRefused': 'Not an approver account',
@@ -75,9 +75,9 @@ export const en = {
   'status.waiting': "We're finding your group.",
   'status.not_this_round': "Not this round. We'll try again in the next one.",
   'status.out_of_area': 'The demo runs in Madrid, Barcelona, Valencia and Sevilla for now.',
-  'status.invited': "You're invited! See your meeting ->",
+  'status.invited': "You're invited! See your meeting →",
   'status.cancelled': "Your meeting was cancelled. We'll find you another group.",
-  'status.updated': 'Your meeting was updated. See the new details ->',
+  'status.updated': 'Your meeting was updated. See the new details →',
   'me.profileTitle': 'What we learned about you',
   'me.estimated': 'estimated',
   'me.channelTitle': 'How should we invite you?',
@@ -198,6 +198,22 @@ export const en = {
   'meetings.state.going': "You're going",
   'meetings.state.updated': 'Updated',
   'meetings.state.cancelled': 'Cancelled',
+  'landing.cities': 'Madrid · Barcelona · Valencia · Sevilla',
+  'landing.formTitle': 'Join in a minute',
+  'landing.formNote': 'No password. Just your name and email.',
+  'landing.approverTitle': 'Approver sign-in',
+  'landing.how': 'How it works',
+  'landing.step1Title': 'Tell us about you',
+  'landing.step1':
+    'A two-minute chat with our agent, or let your own agent (Muse or Dots) answer for you.',
+  'landing.step2Title': 'We find your group',
+  'landing.step2':
+    'We match a small group of people in your city who share your interests and free time.',
+  'landing.step3Title': 'Meet in a real place',
+  'landing.step3': 'A café or bar near you, a host who welcomes you, and two hours together.',
+  'connect.ourAgentHint': 'A short chat: five quick questions, about two minutes.',
+  'connect.recommended': 'Recommended',
+  'meetings.subtitle': 'Up to 3 upcoming meetings at a time, never at the same hour.',
 } as const;
 
 export type MessageKey = keyof typeof en;

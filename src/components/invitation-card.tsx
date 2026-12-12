@@ -5,10 +5,21 @@
  * matched you; "I'll be there" / "Can't go", and until the meeting starts the answer can change
  * ("Cancel my place" asks first). Never shows the other members.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  EuroIcon,
+  ExternalIcon,
+  PinIcon,
+  SparklesIcon,
+  UserIcon,
+} from '@/components/ui/icons';
+import { DateTile, PILL_LINK } from '@/slots/me/my-meetings';
 import type { MessageKey } from '@/lib/i18n';
 import type {
   InvitationAnswer,
@@ -98,7 +109,11 @@ export function InvitationCard({ invitation }: { invitation: InvitationView }) {
 
   if (invitation.removed || refusal === 'removed') {
     return (
-      <p role="status" aria-live="polite" className="mt-4">
+      <p
+        role="status"
+        aria-live="polite"
+        className="mt-4 rounded-2xl bg-muted px-5 py-4 font-medium"
+      >
         {t('invitation.removed')}
       </p>
     );
@@ -106,8 +121,10 @@ export function InvitationCard({ invitation }: { invitation: InvitationView }) {
 
   if (phase === 'declined') {
     return (
-      <div className="mt-4 space-y-3" aria-live="polite">
-        <p role="status">{t('invitation.declined')}</p>
+      <div className="mt-4 space-y-4" aria-live="polite">
+        <p role="status" className="rounded-2xl bg-muted px-5 py-4 font-medium">
+          {t('invitation.declined')}
+        </p>
         {!cancelled && !started && (
           <Button
             data-testid="invitation-rejoin"
@@ -130,71 +147,100 @@ export function InvitationCard({ invitation }: { invitation: InvitationView }) {
     timeZone: 'Europe/Madrid',
   }).format(new Date(invitation.slotDateTime));
 
+  const date = new Date(invitation.slotDateTime);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(lang === 'es' ? 'es-ES' : 'en-GB', {
+      ...options,
+      timeZone: 'Europe/Madrid',
+    }).format(date);
+
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t('invitation.title')}</h1>
+      <div className="flex items-center gap-4">
+        <DateTile
+          weekday={part({ weekday: 'short' })}
+          day={part({ day: 'numeric' })}
+          month={part({ month: 'short' })}
+          muted={phase === 'cancelled'}
+        />
+        <div className="min-w-0">
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('invitation.title')}</h1>
+          <p className="mt-1 text-sm font-medium text-muted-foreground">
+            {invitation.venueName} · {invitation.city}
+          </p>
+        </div>
+      </div>
       {updated && phase !== 'cancelled' && (
-        <p role="status" data-testid="invitation-updated" className="mt-2 font-medium">
+        <p
+          role="status"
+          data-testid="invitation-updated"
+          className="mt-4 rounded-xl bg-warning-soft px-4 py-3 text-sm font-semibold text-warning"
+        >
           {t('invitation.updated')}
         </p>
       )}
-      <Card className="mt-4 space-y-3">
-        <div>
-          <h2 className="text-sm text-muted-foreground">{t('invitation.when')}</h2>
-          <p data-testid="invitation-when">{when}</p>
-        </div>
-        <div>
-          <h2 className="text-sm text-muted-foreground">{t('invitation.where')}</h2>
+      <Card className="mt-6 divide-y divide-border p-0">
+        <Detail icon={<CalendarIcon />} label={t('invitation.when')}>
+          <p data-testid="invitation-when" className="font-semibold">
+            {when}
+          </p>
+        </Detail>
+        <Detail icon={<PinIcon />} label={t('invitation.where')}>
           <p data-testid="invitation-where">
             {invitation.venueName}, {invitation.address} ({invitation.city})
           </p>
-        </div>
-        <div>
-          <h2 className="text-sm text-muted-foreground">{t('invitation.host')}</h2>
+        </Detail>
+        <Detail icon={<UserIcon />} label={t('invitation.host')}>
           <p data-testid="invitation-host">{invitation.hostName}</p>
-        </div>
-        <div>
-          <h2 className="text-sm text-muted-foreground">{t('invitation.why')}</h2>
-          <p data-testid="invitation-reason">{invitation.reason}</p>
-        </div>
-        <div className="flex flex-wrap gap-6">
-          <div>
-            <h2 className="text-sm text-muted-foreground">{t('invitation.price')}</h2>
+        </Detail>
+        <Detail icon={<SparklesIcon />} label={t('invitation.why')}>
+          <p data-testid="invitation-reason" className="leading-relaxed">
+            {invitation.reason}
+          </p>
+        </Detail>
+        <div className="grid grid-cols-2 divide-x divide-border">
+          <Detail icon={<EuroIcon />} label={t('invitation.price')}>
             <p data-testid="invitation-price">
               {invitation.pricePerPerson === 0
                 ? t('invitation.free')
                 : t('invitation.pricePerPerson', { price: invitation.pricePerPerson })}
             </p>
-          </div>
-          <div>
-            <h2 className="text-sm text-muted-foreground">{t('invitation.length')}</h2>
+          </Detail>
+          <Detail icon={<ClockIcon />} label={t('invitation.length')}>
             <p data-testid="invitation-duration">
               {t('invitation.hours', { hours: invitation.durationMin / 60 })}
             </p>
-          </div>
+          </Detail>
         </div>
-        <div className="flex flex-wrap gap-4 text-sm">
+        <div className="flex flex-wrap gap-2 p-4 text-sm">
           <a
             href={invitation.mapUrl}
             target="_blank"
             rel="noopener noreferrer"
             data-testid="invitation-map"
-            className="underline"
+            className={PILL_LINK}
           >
+            <PinIcon className="size-4" />
             {t('invitation.map')}
+            <ExternalIcon className="size-3.5" />
           </a>
           <a
             href={`/api/invitations/${encodeURIComponent(invitation.invitationId)}/calendar.ics`}
             data-testid="invitation-calendar"
-            className="underline"
+            className={PILL_LINK}
           >
+            <CalendarIcon className="size-4" />
             {t('invitation.calendar')}
           </a>
         </div>
       </Card>
 
       {phase === 'cancelled' ? (
-        <p role="status" aria-live="polite" className="mt-4">
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-4 rounded-2xl bg-destructive-soft px-5 py-4 font-semibold text-destructive"
+        >
           {t('invitation.cancelled')}
         </p>
       ) : started ? (
@@ -208,10 +254,19 @@ export function InvitationCard({ invitation }: { invitation: InvitationView }) {
         </div>
       ) : phase === 'accepted' ? (
         <div className="mt-4 space-y-3" aria-live="polite">
-          <p data-testid="invitation-going" className="font-semibold">
-            {t('invitation.going')}
-          </p>
-          <p role="status">{t('invitation.accepted')}</p>
+          <div className="flex items-center gap-3 rounded-2xl bg-success-soft px-5 py-4 text-success">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-success text-white">
+              <CheckIcon className="size-5" />
+            </span>
+            <div>
+              <p data-testid="invitation-going" className="font-bold">
+                {t('invitation.going')}
+              </p>
+              <p role="status" className="text-sm">
+                {t('invitation.accepted')}
+              </p>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
             {updated && (
               <Button
@@ -247,13 +302,15 @@ export function InvitationCard({ invitation }: { invitation: InvitationView }) {
           {alerts}
         </div>
       ) : (
-        <div className="mt-4 space-y-3" aria-live="polite">
-          <div className="flex flex-wrap gap-2">
+        <div className="mt-6 space-y-3" aria-live="polite">
+          <div className="grid gap-2 sm:grid-cols-2">
             <Button
               data-testid="invitation-accept"
               onClick={() => void answer('yes')}
               disabled={busy}
+              className="h-12 text-base"
             >
+              <CheckIcon className="size-5" />
               {t('invitation.accept')}
             </Button>
             <Button
@@ -261,6 +318,7 @@ export function InvitationCard({ invitation }: { invitation: InvitationView }) {
               data-testid="invitation-decline"
               onClick={() => void answer('no')}
               disabled={busy}
+              className="h-12 text-base"
             >
               {t('invitation.decline')}
             </Button>
@@ -269,5 +327,30 @@ export function InvitationCard({ invitation }: { invitation: InvitationView }) {
         </div>
       )}
     </>
+  );
+}
+
+/** One labelled row of S6's details. */
+function Detail({
+  icon,
+  label,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex gap-3.5 p-4 sm:px-5">
+      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary [&>svg]:size-[18px]">
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <h2 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+          {label}
+        </h2>
+        <div className="mt-0.5">{children}</div>
+      </div>
+    </div>
   );
 }

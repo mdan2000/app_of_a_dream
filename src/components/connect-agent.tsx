@@ -131,7 +131,9 @@ export function ConnectAgent({
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t('agentConnect.title', { agent })}</h1>
+      <h1 className="text-3xl font-extrabold tracking-tight">
+        {t('agentConnect.title', { agent })}
+      </h1>
       {phase === 'loading' && <p className="mt-4">{t('agentConnect.loading')}</p>}
       {phase === 'error' && (
         <div className="mt-4 space-y-3">
@@ -145,10 +147,22 @@ export function ConnectAgent({
       )}
       {link && (phase === 'waiting' || phase === 'connected') && (
         <Card className="mt-6 space-y-4">
-          <ol className="list-decimal space-y-2 pl-5">
-            <li>{t('agentConnect.step1')}</li>
-            <li>{t('agentConnect.step2', { agent })}</li>
-            <li>{t('agentConnect.step3')}</li>
+          <ol className="space-y-3">
+            {[
+              t('agentConnect.step1'),
+              t('agentConnect.step2', { agent }),
+              t('agentConnect.step3'),
+            ].map((step, i) => (
+              <li key={i} className="flex items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
+                >
+                  {i + 1}
+                </span>
+                <span className="pt-0.5">{step}</span>
+              </li>
+            ))}
           </ol>
           <div>
             <Label htmlFor="agent-message">{t('agentConnect.message')}</Label>
@@ -159,10 +173,10 @@ export function ConnectAgent({
               rows={5}
               value={message}
               onFocus={(event) => event.currentTarget.select()}
-              className="mt-1 w-full rounded-md border border-border bg-background p-3 text-sm"
+              className="mt-1.5 w-full rounded-xl border border-border bg-muted p-3 font-mono text-xs leading-relaxed"
             />
             <Button
-              className="mt-2 w-full"
+              className="mt-2 h-12 w-full text-base"
               data-testid="agent-copy-message"
               onClick={() => void copy()}
             >
@@ -171,7 +185,9 @@ export function ConnectAgent({
             <p className="mt-1 text-sm text-muted-foreground">{t('agentConnect.expiry')}</p>
           </div>
           <details className="text-sm">
-            <summary className="cursor-pointer">{t('agentConnect.byHand')}</summary>
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold text-muted-foreground hover:text-foreground">
+              {t('agentConnect.byHand')}
+            </summary>
             <div className="mt-3 space-y-3">
               <p className="text-muted-foreground">{t('agentConnect.byHandHelp', { agent })}</p>
               <div>
@@ -196,7 +212,15 @@ export function ConnectAgent({
               </div>
             </div>
           </details>
-          <p data-testid="agent-link-status" aria-live="polite" className="font-semibold">
+          <p
+            data-testid="agent-link-status"
+            aria-live="polite"
+            className={`rounded-xl px-4 py-3 font-semibold ${
+              phase === 'connected'
+                ? 'bg-success-soft text-success'
+                : 'bg-primary-soft text-primary'
+            }`}
+          >
             {phase === 'connected' ? t('agentConnect.connected') : t('agentConnect.waiting')}
           </p>
           {phase === 'connected' && estimated && (
@@ -209,7 +233,7 @@ export function ConnectAgent({
       <a
         href="/chat"
         data-testid="connect-agent-fallback"
-        className="mt-6 inline-block min-h-11 underline"
+        className="mt-6 inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline"
       >
         {t('agentConnect.fallback')}
       </a>

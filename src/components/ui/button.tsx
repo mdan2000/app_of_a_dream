@@ -4,9 +4,9 @@ import { cn } from '@/lib/utils';
 type Variant = 'default' | 'outline' | 'ghost';
 
 const variants: Record<Variant, string> = {
-  default: 'bg-primary text-primary-foreground hover:opacity-90',
-  outline: 'border border-border bg-background hover:bg-muted',
-  ghost: 'hover:bg-muted',
+  default: 'bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover',
+  outline: 'border border-border bg-card text-foreground hover:border-primary/40 hover:bg-muted',
+  ghost: 'text-foreground hover:bg-muted',
 };
 
 export interface ButtonProps extends React.ComponentProps<'button'> {
@@ -18,7 +18,8 @@ export function Button({ className, variant = 'default', type = 'button', ...pro
     <button
       type={type}
       className={cn(
-        'inline-flex min-h-11 items-center justify-center rounded-md px-4 text-sm font-medium',
+        'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold',
+        'transition-colors active:translate-y-px',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         'disabled:pointer-events-none disabled:opacity-50',
         variants[variant],

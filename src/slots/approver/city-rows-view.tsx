@@ -136,7 +136,7 @@ export function CityRowsView({
 
   return (
     <section aria-labelledby="matching-title" className="mt-6 space-y-3">
-      <h2 id="matching-title" className="text-lg font-semibold">
+      <h2 id="matching-title" className="text-xl font-extrabold tracking-tight">
         {t('matching.title')}
       </h2>
       {loadError && (

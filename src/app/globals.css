@@ -1,36 +1,100 @@
 @import 'tailwindcss';
 
+/*
+ * Connect design tokens: warm paper background, deep teal for actions, coral as the one
+ * accent. Every text pair below keeps at least 4.5:1 contrast (WCAG AA).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #0a0a0a;
-  --muted: #f5f5f5;
-  --muted-foreground: #525252;
-  --border: #e5e5e5;
-  --primary: #171717;
-  --primary-foreground: #fafafa;
+  --background: #faf7f2;
+  --foreground: #1c1917;
+  --card: #ffffff;
+  --muted: #f2ede4;
+  --muted-foreground: #5f574f;
+  --border: #e6dfd3;
+  --primary: #0d5c58;
+  --primary-hover: #0a4a47;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e3f1ee;
+  --accent: #e8603c;
+  --accent-soft: #fde9e2;
+  --accent-foreground: #9a3412;
+  --success: #166534;
+  --success-soft: #dcfce7;
+  --warning: #92400e;
+  --warning-soft: #fef3c7;
   --destructive: #b91c1c;
-  --ring: #2563eb;
+  --destructive-soft: #fee2e2;
+  --ring: #0f766e;
 }
 
 @theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
   --color-ring: var(--ring);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A soft wash of colour behind the top of every page. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 420px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 80% at 15% 0%, rgb(13 92 88 / 0.1), transparent 70%),
+    radial-gradient(50% 70% at 90% 10%, rgb(232 96 60 / 0.1), transparent 70%);
+}
+
+::selection {
+  background: var(--primary-soft);
+}
+
+@keyframes searching {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.searching-dot {
+  animation: searching 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .searching-dot {
+    animation: none;
+    opacity: 0.6;
+  }
 }

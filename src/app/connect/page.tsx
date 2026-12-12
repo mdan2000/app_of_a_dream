@@ -11,7 +11,7 @@ export default async function ConnectPage() {
   return (
     <>
       <PageTitle k="connect.title" />
-      <Text k="connect.note" className="mt-2 text-muted-foreground" />
+      <Text k="connect.note" className="mt-2 text-lg text-muted-foreground" />
       <div className="mt-6 space-y-3">
         <AgentOptions />
         <OurAgentOption />
