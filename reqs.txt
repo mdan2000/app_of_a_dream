@@ -1,0 +1,46 @@
+We need to make a platform for creating people.
+We will make connection to their agents like muse, dots etc for collecting information about that.
+User will connect this agent and it will fill infomration about them.
+From the UX it will be:
+- login
+- connect agent that know information about him.
+- wait till agent will communicate with the agent on our side.
+- after some time user will get invintation to some meetings
+- go to meeting and make new connection
+
+From our side we need to create a system that will collect this information about user and find groups that will have "great connection" after event
+- need to find a way to collect the data that will be helpfull for analys
+- need to create a way to find a groups that are interested in each other
+- need to find a way to not create situations when one user can't match to any groups
+
+
+Next step after finding a group is to create event for them:
+- we have some physical hosts that can provide a place for event and maybe offline organizer
+- we need to find a way to find a best meetings by next parameters:
+- - each personality
+- - personality of the group
+- - satisfaction after meeting by this group of people
+- - their needs in next meetings
+
+so it will be platform that will automatically find group of people that wnat to make connection betwen them and create meeting for their needs for making connection
+
+in MVP it is need to create like ticket for the meeting that will approved manually by human
+
+usuall platforms are organizer-powered: organizers create an event and other people join it
+our platform will user-powered: create an event for create connection between people
+
+
+as aditional feature we will create 3rd party - sponsors. it will close different points:
+- they can provide place
+- they can provide offline human host
+- they can provide some consumables
+
+
+but it shoud be good from UX, usually users have different troubles to participate in events:
+- cost of the event
+- time of the event
+- etc
+
+
+so we need to connect people not only by their interests but and with their ability to communicate at first time and next times
+you can grill me as more as need to create a requirements for this product and then we will implement it

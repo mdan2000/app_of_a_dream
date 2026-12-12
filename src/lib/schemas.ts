@@ -1,0 +1,36 @@
+import { z } from 'zod';
+import { CITY_VALUES, GROUP_SIZES, INVITATION_CHANNELS, SLOTS } from '@/contracts/identity';
+
+/** Boundary schemas (NFR4.6). Business messages (BR1.3) come from Identity's own rules. */
+
+export const participantSignInSchema = z.object({
+  name: z.string({ error: 'Enter your name' }).max(200, 'Enter your name'),
+  email: z.string({ error: 'Enter a valid email, like ana@example.com' }).max(320),
+});
+
+export const approverSignInSchema = z.object({
+  email: z.string().max(320),
+  password: z.string().max(200),
+});
+
+export const profilePatchSchema = z
+  .object({
+    city: z.enum(CITY_VALUES).nullable(),
+    interestsGoals: z.string().trim().max(2000).nullable(),
+    helpWith: z.string().trim().max(1000).nullable(),
+    comfortLevel: z.number().int().min(1).max(5).nullable(),
+    preferredGroupSize: z.enum(GROUP_SIZES).nullable(),
+    freeSlots: z.array(z.enum(SLOTS)).max(SLOTS.length),
+    budgetMax: z.number().int().min(0).max(1000).nullable(),
+    invitationChannel: z.enum(INVITATION_CHANNELS),
+  })
+  .partial()
+  .strict();
+
+export const approveSchema = z.object({ venueId: z.string().min(1).max(100) });
+
+export const agentInvitationSchema = z.object({
+  participantId: z.string().min(1),
+  invitationId: z.string().min(1),
+  content: z.record(z.string(), z.unknown()),
+});

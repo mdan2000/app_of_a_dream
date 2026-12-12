@@ -1,0 +1,28 @@
+{
+  "stage": "nfr-design",
+  "unit": "u1-walking-skeleton",
+  "upstream_ids": ["NFR2.1","NFR7.1","NFR10.4","NFR1.1","NFR4.1","NFR4.2","NFR4.3","NFR4.4","NFR4.5","NFR4.6","NFR4.7","NFR5.1","NFR6.1","NFR3.1","NFR3.2","NFR3.3","NFR10.1","NFR10.2","NFR10.3","NFR10.5","NFR10.6"],
+  "coverage": [
+    { "id": "NFR2.1", "status": "OK", "target": "LlmPort AbortController 20 s timeout, maxDuration 30 s (performance-design.md)" },
+    { "id": "NFR7.1", "status": "OK", "target": "server-rendered screens, minimal client JS (performance-design.md)" },
+    { "id": "NFR10.4", "status": "OK", "target": "pooled URL and demo warm-up script (performance-design.md)" },
+    { "id": "NFR1.1", "status": "N/A", "target": "matching speed owned by u3-matching; stub limited to 5 people" },
+    { "id": "NFR4.1", "status": "OK", "target": "packages/config fail-fast env loading (security-design.md)" },
+    { "id": "NFR4.2", "status": "OK", "target": "git-ignored env files and gitleaks in CI (security-design.md)" },
+    { "id": "NFR4.3", "status": "OK", "target": "bcrypt compare with uniform failure message (security-design.md)" },
+    { "id": "NFR4.4", "status": "OK", "target": "signed HttpOnly SameSite=Lax 12 h cookie plus Origin check (security-design.md)" },
+    { "id": "NFR4.5", "status": "OK", "target": "requireApprover guard first in every approver route (security-design.md)" },
+    { "id": "NFR4.6", "status": "OK", "target": "zod schemas at every route boundary (security-design.md)" },
+    { "id": "NFR4.7", "status": "OK", "target": "constant-time internal token compare (security-design.md)" },
+    { "id": "NFR5.1", "status": "OK", "target": "email masking in packages/log (security-design.md)" },
+    { "id": "NFR6.1", "status": "OK", "target": "LlmPort system/messages separation (security-design.md)" },
+    { "id": "NFR3.1", "status": "OK", "target": "stateless handlers on Vercel (scalability-design.md)" },
+    { "id": "NFR3.2", "status": "OK", "target": "Prisma pooled Neon URL (scalability-design.md)" },
+    { "id": "NFR3.3", "status": "OK", "target": "free-tier limits documented, paid needs go to the team (scalability-design.md)" },
+    { "id": "NFR10.1", "status": "OK", "target": "Vercel and Render auto-deploy from master (reliability-design.md)" },
+    { "id": "NFR10.2", "status": "OK", "target": "post-deploy Playwright smoke incl. approver S7 (reliability-design.md)" },
+    { "id": "NFR10.3", "status": "OK", "target": "promote/rollback previous deploy (reliability-design.md)" },
+    { "id": "NFR10.5", "status": "OK", "target": "typed ServiceUnavailable, fail fast (reliability-design.md)" },
+    { "id": "NFR10.6", "status": "OK", "target": "isolated idempotent event handlers (reliability-design.md)" }
+  ]
+}

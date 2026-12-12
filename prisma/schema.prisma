@@ -1,0 +1,166 @@
+// C1 shared schema, owned by U1. Each unit writes only its own tables.
+// Tables of other units (chat_conversation, agent_link, agent_outbox, matching_round,
+// pool_entry, delivery_record, dataset) are added by their owners' additive migrations.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum City {
+  Madrid
+  Barcelona
+  Valencia
+  Sevilla
+  Other
+}
+
+enum Slot {
+  weekday_morning   @map("weekday-morning")
+  weekday_afternoon @map("weekday-afternoon")
+  weekday_evening   @map("weekday-evening")
+  weekend_morning   @map("weekend-morning")
+  weekend_afternoon @map("weekend-afternoon")
+  weekend_evening   @map("weekend-evening")
+}
+
+enum PreferredGroupSize {
+  small
+  medium
+  large
+}
+
+enum InvitationChannel {
+  app
+  email
+  agent
+}
+
+enum ProfileSource {
+  chat
+  muse
+  dots
+  import
+}
+
+enum ProfileStatus {
+  incomplete
+  complete
+}
+
+enum TicketStatus {
+  pending
+  approved
+}
+
+// U1 — entities.md Participant (FR1.1, FR2.2, FR4.2)
+model Participant {
+  participantId      String              @id @default(cuid()) @map("participant_id")
+  name               String              @db.VarChar(80)
+  email              String              @unique
+  city               City?
+  interestsGoals     String?             @map("interests_goals") @db.VarChar(2000)
+  helpWith           String?             @map("help_with") @db.VarChar(1000)
+  comfortLevel       Int?                @map("comfort_level")
+  preferredGroupSize PreferredGroupSize? @map("preferred_group_size")
+  freeSlots          Slot[]              @default([]) @map("free_slots")
+  budgetMax          Int?                @map("budget_max")
+  invitationChannel  InvitationChannel   @default(app) @map("invitation_channel")
+  profileSource      ProfileSource       @default(chat) @map("profile_source")
+  profileStatus      ProfileStatus       @default(incomplete) @map("profile_status")
+  isSimulated        Boolean             @default(false) @map("is_simulated")
+  datasetTag         String?             @map("dataset_tag")
+  createdAt          DateTime            @default(now()) @map("created_at")
+
+  invitations Invitation[]
+
+  // BR1.10 listEligible(city): complete profiles in one city.
+  @@index([city, profileStatus])
+  @@map("participant")
+}
+
+// U1 — entities.md ApproverAccount (FR1.2)
+model ApproverAccount {
+  email        String @id
+  displayName  String @map("display_name") @db.VarChar(80)
+  passwordHash String @map("password_hash")
+
+  @@map("approver_account")
+}
+
+// U4 (stub columns from C4 Venue) — W3 step 3
+model Venue {
+  venueId        String @id @default(cuid()) @map("venue_id")
+  city           City
+  name           String
+  address        String
+  hostName       String @map("host_name")
+  pricePerPerson Int    @map("price_per_person")
+
+  tickets MeetingTicket[]
+
+  @@map("venue")
+}
+
+// U3 (stub columns from C3 group.formed) — W3 step 2
+model MatchGroup {
+  groupId      String   @id @default(cuid()) @map("group_id")
+  city         City
+  memberIds    String[] @map("member_ids")
+  sharedSlot   Slot     @map("shared_slot")
+  slotDateTime DateTime @map("slot_date_time")
+  budgetCap    Int      @map("budget_cap")
+  reason       String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  tickets MeetingTicket[]
+
+  @@map("match_group")
+}
+
+// U4 (stub columns) — W3 step 3, C8 tickets
+model MeetingTicket {
+  ticketId   String       @id @default(cuid()) @map("ticket_id")
+  groupId    String       @map("group_id")
+  venueId    String?      @map("venue_id")
+  status     TicketStatus @default(pending)
+  createdAt  DateTime     @default(now()) @map("created_at")
+  approvedAt DateTime?    @map("approved_at")
+
+  group       MatchGroup   @relation(fields: [groupId], references: [groupId])
+  venue       Venue?       @relation(fields: [venueId], references: [venueId])
+  invitations Invitation[]
+
+  @@map("meeting_ticket")
+}
+
+// U4 (stub columns) — W3 steps 3-4
+model Invitation {
+  invitationId  String   @id @default(cuid()) @map("invitation_id")
+  ticketId      String   @map("ticket_id")
+  participantId String   @map("participant_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  ticket      MeetingTicket @relation(fields: [ticketId], references: [ticketId])
+  participant Participant   @relation(fields: [participantId], references: [participantId])
+
+  @@unique([ticketId, participantId])
+  @@map("invitation")
+}
+
+// U1 — Claude spend (monitoring-design.md, review Major 2)
+model LlmCall {
+  id           String   @id @default(cuid())
+  model        String
+  inputTokens  Int      @map("input_tokens")
+  outputTokens Int      @map("output_tokens")
+  ms           Int
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("llm_call")
+}

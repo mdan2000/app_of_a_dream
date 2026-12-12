@@ -1,0 +1,16 @@
+aidlc/
+.claude/
+kit_hackathon_networking/
+data/
+.next/
+coverage/
+playwright-report/
+test-results/
+node_modules/
+package-lock.json
+prisma/migrations/
+README.md
+reqs.txt
+.mcp.json
+# written by the gitleaks step in CI
+results.sarif

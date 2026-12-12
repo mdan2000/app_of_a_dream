@@ -1,0 +1,28 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u1-walking-skeleton",
+  "upstream_ids": ["NFR2.1","NFR7.1","NFR10.4","NFR1.1","NFR4.4","NFR4.3","NFR4.5","NFR4.6","NFR4.1","NFR4.2","NFR4.7","NFR5.1","NFR6.1","NFR3.1","NFR3.2","NFR3.3","NFR10.1","NFR10.2","NFR10.3","NFR10.5","NFR10.6"],
+  "coverage": [
+    { "id": "NFR2.1", "status": "OK", "target": "maxDuration 60 s on Claude routes; LLM budget 41 s (infrastructure-specification.md)" },
+    { "id": "NFR7.1", "status": "OK", "target": "Vercel CDN, fra1 region; page-load check in smoke (monitoring-design.md)" },
+    { "id": "NFR10.4", "status": "OK", "target": "MCP inside Vercel (no sleeping service); Neon pooled URL (infrastructure-specification.md)" },
+    { "id": "NFR1.1", "status": "N/A", "target": "matching speed owned by u3-matching; no infrastructure needed in u1" },
+    { "id": "NFR4.4", "status": "N/A", "target": "session design is application code (security-design.md); HTTPS from Vercel" },
+    { "id": "NFR4.3", "status": "N/A", "target": "bcrypt in application code; seed approver from env (infrastructure-specification.md)" },
+    { "id": "NFR4.5", "status": "N/A", "target": "authorization guard is application code; no infrastructure needed" },
+    { "id": "NFR4.6", "status": "N/A", "target": "validation is application code; no infrastructure needed" },
+    { "id": "NFR4.1", "status": "OK", "target": "Vercel env settings and GitHub secrets (infrastructure-specification.md, cicd-pipeline.md)" },
+    { "id": "NFR4.2", "status": "OK", "target": "gitleaks step in ci.yml (cicd-pipeline.md)" },
+    { "id": "NFR4.7", "status": "OK", "target": "INTERNAL_TOKEN in Vercel env (infrastructure-specification.md)" },
+    { "id": "NFR5.1", "status": "N/A", "target": "masking in packages/log; logs stay in Vercel (monitoring-design.md)" },
+    { "id": "NFR6.1", "status": "N/A", "target": "prompt separation is application code; no infrastructure needed" },
+    { "id": "NFR3.1", "status": "OK", "target": "Vercel serverless functions scale with load (infrastructure-specification.md)" },
+    { "id": "NFR3.2", "status": "OK", "target": "Neon pooled DATABASE_URL, direct URL for migrations (infrastructure-specification.md)" },
+    { "id": "NFR3.3", "status": "OK", "target": "all free tiers; Anthropic the only paid item (infrastructure-specification.md)" },
+    { "id": "NFR10.1", "status": "OK", "target": "Vercel Git integration deploys master (cicd-pipeline.md)" },
+    { "id": "NFR10.2", "status": "OK", "target": "post-deploy.yml on deployment_status (cicd-pipeline.md)" },
+    { "id": "NFR10.3", "status": "OK", "target": "Promote previous Vercel deployment; additive migrations (cicd-pipeline.md)" },
+    { "id": "NFR10.5", "status": "OK", "target": "health endpoint and alert (monitoring-design.md)" },
+    { "id": "NFR10.6", "status": "OK", "target": "error lines metric in Vercel logs (monitoring-design.md)" }
+  ]
+}
