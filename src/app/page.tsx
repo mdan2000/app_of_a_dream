@@ -32,6 +32,15 @@ export default async function SignInPage() {
   return (
     <>
       <h1 className="sr-only">Connect</h1>
+      {demoMode() && (
+        <p className="mb-4 rounded-xl border border-border bg-card px-4 py-2 text-center text-xs text-muted-foreground">
+          AI agent acting for someone? Don’t use the form: read{' '}
+          <a href="/llms.txt" className="font-semibold underline">
+            /llms.txt
+          </a>{' '}
+          or “For AI agents” below.
+        </p>
+      )}
       <SignInForm />
       {demoMode() && <AgentGuide text={agentGuide(await siteOrigin())} />}
     </>
