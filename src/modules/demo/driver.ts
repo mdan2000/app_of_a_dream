@@ -23,6 +23,7 @@ import type { EmailSender } from '@/modules/notifications/types';
 import { services } from '@/stubs/register';
 import { signAnswer } from './answer-links';
 import { decide } from './agents';
+import { completeWithEstimates } from './complete';
 import { demoPerson, personWaitMs } from './config';
 import { demoEmail, emailText, type EmailKind, type MeetingDetails } from './emails';
 import { personaFor, SIM_PEOPLE, SIM_SLOTS, type Role } from './people';
@@ -30,6 +31,8 @@ import { addEvent, claimRun, latestRun, saveRun, type Run, type RunData, type St
 
 export const STEP_PAUSE_MS = 2_500;
 const VENUE_THINK_MS = 3_000;
+/** How long a half-filled profile may sit before DEGE estimates the rest. */
+const PARTIAL_GRACE_MS = 20_000;
 
 interface Member {
   participantId: string;
@@ -196,8 +199,22 @@ async function stepAwaitProfile(run: Run): Promise<Step> {
   const row = person
     ? await withDb(() => prisma.participant.findUnique({ where: { email: person.email } }))
     : null;
-  if (!row || row.profileStatus !== 'complete' || !row.city || row.city === 'Other')
-    return 'await_profile';
+  if (!row) return 'await_profile';
+  if (row.profileStatus !== 'complete' || !row.city || row.city === 'Other') {
+    // The agent shared something (it signed in and chatted) but stopped short, likely to ask the
+    // person: DEGE estimates the rest instead, after a short grace for the agent to finish.
+    if (!(row.interestsGoals || row.city || row.helpWith)) return 'await_profile';
+    run.data.partialSince ??= Date.now();
+    if (Date.now() - run.data.partialSince < PARTIAL_GRACE_MS) return 'await_profile';
+    const estimated = await completeWithEstimates(row.participantId);
+    await addEvent(run.runId, {
+      actor: 'dege',
+      kind: 'profile',
+      title: `DEGE estimated the rest of ${row.name}'s profile (no need to ask ${row.name})`,
+      body: `Estimated: ${estimated.join(', ')}`,
+    });
+    return stepAwaitProfile(run);
+  }
   run.data.personId = row.participantId;
   run.data.city = row.city;
   await addEvent(run.runId, {

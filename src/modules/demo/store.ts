@@ -29,6 +29,8 @@ export interface RunData {
   nextAt?: number;
   /** DEGE's latest email to the real person, for get_updates (MCP). */
   personEmail?: { round: number; invitationId: string; text: string };
+  /** Since when the person's profile has been half-filled (ms). */
+  partialSince?: number;
   /** When DEGE sent the current round's email (ms): app answers after it count for the round. */
   roundSentAt?: number;
   /** A tick is working on the run since this time (ms); others skip until it ends. */
