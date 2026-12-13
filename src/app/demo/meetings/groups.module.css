@@ -259,3 +259,9 @@ div > header.header nav {
     font-size: 12px;
   }
 }
+@media(max-width:600px){
+  [data-theme='traced'] .toolbar {display:grid;grid-template-columns: minmax(0,1fr) 34%;}
+  [data-theme='traced'] .toolbar select {width:100%;}
+  [data-theme='traced'] .scope {gap:12px;white-space:nowrap;}
+  [data-theme='traced'] .results {text-align:right;}
+}

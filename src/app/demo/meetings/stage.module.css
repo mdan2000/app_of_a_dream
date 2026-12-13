@@ -439,3 +439,5 @@
 [data-theme='traced'] .link:not([data-lost='true']) {
   color: var(--accent);
 }
+[data-theme='traced'] .caption svg, [data-theme='traced'] .face {color:var(--accent);}
+[data-theme='traced'] .seat:is(:hover,[aria-pressed=true]) .face {box-shadow:0 0 0 3px #fffdf6, 0 0 0 6px var(--accent),0 12px 24px -8px #38593360;}

@@ -21,7 +21,7 @@ export function useAppearance() {
   const [choice, setChoice] = useState<string>();
   const [mode, layout] = (choice ?? stored ?? '').split('/');
   const theme = mode === 'Classic' ? 'Classic' : 'Traced';
-  const design = Math.max(0, layouts.indexOf(layout ?? ''));
+  const design = layouts.indexOf(layout || 'Index');
   function choose(value: string) {
     setChoice(value);
     try {
@@ -30,7 +30,7 @@ export function useAppearance() {
       // The in-memory choice still works with storage disabled.
     }
   }
-  return { theme, design, choose };
+  return { theme, design: design < 0 ? 1 : design, choose };
 }
 
 export function Appearance({
