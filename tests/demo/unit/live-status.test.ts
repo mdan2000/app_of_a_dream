@@ -18,9 +18,16 @@ it('waits for the final restaurant message before reporting confirmation', async
   vi.stubEnv('DEMO_MODE', 'true');
   vi.stubEnv('LOCAL_REHEARSAL', 'true');
   vi.stubEnv('LLM_MODE', 'fake');
-  expect((await demoUpdates('alex@example.test')).status).toBe('answered');
+  expect(await demoUpdates('alex@example.test')).toEqual({
+    status: 'answered',
+    phase: 'host_pending',
+    message: 'The host has yet to confirm the final headcount.',
+  });
   state.step = 'done';
-  expect((await demoUpdates('alex@example.test')).status).toBe('done');
+  const ended = { status: 'done', message: 'The process ended without final confirmation.' };
+  expect(await demoUpdates('alex@example.test')).toEqual(ended);
+  Reflect.deleteProperty(state.data, 'personEmail');
+  expect(await demoUpdates('alex@example.test')).toEqual(ended);
   state.data.personEmail = { text: 'Final table for four', final: true };
   expect(await demoUpdates('alex@example.test')).toMatchObject({
     status: 'confirmed',

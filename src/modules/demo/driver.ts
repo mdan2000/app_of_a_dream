@@ -1,4 +1,5 @@
 import { coffeeProposal } from './proposal';
+import { organize, type Organizer } from '../organizer/workflow';
 import { shakers, tableName, requestFor } from './shakers';
 import pacing from './pacing.json';
 /**
@@ -243,7 +244,7 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
     }
   }
   const sims = recipients.filter((m) => m.isSimulated).map((m) => m.name);
-  if (sims.length) {
+  if (sims.length && (!run.data.organizer || kind === 'final')) {
     await addEvent(run.runId, {
       actor: 'email',
       kind: 'email',
@@ -457,6 +458,7 @@ async function stepBooking(run: Run): Promise<Step> {
     return 'failed';
   }
   run.data.venueId = venue.venueId;
+  if (run.data.organizer) return 'venue_reply';
   await addEvent(run.runId, {
     actor: 'dege',
     kind: 'venue',
@@ -700,8 +702,14 @@ const STEPS: Partial<Record<Step, (run: Run) => Promise<Step>>> = {
 
 /** Does the next step of the latest run, if it is due and no other tick holds it. */
 export async function tick(): Promise<Run | null> {
+  return advance();
+}
+
+export async function advance(organizer?: Organizer, expectedRunId?: string): Promise<Run | null> {
   const run = await latestRun();
   if (!run) return null;
+  if (Boolean(run.data.organizer) !== Boolean(organizer) || run.data.organizer?.hold) return run;
+  if (organizer && (!rehearsal() || run.runId !== expectedRunId)) return run;
   const work = STEPS[run.step];
   const now = Date.now();
   if (!work || (run.data.nextAt && now < run.data.nextAt)) return run;
@@ -710,24 +718,33 @@ export async function tick(): Promise<Run | null> {
   let step: Step = run.step;
   try {
     run.data.nextAt = undefined;
-    step = await work(run);
+    if (organizer && ['venue_reply', 'deciding', 'confirmed'].includes(run.step)) {
+      step = await organize(run, organizer, async (kind, left) =>
+        sendRound(run, kind, await members(run.data.ticketId!), left),
+      );
+    } else {
+      step = await work(run);
+    }
     if (step !== run.step && run.data.nextAt === undefined)
       run.data.nextAt = Date.now() + STEP_PAUSE_MS;
     if (step === 'deciding' && run.step === 'deciding' && run.data.nextAt === undefined) {
       run.data.nextAt = Date.now() + STEP_PAUSE_MS;
     }
   } catch (error) {
+    if (run.data.organizer) run.data.organizer.hold = 'Check organizer logs before continuing';
     log.error('demo.step_failed', { detail: { step: run.step, error } });
     await addEvent(run.runId, {
       actor: 'system',
       kind: 'error',
-      title: `Step "${run.step}" failed; it will be tried again`,
-      body: error instanceof Error ? error.message : String(error),
+      title: run.data.organizer
+        ? 'Organizer paused'
+        : `Step "${run.step}" failed; it will be tried again`,
+      body: run.data.organizer?.hold ?? (error instanceof Error ? error.message : String(error)),
     });
     run.data.nextAt = Date.now() + STEP_PAUSE_MS;
   }
   // Re-read answers recorded by links during this tick, so they are not overwritten.
-  const fresh = await latestRun();
+  const fresh = organizer ? null : await latestRun();
   if (fresh && fresh.runId === run.runId) {
     for (const [round, byPerson] of Object.entries(fresh.data.answers ?? {})) {
       run.data.answers[round] = { ...byPerson, ...(run.data.answers[round] ?? {}) };

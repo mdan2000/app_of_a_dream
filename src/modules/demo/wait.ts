@@ -32,7 +32,8 @@ export async function waitForNews(deps: WaitDeps, timeoutMs = WAIT_MS): Promise<
   for (;;) {
     await deps.advance().catch(() => undefined);
     const update = await deps.read();
-    if (NEWS.has(update.status) || now() + POLL_MS > until) return update;
+    if (update.phase === 'dege_review' || NEWS.has(update.status) || now() + POLL_MS > until)
+      return update;
     await sleep(POLL_MS);
   }
 }

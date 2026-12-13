@@ -165,7 +165,7 @@ export async function send(preview: boolean) {
   const variant = process.argv[3] ?? (run.data.directMcp ? 'direct' : 'email');
   if (variant !== (run.data.directMcp ? 'direct' : 'email'))
     throw Error('Use the notification path selected at reset.');
-  const prompt = signupMessage(process.env.APP_ORIGIN!, run.runId, !!run.data.directMcp);
+  const prompt = signupMessage(process.env.APP_ORIGIN!, run.runId);
   console.log(prompt);
   if (preview) {
     if (run.step !== 'await_profile')

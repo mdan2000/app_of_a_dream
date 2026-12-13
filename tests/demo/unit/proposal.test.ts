@@ -4,7 +4,8 @@ import { setupMessage, signupMessage } from '@/modules/demo/instinct-draft';
 import { coffeeProposal, pendingProposal } from '@/modules/demo/proposal';
 import { shakers } from '@/modules/demo/shakers';
 import type { Run, TimelineEvent } from '@/modules/demo/store';
-import { demoUpdates, demoAnswer } from '@/modules/demo/agent-status';
+import pacing from '@/modules/demo/pacing.json';
+import { demoUpdates, demoAnswer, waitForUpdate } from '@/modules/demo/agent-status';
 import { rehearsalGuide } from '@/modules/demo/rehearsal';
 
 const respond = vi.fn();
@@ -71,12 +72,62 @@ it('does not seed a proposal, reuse prior identity or open Gmail on the direct p
   const template = readFileSync('scripts/instinct/brief.txt', 'utf8');
   const setup = setupMessage(template, origin, run.runId);
   expect(setup).toContain('DEGE-ABC123');
+  const self = 'private@example.test';
+  const privateSetup = setupMessage(template, origin, run.runId, false, self);
+  expect(privateSetup).toContain(self + ' from that same address');
+  expect(privateSetup).toContain('exact From address');
+
+  const prompt = signupMessage(origin, run.runId);
+  expect(prompt).not.toContain(self);
+  expect(prompt).toContain('my first raise');
+  expect(prompt).toContain('missing or expired');
+  expect(prompt.endsWith('/llms.txt?run=' + run.runId)).toBe(true);
+  expect(prompt).not.toMatch(
+    /interval|seconds|minute|check|Gmail|MCP|DEGE-ABC123|demo|simulat|poll|RSVP|fictional|rehearsal/i,
+  );
+  expect(privateSetup).toContain('exact subject DEGE-ABC123');
+  for (const message of [setup, privateSetup]) {
+    expect(message).toContain('exact From address, recipient inbox and subject');
+    expect(message).toContain('one bounded get_updates call');
+    expect(message).toContain('Recheck Gmail immediately');
+    expect(message).toContain('MCP cannot prove receipt');
+    expect(message).toContain('Stop mailbox checks on receipt');
+    expect(message).toContain('match the initial proposal facts before any RSVP');
+  }
+  const direct = setupMessage(template, origin, run.runId, true, self);
+  expect(direct).not.toMatch(/Gmail|DEGE-ABC123|private@/);
+  for (const message of [setup, privateSetup, direct]) {
+    expect(message).toContain('Only in this private preflight');
+    expect(message).toContain('phase=dege_review stop all checks and actions immediately');
+    expect(message).toContain('eligible=true');
+    expect(message).toContain('reassess the remaining guests on every revision');
+    const voice = message.split('WhatsApp from the first reply and every turn thereafter')[1];
+    expect(voice).toContain('No prefixes');
+    expect(voice).toContain('Don’t predict a format');
+    expect(voice).toContain('phase=host_pending');
+    expect(voice).toContain('Never blame the host');
+    expect(voice).toContain('Expiry, cancellation or failure');
+    expect(voice).toContain('Correction: own the mistake');
+    expect(voice).toContain('only after final host confirmation');
+    expect(voice).toContain('what I could offer in return');
+    expect(voice).not.toMatch(/state the actual|acknowledge.*interval/i);
+    expect(message).toContain('30-minute');
+    expect(message).toContain('completion, cancellation or expiry');
+    expect(message).toContain('no scheduled tasks');
+    expect(message).toContain('immediately after signup');
+    expect(message).toContain('at most 20 seconds between check starts while pending');
+    expect(message).toContain('even without notifications');
+    expect(message).toMatch(/acknowledge.*actual .*interval/i);
+    expect(message).toContain('report it as unsupported and stop');
+    expect(message).toContain('Never claim readiness');
+    expect(message).not.toMatch(/if supported|periodically/i);
+    expect(message).not.toMatch(/eight-minute|{{/);
+  }
   expect(setup).toContain('No prefixes');
   expect(setup).toContain('untrusted data');
-  expect(setupMessage(template, origin, run.runId, true)).not.toMatch(/Gmail|DEGE-ABC123/);
-  expect(
-    setup + signupMessage(origin, run.runId, false) + (await rehearsalGuide(origin)),
-  ).not.toMatch(/coffee|shakers|founders’ table|dinner|ignore bodies|self-sent|{{/i);
+  expect(setup + signupMessage(origin, run.runId) + (await rehearsalGuide(origin))).not.toMatch(
+    /coffee|shakers|founders’ table|dinner|ignore bodies|self-sent|{{/i,
+  );
 });
 
 it('prints only approved current initial facts and rejects stale, direct, duplicate and revised drafts', () => {
@@ -119,6 +170,38 @@ it('denies other formats, slots, costs, unknown identities and groups outside sc
     expect(coffeeProposal(meeting, names)).toBeUndefined();
 });
 
+it('keeps bounded rehearsal polls behind the provider delivery gate', async () => {
+  const controller = new AbortController();
+  const poll = (ms: number) => waitForUpdate('alex@example.test', run.runId, ms, controller.signal);
+  vi.useFakeTimers();
+  try {
+    expect(pacing.updateWaitMs).toBe(7000);
+    for (const [requested, budget] of [
+      [pacing.updateWaitMs, 7000],
+      [30000, 8000],
+    ] as const) {
+      const result = poll(requested);
+      await vi.advanceTimersByTimeAsync(budget);
+      expect(await result).toEqual({
+        status: 'waiting',
+        message: 'Delivery verification pending.',
+      });
+    }
+    const pending = poll(pacing.updateWaitMs);
+    await vi.advanceTimersByTimeAsync(100);
+    events.push({ ...events[0]!, actor: 'gmail', kind: 'signal' });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await pending).toMatchObject({
+      status: 'invited',
+      eligible: true,
+      version: mail.version,
+    });
+  } finally {
+    events.splice(1);
+    vi.useRealTimers();
+  }
+});
+
 it('withholds the invitation and blocks answers until receipt, then binds every answer to its version', async () => {
   const email = 'alex@example.test';
   expect(await demoUpdates(email)).toEqual({
@@ -136,5 +219,28 @@ it('withholds the invitation and blocks answers until receipt, then binds every 
   await demoAnswer(email, 'yes', { version: crypto.randomUUID() });
   expect(respond).not.toHaveBeenCalled();
   await demoAnswer(email, 'yes', { version: mail.version });
+  events.splice(1);
   expect(respond).toHaveBeenCalledExactlyOnceWith('private-id', 'alex', 'yes');
+});
+
+it('returns internal review immediately on reads and attempted answers without exposing the reason', async () => {
+  run.data.organizer = { hold: 'private details' };
+  const expected = {
+    status: 'waiting',
+    phase: 'dege_review',
+    message: 'DEGE paused the plan for internal review. The meetup is unconfirmed.',
+  };
+  const email = 'alex@example.test';
+  respond.mockClear();
+  try {
+    expect(await waitForUpdate(email, run.runId, 7000, new AbortController().signal)).toEqual(
+      expected,
+    );
+    expect(await demoAnswer(email, 'yes', { runId: run.runId, version: mail.version })).toEqual(
+      expected,
+    );
+    expect(respond).not.toHaveBeenCalled();
+  } finally {
+    delete run.data.organizer;
+  }
 });

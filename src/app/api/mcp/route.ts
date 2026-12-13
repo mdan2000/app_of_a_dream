@@ -246,7 +246,7 @@ function registerDemoTools(server: McpServer, requestId: string): void {
     {
       title: 'Where is my D.E.G.eneration meetup?',
       description: rehearsal()
-        ? 'Returns the latest simulated invitation or final status. Read-only. May wait up to 8 seconds for a change.'
+        ? 'Returns simulation state. Optional phase distinguishes DEGE internal review (dege_review) from pending host approval (host_pending). Read-only. May wait up to 8 seconds for a change.'
         : "Where the person's meetup stands, by their email address as linkCode. Returns a status " +
           "and DEGE's latest message. Waits up to 25 seconds for news.",
       inputSchema: { linkCode: email },

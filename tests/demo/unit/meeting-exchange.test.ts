@@ -181,3 +181,21 @@ it('uses exactly four provider excerpts without drafts or simulated stand-ins an
     ).map((m) => m.phase),
   ).toEqual(['initial', 'initial', 'final', 'final']);
 });
+
+it('keeps individual organizer messages during review without duplicating summary events', () => {
+  const stream = [
+    event('dege', 'group', 'Group formed: ' + six.join(', ')),
+    event('dege', 'invitation', 'DEGE → Marta', 'Hi Marta, join us?\nMap: https://example.test'),
+    event('agent:Marta', 'guest_message', '', 'Count me in'),
+    event('email', 'email', "DEGE emailed Marta (their agents' inboxes)"),
+  ];
+  const pending = exchanges(stream, six).Marta!;
+  expect(pending.map((e) => e.detail)).toEqual(['Hi Marta, join us?', 'Count me in']);
+  const answered = exchanges([...stream, event('agent:Marta', 'yes', '', 'Count me in')], six);
+  expect(answered.Marta?.map((e) => e.text)).toEqual(['Invitation · 6 guests', 'Accepted']);
+  expect(
+    journey([...stream, event('system', 'review', '', 'secret')], options).find(
+      (s) => s.state === 'now',
+    )?.note,
+  ).toBe('Organizer paused for review');
+});

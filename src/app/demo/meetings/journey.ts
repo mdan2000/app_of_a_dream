@@ -11,6 +11,7 @@ type Event = {
 /** How a fact is known. `derived` is DEGE's console reading the record, never a message. */
 export type Source = 'recorded' | 'simulated' | 'derived' | 'private';
 export type Fact = {
+  kind?: 'group';
   at?: string;
   text: string;
   detail?: string;
@@ -36,6 +37,9 @@ export type Mail = {
   text: string | null;
   phase: 'initial' | 'final';
   guests: number;
+  subject?: string;
+  confirmed?: boolean;
+  pending?: 'processing' | 'clarification';
 };
 
 const PRIVATE = 'Private chat · timestamp only';
@@ -59,12 +63,35 @@ export function correspondence(events: Event[], o: Options): Mail[] {
   for (const e of events) {
     if (e.kind === 'no' && e.actor.startsWith('agent:')) attending.delete(e.actor.slice(6));
     const text = !o.archive && e.body && !leaks(e.body) ? e.body : null;
+    const previous = mail.at(-1);
+    if (provider && e.kind === 'host_message' && previous) {
+      mail.push({
+        at: e.at,
+        fromHost: true,
+        text,
+        phase: previous.phase,
+        guests: previous.guests,
+        pending: 'processing',
+      });
+      continue;
+    }
+    if (e.kind === 'wait' && previous?.pending) previous.pending = 'clarification';
     const stage = e.kind.match(/^provider_(sent_)?(initial|final)$/);
-    if (provider && stage) {
+    if (provider && stage && e.actor === (stage[1] ? 'dege' : 'venue')) {
       const phase = stage[2] as Mail['phase'];
+      const count = !stage[1] && e.title?.match(/^Host confirmed (\d+) guests?$/)?.[1];
+      // The worker records the raw reply before deciding whether it confirms the request.
+      if (!stage[1] && previous?.phase === phase && previous.pending === 'processing') {
+        delete previous.pending;
+        previous.confirmed = true;
+        if (count) previous.guests = Number(count);
+        continue;
+      }
       mail.push({
         at: e.at,
         fromHost: !stage[1],
+        confirmed: !stage[1],
+        subject: stage[1] && !o.archive && e.title && !leaks(e.title) ? e.title : undefined,
         text:
           !o.archive && !e.body
             ? stage[1]
@@ -72,7 +99,7 @@ export function correspondence(events: Event[], o: Options): Mail[] {
               : 'Reply received. Message text unavailable.'
             : text,
         phase,
-        guests: phase === 'initial' ? o.names.length : attending.size,
+        guests: count ? Number(count) : phase === 'initial' ? o.names.length : attending.size,
       });
     } else if (!provider && e.kind === 'venue') {
       const fromHost = e.actor === 'venue';
@@ -207,7 +234,13 @@ export function journey(events: Event[], o: Options): Step[] {
     else if (kind === 'group') {
       if (groupAt || (title && !title.split(': ')[1]?.split(', ').includes('Alex'))) continue;
       groupAt = at;
-      matching.push({ at, text: 'Group formed', detail: o.names.join(', '), source: 'recorded' });
+      matching.push({
+        kind: 'group',
+        at,
+        text: 'Group formed',
+        detail: o.names.join(', '),
+        source: 'recorded',
+      });
       phase = first;
     } else if (kind === 'venue' && actor === 'dege') {
       requests++;
@@ -238,6 +271,13 @@ export function journey(events: Event[], o: Options): Step[] {
         hostAt ??= at;
         first.push({ at, text: 'Host agreed', source: 'simulated' });
       }
+    } else if (kind === 'review' || kind === 'wait') {
+      phase.push({
+        at,
+        text: kind === 'review' ? 'Organizer paused for review' : 'Waiting for host clarification',
+        source: 'recorded',
+        tone: 'wait',
+      });
     } else if (kind === 'provider_sent_initial') {
       mailedFirst = true;
       first.push({ at, text: 'Email sent to the test host', source: 'recorded' });
@@ -251,7 +291,15 @@ export function journey(events: Event[], o: Options): Step[] {
       finalAt ??= at;
     } else if (kind === 'booked')
       first.push({ at, text: 'Room held for the group', source: 'simulated' });
-    else if (kind === 'email') {
+    else if (kind === 'invitation' && groupAt) {
+      const current = rounds.at(-1) ?? round();
+      phase = current.facts;
+      once('sending' + rounds.length, phase, {
+        at,
+        text: 'Sending invitations to the group of ' + current.guests,
+        source: 'simulated',
+      });
+    } else if (kind === 'email') {
       const source: Source = title.includes('(real inbox)') ? 'recorded' : 'simulated';
       if (confirmedAt)
         once('final-mail', outcome, {
@@ -371,7 +419,13 @@ export function journey(events: Event[], o: Options): Step[] {
 
   const size = groupAt ? o.names.length : 0;
   const awaiting = (list: Fact[], mailed: boolean, idle: string) =>
-    !list.length ? idle : provider && !mailed ? 'Sending the email' : 'Waiting for the host';
+    list.at(-1)?.tone === 'wait'
+      ? list.at(-1)!.text
+      : !list.length
+        ? idle
+        : provider && !mailed
+          ? 'Sending the email'
+          : 'Waiting for the host';
   const names = new Intl.ListFormat('en-GB');
   const steps: Omit<Step, 'state'>[] = [
     {
@@ -475,6 +529,8 @@ export function journey(events: Event[], o: Options): Step[] {
     const head = open;
     open = false;
     if (ended && (head || step.id === 'outcome')) return { ...step, state: 'stopped' };
+    if (head && live && events.some((e) => e.kind === 'review'))
+      return { ...step, state: 'now', note: 'Organizer paused for review' };
     return { ...step, state: head && live ? 'now' : 'next' };
   });
 }

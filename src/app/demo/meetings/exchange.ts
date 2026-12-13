@@ -38,6 +38,8 @@ export function exchanges(events: Event[], names: string[], archive = false): Th
     waiting = false,
     acknowledged = 0;
   let left: string[] = [];
+  const invited = new Set<string>();
+  const replies = new Map<string, Entry>();
   for (const event of events) {
     const { kind, actor, at } = event;
     const title = archive ? '' : (event.title ?? '');
@@ -71,6 +73,8 @@ export function exchanges(events: Event[], names: string[], archive = false): Th
     }
     if (kind === 'update') {
       version++;
+      invited.clear();
+      replies.clear();
       if (attending.has('Alex'))
         put('Alex', false, 'Group changed', {
           detail: left.join(' and '),
@@ -142,6 +146,37 @@ export function exchanges(events: Event[], names: string[], archive = false): Th
           technical: true,
         });
     }
+    if (kind === 'invitation' && version && !archive) {
+      const name = title.match(/^DEGE → (.+)$/)?.[1];
+      if (name && attending.has(name) && name !== 'Alex') {
+        invited.add(name);
+        const detail = body
+          .split('\n')
+          .filter(
+            (line) => /^(Hi |When: |Where: |Price: |Who is coming: )/.test(line) && !leaks(line),
+          )
+          .join('\n');
+        put(
+          name,
+          false,
+          (version === 1 ? 'Invitation' : 'Revised invitation') +
+            ' · ' +
+            attending.size +
+            ' guests',
+          { detail, origin: 'simulated' },
+        );
+      }
+    }
+    if (kind === 'guest_message' && actor.startsWith('agent:')) {
+      const name = actor.slice(6);
+      if (invited.has(name)) {
+        put(name, true, 'Guest reply', {
+          detail: leaks(body) ? undefined : body.slice(0, 350),
+          origin: 'simulated',
+        });
+        replies.set(name, threads[name]!.at(-1)!);
+      }
+    }
     if (kind === 'email' && version) {
       const summary = final ? 'Final table' : version === 1 ? 'Invitation' : 'Revised invitation';
       const text = summary + ' · ' + attending.size + ' guests';
@@ -164,6 +199,7 @@ export function exchanges(events: Event[], names: string[], archive = false): Th
         for (const name of attending)
           if (
             name !== 'Alex' &&
+            !invited.has(name) &&
             (archive ||
               title
                 .match(/^DEGE emailed (.+) \(their agents/)?.[1]
@@ -178,11 +214,15 @@ export function exchanges(events: Event[], names: string[], archive = false): Th
       const name = actor.slice(6);
       if (!attending.has(name)) continue;
       const reason = name === 'Alex' || leaks(body) ? '' : body.slice(0, 350);
-      put(name, true, kind === 'yes' ? 'Accepted' : 'Declined', {
-        detail: reason,
-        tool: title.includes('answered over MCP') ? 'answer_meeting' : undefined,
-        origin: name === 'Alex' ? 'recorded' : archive ? undefined : 'simulated',
-      });
+      const reply = replies.get(name);
+      const decision = kind === 'yes' ? 'Accepted' : 'Declined';
+      if (reply) reply.text = decision;
+      else
+        put(name, true, decision, {
+          detail: reason,
+          tool: title.includes('answered over MCP') ? 'answer_meeting' : undefined,
+          origin: name === 'Alex' ? 'recorded' : archive ? undefined : 'simulated',
+        });
       if (kind === 'no') {
         attending.delete(name);
         left.push(name);

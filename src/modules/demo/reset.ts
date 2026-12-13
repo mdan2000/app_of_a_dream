@@ -12,24 +12,30 @@ import { shakers } from './shakers';
 import { rehearsal, demoPerson } from './config';
 import { addEvent, createRun, type Run } from './store';
 
-export async function resetAndStart(directMcp = false, providerEmail = false): Promise<Run> {
+export async function resetAndStart(
+  directMcp = false,
+  providerEmail = false,
+  organizer = false,
+): Promise<Run> {
   const person = demoPerson();
   if (rehearsal() && !person) throw new Error('DEMO_PERSON_EMAIL is not set');
-  await withDb(() =>
-    prisma.$transaction([
-      prisma.demoRun.deleteMany(),
-      prisma.deliveryRecord.deleteMany(),
-      prisma.agentOutbox.deleteMany(),
-      prisma.invitation.deleteMany(),
-      prisma.meetingTicket.deleteMany(),
-      prisma.matchGroup.deleteMany(),
-      prisma.matchingRound.deleteMany(),
-      prisma.poolEntry.deleteMany(),
-      prisma.chatConversation.deleteMany(),
-      prisma.agentLink.deleteMany(),
-      prisma.participant.deleteMany({ where: person ? { email: { not: person.email } } : {} }),
-    ]),
-  );
+  if (organizer && (!rehearsal() || !providerEmail)) throw Error('Expected organizer rehearsal');
+  if (!organizer)
+    await withDb(() =>
+      prisma.$transaction([
+        prisma.demoRun.deleteMany(),
+        prisma.deliveryRecord.deleteMany(),
+        prisma.agentOutbox.deleteMany(),
+        prisma.invitation.deleteMany(),
+        prisma.meetingTicket.deleteMany(),
+        prisma.matchGroup.deleteMany(),
+        prisma.matchingRound.deleteMany(),
+        prisma.poolEntry.deleteMany(),
+        prisma.chatConversation.deleteMany(),
+        prisma.agentLink.deleteMany(),
+        prisma.participant.deleteMany({ where: person ? { email: { not: person.email } } : {} }),
+      ]),
+    );
   const emptyProfile = {
     city: null,
     interestsGoals: null,
@@ -58,6 +64,7 @@ export async function resetAndStart(directMcp = false, providerEmail = false): P
     { confirm: true },
   );
   const run = await createRun('await_profile', {
+    ...(organizer ? { organizer: {} } : {}),
     ...(office ? { office: true } : {}),
     round: 0,
     roles: {},
