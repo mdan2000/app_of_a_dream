@@ -4,6 +4,7 @@ import panel from './thread.module.css';
 import { Host, TestHost } from './host';
 import { Groups } from './groups';
 import directory from './groups.module.css';
+import { Appearance, useAppearance } from './appearance';
 import { Finder } from './finder';
 import { useEffect, useRef, useState } from 'react';
 import { Places } from './venues';
@@ -221,10 +222,8 @@ export function Explorer({
   graph: Graph;
   archive: Meeting[];
 }) {
-  const [design, setDesign] = useState(0);
-  function cycle() {
-    setDesign((n) => (n + 1) % 3);
-  }
+  const appearance = useAppearance();
+  const { design, theme } = appearance;
   const [finding, find] = useState(false);
   const [destination, setDestination] = useState({ key: 0, id: '' });
   const [past, setPast] = useState(false);
@@ -276,7 +275,10 @@ export function Explorer({
       if ((e.ctrlKey || e.metaKey) && ['f', 'k'].includes(e.key.toLowerCase())) {
         e.preventDefault();
         find(true);
-      } else if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      } else if (
+        e.key === 'Escape' &&
+        !document.querySelector('dialog[open], #appearance:popover-open')
+      ) {
         if (input.current?.value) {
           search('');
           input.current.focus();
@@ -348,7 +350,8 @@ export function Explorer({
   }
   return (
     <TestHost.Provider value={host}>
-      <div className={s.app} data-design={design}>
+      <div className={s.app} data-design={design} data-theme={theme.toLowerCase()} data-view={view}>
+        <Appearance {...appearance} network={view === 'network'} />
         {finding && (
           <Finder
             graph={network}
@@ -393,21 +396,25 @@ export function Explorer({
             </button>
           </nav>
           {feed.startsWith('Offline') && <small>{feed}</small>}
-          {!browsing && (
-            <button
-              className={s.switcher}
-              onClick={cycle}
-              aria-label="Switch design"
-              title="Switch design"
+          <button
+            className={s.searchButton}
+            onClick={() => find(true)}
+            aria-label="Search DEGE"
+            title="Search DEGE (Ctrl / ⌘ K)"
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
             >
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor">
-                <rect x="2" y="3" width="16" height="14" rx="2" />
-                <path d="M7 3V17" />
-                <circle cx="12.5" cy="10" r="2.3" fill="currentColor" />
-              </svg>
-              {['Orbit', 'Index', 'Atlas'][design]}
-            </button>
-          )}
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6" />
+            </svg>
+          </button>
         </header>
         {view === 'venues' ? (
           <Places

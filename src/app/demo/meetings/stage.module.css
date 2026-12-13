@@ -425,3 +425,17 @@
     transition: none !important;
   }
 }
+
+[data-theme='traced'] .stage {
+  background: transparent;
+}
+[data-theme='traced'] .table {
+  background: var(--sage);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+[data-theme='traced'] .table:after {
+  border-color: var(--line);
+}
+[data-theme='traced'] .link:not([data-lost='true']) {
+  color: var(--accent);
+}

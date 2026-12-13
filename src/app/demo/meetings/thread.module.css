@@ -636,3 +636,39 @@
     }
   }
 }
+
+[data-theme='traced'] .panel {
+  background: #fffdf6a6;
+  border-color: var(--line);
+}
+[data-theme='traced'] .reader {
+  background: #fafaf3;
+  color: var(--ink);
+}
+[data-theme='traced'] .panel :is(button, summary),
+[data-theme='traced'] .row[data-side='agent'] .meta b,
+[data-theme='traced'] .duo {
+  color: var(--accent);
+}
+[data-theme='traced'] .bubble {
+  background: #eeeee5;
+  color: var(--ink);
+}
+[data-theme='traced'] .row[data-side='agent'] .bubble {
+  background: var(--sage);
+  color: var(--ink);
+}
+[data-theme='traced'] .row[data-decision='yes'] .bubble {
+  background: var(--accent);
+  color: white;
+}
+[data-theme='traced'] .row[data-decision='no'] .bubble {
+  background: #fff9f1;
+  color: #8a3319;
+}
+[data-theme='traced'] .milestone {
+  background: #e6efdf;
+}
+[data-theme='traced'] .panel footer {
+  padding-left: 56px;
+}

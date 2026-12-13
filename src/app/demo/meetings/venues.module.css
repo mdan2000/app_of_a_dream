@@ -114,3 +114,17 @@
     aspect-ratio: 1.35;
   }
 }
+
+[data-theme='traced'] .profile h2 {
+  font-family: var(--display);
+  font-weight: 450;
+}
+[data-theme='traced'] .profile :is(a, button:hover) {
+  color: var(--accent);
+}
+[data-theme='traced'] .group {
+  border-color: var(--line);
+}
+[data-theme='traced'] .profile {
+  padding-bottom: 60px;
+}

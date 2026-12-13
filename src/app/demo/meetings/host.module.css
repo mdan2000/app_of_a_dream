@@ -71,3 +71,14 @@
     gap: 4px 7px;
   }
 }
+
+[data-theme='traced'] .mail article p {
+  background: var(--sage);
+  color: var(--ink);
+}
+[data-theme='traced'] .mail article[data-host='true'] p {
+  background: #fffef7;
+}
+[data-theme='traced'] .mail article b {
+  color: var(--accent);
+}

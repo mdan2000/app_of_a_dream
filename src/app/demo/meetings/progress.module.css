@@ -114,3 +114,22 @@
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+[data-theme='traced'] .progress {
+  background: #f8f8ef;
+}
+[data-theme='traced'] .progress button[data-state='done'] {
+  border-color: #86a27b;
+}
+[data-theme='traced'] .progress button[aria-current],
+[data-theme='traced'] .progress [role='status'] button {
+  color: var(--accent);
+  border-color: currentColor;
+}
+[data-theme='traced'] .progress nav button:is([aria-pressed='true'], :enabled:hover) {
+  background: var(--sage);
+  color: var(--ink);
+}
+[data-theme='traced'] .evidence > div {
+  border-color: var(--line);
+}
