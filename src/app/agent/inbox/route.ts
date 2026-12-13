@@ -1,15 +1,17 @@
 /**
  * Demo mode: the person's DEGE inbox for agents that browse rather than use MCP.
  * GET /agent/inbox?email=... returns plain text: where the meetup stands, what to do next, and
- * DEGE's latest message with its Yes / No links. An agent checks it on a schedule and answers.
+ * DEGE's latest message with its Yes / No links. Each read waits up to 25 s for news, so an agent
+ * that keeps reading it follows the whole story in one conversation.
  */
 import { demoMode } from '@/modules/demo/config';
-import { demoUpdates } from '@/modules/demo/agent-status';
+import { demoUpdatesWaiting } from '@/modules/demo/agent-status';
 import { EMAIL_PATTERN } from '@/modules/demo/join';
 import { log } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 const text = (body: string, status = 200) =>
   new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
@@ -21,7 +23,7 @@ export async function GET(request: Request): Promise<Response> {
     return text('Open /agent/inbox?email=EMAIL with your person’s email address.', 400);
   }
   try {
-    const update = await demoUpdates(email);
+    const update = await demoUpdatesWaiting(email);
     return text(
       [
         `Status: ${update.status}`,

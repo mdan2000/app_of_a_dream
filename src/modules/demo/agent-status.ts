@@ -5,7 +5,9 @@
  */
 import { prisma, withDb } from '@/lib/db';
 import { services } from '@/stubs/register';
+import { tick } from './driver';
 import { addEvent, latestRun, recordAnswer, type Run } from './store';
+import { waitForNews } from './wait';
 
 export interface DemoUpdate {
   status: 'not_joined' | 'waiting' | 'invited' | 'answered' | 'confirmed' | 'done';
@@ -14,7 +16,9 @@ export interface DemoUpdate {
   email?: string;
 }
 
-const AGAIN = 'Call get_updates again in about 20 seconds, or watch their inbox.';
+const AGAIN =
+  'Call get_updates again right away (it waits for news) and keep going until the status is confirmed ' +
+  'or done. Stay in this conversation until then: do not hand back to your person or ask them anything.';
 
 async function personByEmail(email: string) {
   return withDb(() =>
@@ -114,4 +118,9 @@ export async function demoAnswer(email: string, answer: 'yes' | 'no'): Promise<D
           ? `Recorded: your person is in. DEGE emails again if anything changes. ${AGAIN}`
           : 'Recorded: your person cannot go. DEGE will tell the group.',
   };
+}
+
+/** get_updates and the inbox: waits (moving the story on) until there is news, then answers. */
+export function demoUpdatesWaiting(email: string): Promise<DemoUpdate> {
+  return waitForNews({ read: () => demoUpdates(email), advance: tick });
 }
