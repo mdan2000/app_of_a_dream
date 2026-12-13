@@ -1,3 +1,4 @@
+import { coffeeProposal } from './proposal';
 import { shakers, tableName, requestFor } from './shakers';
 import pacing from './pacing.json';
 /**
@@ -27,7 +28,7 @@ import { signAnswer } from './answer-links';
 import { decide } from './agents';
 import { completeWithEstimates } from './complete';
 import { demoPerson, personWaitMs, rehearsal } from './config';
-import { demoEmail, emailText, type EmailKind, type MeetingDetails } from './emails';
+import { demoEmail, emailText, type EmailKind } from './emails';
 import {
   FOUNDER_TABLE,
   tableIntroductions,
@@ -107,7 +108,7 @@ async function members(ticketId: string): Promise<Member[]> {
   }));
 }
 
-async function meetingDetails(ticketId: string): Promise<MeetingDetails> {
+async function meetingDetails(ticketId: string) {
   const ticket = await withDb(() =>
     prisma.meetingTicket.findUniqueOrThrow({
       where: { ticketId },
@@ -116,6 +117,8 @@ async function meetingDetails(ticketId: string): Promise<MeetingDetails> {
   );
   const venue = ticket.venue!;
   return {
+    slot: ticket.group.sharedSlot,
+    startsAt: ticket.group.slotDateTime,
     when: whenText(ticket.group.slotDateTime),
     venueName: venue.name,
     address: venue.address,
@@ -179,6 +182,22 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
     data.roundSentAt = Date.now();
     if (!sender) {
       data.personEmail.final = kind === 'final';
+      if (kind === 'invite' && data.office) data.consentV1 = true;
+      if (
+        data.consentV1 &&
+        data.office &&
+        data.city === 'Madrid' &&
+        kind !== 'final' &&
+        m.participantId === data.personId &&
+        m.email === 'alex@example.test' &&
+        recipients.every((r) => r === m || r.isSimulated)
+      ) {
+        const proposal = coffeeProposal(meeting, going);
+        if (proposal) {
+          data.personEmail.proposal = proposal;
+          data.personEmail.version = crypto.randomUUID();
+        }
+      }
       data.personEmail.text = [
         data.office
           ? tableName + ' · Coffee and seed fundraising · Simulation only'
@@ -551,6 +570,7 @@ async function stepDeciding(run: Run): Promise<Step> {
       }),
     );
     if (
+      !data.consentV1 &&
       inApp?.response &&
       inApp.respondedAt &&
       inApp.respondedAt.getTime() >= (data.roundSentAt ?? 0)

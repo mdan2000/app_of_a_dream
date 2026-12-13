@@ -277,14 +277,22 @@ function registerDemoTools(server: McpServer, requestId: string): void {
     {
       title: "Answer DEGE's meeting email",
       description: rehearsal()
-        ? 'Records a simulated yes or no RSVP for the current invitation.'
+        ? 'Only for eligible=true, return the version from the latest get_updates with the simulated RSVP.'
         : "Records the person's answer to DEGE's latest meeting proposal: 'yes' (going) or 'no'. " +
           'Same effect as the Yes or No link in the email.',
-      inputSchema: { linkCode: email, answer: z.enum(['yes', 'no']) },
+      inputSchema: {
+        linkCode: email,
+        answer: z.enum(['yes', 'no']),
+        ...(rehearsal() ? { version: z.string().uuid().optional() } : {}),
+      },
     },
     (args) =>
       runTool('answer_meeting', requestId, async () =>
-        demoAnswer(await personForRun(args.linkCode), args.answer, { waitForNext: !rehearsal() }),
+        demoAnswer(await personForRun(args.linkCode), args.answer, {
+          waitForNext: !rehearsal(),
+          runId: rehearsal() ? args.linkCode : undefined,
+          version: args.version,
+        }),
       ),
   );
 }

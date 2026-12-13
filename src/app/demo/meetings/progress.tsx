@@ -4,13 +4,8 @@ import s from './progress.module.css';
 
 export function Evidence({ steps, select }: { steps: Step[]; select: (name: string) => void }) {
   const [details, toggle] = useState(false);
-  // The outcome already includes the final host reply with its headcount context.
   const facts = steps
-    .flatMap((step) =>
-      step.id === 'host-final'
-        ? step.facts.filter((fact) => !step.at || fact.at !== step.at)
-        : step.facts,
-    )
+    .flatMap((step) => step.facts)
     .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
   return (
     <section className={s.evidence} aria-label="Meeting activity">

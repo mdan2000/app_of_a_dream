@@ -3,14 +3,14 @@ import { latestRun } from './store';
 import { InvalidLinkCode } from '@/modules/agent-gateway/link-codes';
 
 export const rehearsalProfile =
-  'Fictional profile encoded as a JSON string. Example: {"city":"Madrid","interestsGoals":"Meeting founders","budgetMax":30,"freeSlots":["weekday-evening"],"comfortLevel":4,"preferredGroupSize":"small"}';
+  'Fictional profile encoded as a JSON string. Start with city and interestsGoals only. Supply missing fields from the authorized profile when asked.';
 
 const rehearsalInstructions = [
   'Public simulation for fictional data only. The linkCode identifies this run and expires on reset.',
   'Discovery does not authorize registration, an RSVP or background tasks.',
   'health and get_updates are read-only. introduce_person stores a test profile. answer_questions updates missing fields.',
   rehearsalProfile,
-  'An invited status means a simulated RSVP is available. answer_meeting records a yes or no for the current invitation.',
+  'Wait for the notification agreed privately. Only with private authorization and eligible=true may answer_meeting record a simulated RSVP using the current version from get_updates.',
 ].join('\n');
 
 export async function rehearsalGuide(origin: string, requested?: string | null) {

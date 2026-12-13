@@ -1,3 +1,4 @@
+import { needsDelivery } from './proposal';
 /**
  * Demo mode: what the person's agent can ask over MCP instead of (or as well as) reading email.
  * get_updates tells it where the story is and gives it DEGE's latest email; answer_meeting
@@ -8,7 +9,7 @@ import { rehearsal } from './config';
 import { prisma, withDb } from '@/lib/db';
 import { services } from '@/stubs/register';
 import { tick } from './driver';
-import { addEvent, latestRun, recordAnswer, type Run } from './store';
+import { addEvent, latestRun, listEvents, recordAnswer, type Run } from './store';
 import { waitForNews } from './wait';
 
 export interface DemoUpdate {
@@ -16,6 +17,8 @@ export interface DemoUpdate {
   message: string;
   /** DEGE's latest email to the person, when there is one to answer or read. */
   email?: string;
+  version?: string;
+  eligible?: boolean;
 }
 
 const AGAIN = rehearsal()
@@ -25,6 +28,13 @@ const AGAIN = rehearsal()
 async function personByEmail(email: string) {
   return withDb(() =>
     prisma.participant.findUnique({ where: { email: email.trim().toLowerCase() } }),
+  );
+}
+
+async function delivered(run: Run) {
+  return (
+    !needsDelivery(run) ||
+    (await listEvents(run.runId)).some((e) => e.actor === 'gmail' && e.kind === 'signal')
   );
 }
 
@@ -48,10 +58,13 @@ export async function demoUpdates(email: string, expectedRunId?: string): Promis
     };
   }
   if (run.step === 'deciding') {
+    if (!(await delivered(run)))
+      return { status: 'waiting', message: 'Delivery verification pending.' };
     const answered = run.data.answers[String(run.data.round)]?.[person.participantId];
     if (mail.round === run.data.round && !answered) {
       return {
         status: 'invited',
+        ...(run.data.consentV1 ? { eligible: !!mail.proposal, version: mail.version } : {}),
         message: rehearsal()
           ? 'Simulated invitation pending. No real email or booking.'
           : "DEGE's meeting proposal is below and an answer is expected: answer_meeting with 'yes' or 'no', " +
@@ -107,16 +120,33 @@ export async function answerForPerson(
 export async function demoAnswer(
   email: string,
   answer: 'yes' | 'no',
-  { waitForNext = false }: { waitForNext?: boolean } = {},
+  {
+    waitForNext = false,
+    runId,
+    version,
+  }: { waitForNext?: boolean; runId?: string; version?: string } = {},
 ): Promise<DemoUpdate> {
   const [person, run] = await Promise.all([personByEmail(email), latestRun()]);
   const mail = run?.data.personEmail;
+  if (runId && run?.runId !== runId) throw new InvalidLinkCode();
   if (!person || !run || run.step !== 'deciding' || !mail || mail.round !== run.data.round) {
     return {
       ...(await demoUpdates(email)),
       message: 'There is nothing to answer right now. ' + AGAIN,
     };
   }
+  if (
+    run.data.consentV1 &&
+    (!mail.proposal ||
+      !mail.version ||
+      mail.version !== version ||
+      person.participantId !== run.data.personId ||
+      !(await delivered(run)))
+  )
+    return {
+      status: 'waiting',
+      message: 'No RSVP recorded. Check current invitation and eligibility via get_updates.',
+    };
   const result = await answerForPerson(
     run,
     {

@@ -155,6 +155,14 @@ it('requires fresh answers after both withdrawals and distinguishes host, group 
       ?.facts.map((f) => f.text),
   ).toContain('WhatsApp follow-up to Alex recorded');
 });
+it('keeps the headcount email and one final reply when their timestamps coincide', () => {
+  const facts = journey(complete, options).flatMap((step) => step.facts.map((fact) => fact.text));
+  expect(facts).toContain('Headcount update emailed to the test host');
+  expect(facts.filter((text) => text.startsWith('Host replied'))).toEqual([
+    'Host replied by email',
+    'Host replied to the final headcount',
+  ]);
+});
 it('uses exactly four provider excerpts without drafts or simulated stand-ins and suppresses sensitive data', () => {
   expect(correspondence(complete, options).map((m) => [m.text, m.fromHost, m.guests])).toEqual([
     ['Room for six?', false, 6],

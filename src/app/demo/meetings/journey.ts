@@ -234,7 +234,6 @@ export function journey(events: Event[], o: Options): Step[] {
       if (provider || !requests) continue;
       if (requests > 1) {
         finalAt ??= at;
-        last.push({ at, text: 'Host confirmed the table', source: 'simulated' });
       } else {
         hostAt ??= at;
         first.push({ at, text: 'Host agreed', source: 'simulated' });
@@ -250,7 +249,6 @@ export function journey(events: Event[], o: Options): Step[] {
       last.push({ at, text: 'Headcount update emailed to the test host', source: 'recorded' });
     } else if (kind === 'provider_final') {
       finalAt ??= at;
-      last.push({ at, text: 'Host replied by email', source: 'recorded' });
     } else if (kind === 'booked')
       first.push({ at, text: 'Room held for the group', source: 'simulated' });
     else if (kind === 'email') {

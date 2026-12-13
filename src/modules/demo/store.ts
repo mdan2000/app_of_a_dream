@@ -15,6 +15,7 @@ export type Step =
 
 export interface RunData {
   office?: boolean;
+  consentV1?: boolean;
   directMcp?: boolean;
   providerEmail?: boolean;
   finalRequested?: boolean;
@@ -34,7 +35,14 @@ export interface RunData {
   /** Not before this time (ms): the pause that lets the audience read the last event. */
   nextAt?: number;
   /** DEGE's latest email to the real person, for get_updates (MCP). */
-  personEmail?: { round: number; invitationId: string; text: string; final?: boolean };
+  personEmail?: {
+    round: number;
+    invitationId: string;
+    text: string;
+    final?: boolean;
+    proposal?: string;
+    version?: string;
+  };
   /** Since when the person's profile has been half-filled (ms). */
   partialSince?: number;
   /** When DEGE sent the current round's email (ms): app answers after it count for the round. */
