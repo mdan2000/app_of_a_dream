@@ -127,7 +127,7 @@ div > header.header nav {
 .entry:focus-visible {
   background: #f6f7fc;
 }
-.directory .entry:focus-visible {
+.directory .scroll .entry:focus-visible {
   outline: 2px solid var(--accent, #3535ed);
   outline-offset: -2px;
 }
@@ -165,7 +165,6 @@ div > header.header nav {
     padding-block: 12px 16px;
   }
   .toolbar input {
-    width: 100%;
     flex: 1 1 50%;
   }
   .toolbar select {
@@ -203,7 +202,7 @@ div > header.header nav {
     gap: 8px;
   }
   .directory {
-    --row: 106px;
+    --row: 104px;
   }
   .toolbar {
     gap: 8px;
@@ -264,6 +263,9 @@ div > header.header nav {
 [data-theme='traced'] .empty button {
   color: var(--accent);
 }
-.scroll {
-  padding-bottom: 54px;
+/* Keep the fixed appearance button clear of the list when it no longer fits beside it. */
+@media (max-width: 1160px) {
+  .scroll {
+    margin-bottom: calc(60px + env(safe-area-inset-bottom));
+  }
 }

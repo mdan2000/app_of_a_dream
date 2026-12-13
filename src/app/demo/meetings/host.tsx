@@ -1,12 +1,11 @@
 import { createContext } from 'react';
 import { tableName } from '@/modules/demo/shakers';
 import type { Meeting } from './proposals';
-import type { Mail } from './journey';
 import s from './host.module.css';
 export const TestHost = createContext('');
 
-export function Host({ meeting, phase }: { meeting?: Meeting; phase?: Mail['phase'] }) {
-  const rows = (meeting?.mail ?? []).filter((entry) => !phase || phase === entry.phase);
+export function Host({ meeting }: { meeting?: Meeting }) {
+  const rows = meeting?.mail ?? [];
   const last = rows.at(-1);
   const archived = meeting?.status === 'Archived';
   const stopped = archived || meeting?.status === 'Closed' || meeting?.status === 'Stopped';
@@ -17,7 +16,7 @@ export function Host({ meeting, phase }: { meeting?: Meeting; phase?: Mail['phas
       ? 'No request recorded yet.'
       : !last.fromHost
         ? 'Waiting for the host’s reply.'
-        : last.phase === 'initial' && !phase
+        : last.phase === 'initial'
           ? 'Headcount update not sent yet.'
           : null);
   return (

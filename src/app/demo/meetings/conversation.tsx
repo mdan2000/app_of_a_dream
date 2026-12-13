@@ -57,12 +57,12 @@ export function Thread({
   guest,
   round,
   dismiss,
+  enter,
 }: {
-  dismiss?: () => void;
   meeting: Meeting;
   guest: Guest;
   round: number;
-}) {
+} & ({ dismiss: () => void; enter?: never } | { dismiss?: never; enter: (id: string) => void })) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [reading, read] = useState(!!dismiss);
   useEffect(() => {
@@ -72,7 +72,6 @@ export function Thread({
     if (log && follow.current) log.scrollTop = log.scrollHeight;
   }, [reading]);
   const [technical, toggle] = useState(false);
-  const showSources = !dismiss || technical;
   const stream = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const alex = guest.name === 'Alex';
@@ -112,7 +111,7 @@ export function Thread({
           <p>
             <b>{line.text}</b>
             {technical && line.tool && <code>{line.tool}</code>}
-            {line.kind === 'step' && (!line.hidden || showSources) && line.detail && (
+            {line.kind === 'step' && (!line.hidden || technical) && line.detail && (
               <span>{line.detail}</span>
             )}
           </p>
@@ -151,7 +150,7 @@ export function Thread({
           {!alex && (
             <section>
               <h4>
-                {guest.name}’s profile {showSources && <small>Simulated</small>}
+                {guest.name}’s profile {technical && <small>Simulated</small>}
               </h4>
               <p>{guest.interest}</p>
               {guest.offer && <p>Can share: {guest.offer}</p>}
@@ -160,7 +159,7 @@ export function Thread({
           {links.length > 0 && (
             <section>
               <h4>
-                Why {guest.name} was matched {showSources && <small>Derived from profiles</small>}
+                Why {guest.name} was matched {technical && <small>Derived from profiles</small>}
               </h4>
               <ul>
                 {links.map((link) => {
@@ -182,6 +181,16 @@ export function Thread({
               </ul>
             </section>
           )}
+          <button
+            type="button"
+            className={panel.viewMeeting}
+            onClick={() => {
+              if (expanded) dialog.current?.close();
+              enter?.(meeting.id);
+            }}
+          >
+            View meeting <span aria-hidden="true">↗</span>
+          </button>
         </div>
       );
     }
@@ -228,9 +237,7 @@ export function Thread({
             !(dismiss && line.decision === 'yes' && line.body === guest.name + ' is in.') && (
               <p>{line.body}</p>
             )}
-          {dismiss && technical && !line.scripted && e.origin === 'simulated' && (
-            <small>Simulated</small>
-          )}
+          {technical && !line.scripted && e.origin === 'simulated' && <small>Simulated</small>}
           {line.going && (
             <p className={panel.going}>
               <span className={panel.faces}>
@@ -260,7 +267,7 @@ export function Thread({
               </dl>
             </details>
           )}
-          {showSources && line.scripted && <small>Scripted reply</small>}
+          {technical && line.scripted && <small>Scripted reply</small>}
           {technical && e.tool && <code>{e.tool}</code>}
         </div>
       </article>
@@ -296,15 +303,6 @@ export function Thread({
             </button>
           )}
         </div>
-        {!dismiss && (
-          <p className={panel.origin}>
-            {archived
-              ? 'Archived summary. Message text was not kept.'
-              : alex
-                ? 'MCP activity and simulated invitations. WhatsApp stays private.'
-                : 'Simulated guest and agent. ' + guest.name + ' is not a real person.'}
-          </p>
-        )}
         {alex &&
           (complete ? (
             <p className={panel.status} data-done="true">
@@ -332,12 +330,14 @@ export function Thread({
         role="log"
         aria-label="Recorded exchanges"
       >
-        {dismiss && technical && (
+        {technical && (
           <p className={panel.origin}>
             {archived
               ? 'Archived summary. Message text was not kept.'
               : alex
-                ? 'Instinct uses MCP. WhatsApp entries contain timestamps only.'
+                ? !dismiss
+                  ? 'MCP activity and simulated invitations. WhatsApp stays private.'
+                  : 'Instinct uses MCP. WhatsApp entries contain timestamps only.'
                 : guest.name + ' and their agent are simulated.'}
           </p>
         )}
@@ -345,24 +345,9 @@ export function Thread({
       </div>
       <footer>
         <span>Madrid time</span>
-        {(dismiss || (alex && entries.some((e) => e.technical || e.tool))) && (
-          <button
-            type="button"
-            aria-expanded={dismiss ? technical : undefined}
-            aria-pressed={dismiss ? undefined : technical}
-            onClick={() => {
-              toggle(!technical);
-            }}
-          >
-            {dismiss
-              ? technical
-                ? 'Hide details'
-                : 'Details'
-              : technical
-                ? 'Hide MCP details'
-                : 'Show MCP details'}
-          </button>
-        )}
+        <button type="button" aria-expanded={technical} onClick={() => toggle(!technical)}>
+          {technical ? 'Hide details' : 'Details'}
+        </button>
       </footer>
     </>
   );
