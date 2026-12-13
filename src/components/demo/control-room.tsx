@@ -72,11 +72,9 @@ function look(event: TimelineEvent): { icon: React.ReactNode; tone: string } {
 }
 
 export function ControlRoom({
-  personName,
   initial,
   email = { configured: true, sender: null },
 }: {
-  personName: string;
   initial: State;
   email?: { configured: boolean; sender: string | null };
 }) {
@@ -142,7 +140,7 @@ export function ControlRoom({
 
       <section className="rounded-2xl border border-border bg-card p-5">
         <p className="text-sm font-semibold text-muted-foreground">
-          {personName} sends one message to their own agent (Muse):
+          Anyone sends one message to their own agent (Muse, or another), with their own email:
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <p className="flex-1 rounded-xl bg-primary px-4 py-3 text-lg font-bold text-primary-foreground">
@@ -243,7 +241,7 @@ export function ControlRoom({
         })}
         {running && state.run?.step === 'await_profile' && (
           <p className="text-center text-sm font-semibold text-muted-foreground">
-            Waiting for {personName}’s agent…
+            Waiting for a personal agent…
           </p>
         )}
         {running && state.run?.step === 'deciding' && (
