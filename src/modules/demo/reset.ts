@@ -8,11 +8,13 @@ import venuesFile from '../../../data/venues.json';
 import { prisma, withDb } from '@/lib/db';
 import { PrismaVenueCatalogue } from '@/modules/demo-data/venue-catalogue';
 import { importVenues } from '@/modules/demo-data/venue-file';
-import { demoPerson } from './config';
+import { shakers } from './shakers';
+import { rehearsal, demoPerson } from './config';
 import { addEvent, createRun, type Run } from './store';
 
-export async function resetAndStart(): Promise<Run> {
+export async function resetAndStart(directMcp = false, providerEmail = false): Promise<Run> {
   const person = demoPerson();
+  if (rehearsal() && !person) throw new Error('DEMO_PERSON_EMAIL is not set');
   await withDb(() =>
     prisma.$transaction([
       prisma.demoRun.deleteMany(),
@@ -49,8 +51,20 @@ export async function resetAndStart(): Promise<Run> {
       }),
     );
   }
-  await importVenues(new PrismaVenueCatalogue(prisma), venuesFile, { confirm: true });
-  const run = await createRun('await_profile', { round: 0, roles: {}, answers: {} });
+  const office = rehearsal();
+  await importVenues(
+    new PrismaVenueCatalogue(prisma),
+    office ? [...venuesFile, shakers] : venuesFile,
+    { confirm: true },
+  );
+  const run = await createRun('await_profile', {
+    ...(office ? { office: true } : {}),
+    round: 0,
+    roles: {},
+    answers: {},
+    ...(providerEmail ? { providerEmail: true } : {}),
+    ...(directMcp ? { directMcp: true } : {}),
+  });
   await addEvent(run.runId, {
     actor: 'system',
     kind: 'start',

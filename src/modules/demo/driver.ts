@@ -1,3 +1,5 @@
+import { shakers, tableName, requestFor } from './shakers';
+import pacing from './pacing.json';
 /**
  * The demo story, one step per tick. The control room calls tick() every ~2 s; each call does at
  * most one step and saves where it stopped, so it fits Vercel's short functions and survives a
@@ -24,13 +26,29 @@ import { services } from '@/stubs/register';
 import { signAnswer } from './answer-links';
 import { decide } from './agents';
 import { completeWithEstimates } from './complete';
-import { demoPerson, personWaitMs } from './config';
+import { demoPerson, personWaitMs, rehearsal } from './config';
 import { demoEmail, emailText, type EmailKind, type MeetingDetails } from './emails';
-import { personaFor, SIM_PEOPLE, SIM_SLOTS, type Role } from './people';
-import { addEvent, claimRun, latestRun, saveRun, type Run, type RunData, type Step } from './store';
+import {
+  FOUNDER_TABLE,
+  tableIntroductions,
+  personaFor,
+  SIM_PEOPLE,
+  SIM_SLOTS,
+  type Role,
+} from './people';
+import {
+  addEvent,
+  claimRun,
+  latestRun,
+  listEvents,
+  saveRun,
+  type Run,
+  type RunData,
+  type Step,
+} from './store';
 
-export const STEP_PAUSE_MS = 2_500;
-const VENUE_THINK_MS = 3_000;
+export const STEP_PAUSE_MS = rehearsal() ? pacing.decisionMs : 2_500;
+const VENUE_THINK_MS = rehearsal() ? pacing.restaurantMs : 3_000;
 /** How long a half-filled profile may sit before DEGE estimates the rest. */
 const PARTIAL_GRACE_MS = 20_000;
 
@@ -125,7 +143,7 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
   const recipients = stillIn(all, data);
   const going = recipients.map((m) => m.name);
   const secret = runtimeConfig().sessionSecret;
-  const sender = demoEmailSender();
+  const sender = rehearsal() ? null : demoEmailSender();
   for (const m of recipients) {
     const link = (answer: 'yes' | 'no') =>
       `${appOrigin()}/a/${signAnswer(
@@ -144,7 +162,7 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
       meeting,
       going,
       left,
-      links: kind === 'final' ? undefined : { yes: link('yes'), no: link('no') },
+      links: rehearsal() || kind === 'final' ? undefined : { yes: link('yes'), no: link('no') },
     };
     if (m.isSimulated) continue;
     // A new question: the person's earlier answer on the site no longer stands, so the site
@@ -159,6 +177,32 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
     }
     data.personEmail = { round: data.round, invitationId: m.invitationId, text: emailText(input) };
     data.roundSentAt = Date.now();
+    if (!sender) {
+      data.personEmail.final = kind === 'final';
+      data.personEmail.text = [
+        data.office
+          ? tableName + ' · Coffee and seed fundraising · Simulation only'
+          : 'Simulated founder dinner · No external booking',
+        data.office
+          ? emailText(input).replace(
+              /^Hi Alex,.*$/m,
+              kind === 'invite'
+                ? `Hi Alex, I found a group of ${going.length} for coffee at Shakers to discuss your first seed round. Can you join?`
+                : kind === 'update'
+                  ? `Hi Alex, ${left.join(' and ')} can’t make it. Would you still like to join the remaining ${going.length}?`
+                  : `Hi Alex, all ${going.length} guests confirmed for coffee at Shakers.`,
+            )
+          : emailText(input),
+        ...tableIntroductions(going),
+      ].join('\n');
+      await addEvent(run.runId, {
+        actor: 'dege',
+        kind: 'email',
+        title: 'Simulated inbox: ' + demoEmail(input).subject,
+        body: data.personEmail.text,
+      });
+      continue;
+    }
     try {
       await sender.send(demoEmail(input), { timeoutMs: 10_000 });
       await addEvent(run.runId, {
@@ -192,6 +236,12 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
 
 function assignRoles(all: Member[]): RunData['roles'] {
   const sims = all.filter((m) => m.isSimulated);
+  if (rehearsal())
+    sims.sort(
+      (a, b) =>
+        FOUNDER_TABLE.findIndex((p) => p.name === a.name) -
+        FOUNDER_TABLE.findIndex((p) => p.name === b.name),
+    );
   const roles: RunData['roles'] = {};
   // Two can leave only if at least 3 stay, the minimum for a meeting.
   const leavers = Math.max(0, Math.min(2, all.length - 3));
@@ -210,6 +260,12 @@ function assignRoles(all: Member[]): RunData['roles'] {
  * configured demo person.
  */
 async function runPerson(run: Run) {
+  if (rehearsal()) {
+    const person = demoPerson();
+    return person
+      ? withDb(() => prisma.participant.findUnique({ where: { email: person.email } }))
+      : null;
+  }
   if (run.data.joinerEmail) {
     const email = run.data.joinerEmail;
     return withDb(() => prisma.participant.findUnique({ where: { email } }));
@@ -238,6 +294,7 @@ async function stepAwaitProfile(run: Run): Promise<Step> {
   const row = await runPerson(run);
   if (!row) return 'await_profile';
   if (row.profileStatus !== 'complete' || !row.city || row.city === 'Other') {
+    if (rehearsal()) return 'await_profile';
     // The agent shared something (it signed in and chatted) but stopped short, likely to ask the
     // person: DEGE estimates the rest instead, after a short grace for the agent to finish.
     if (!(row.interestsGoals || row.city || row.helpWith)) return 'await_profile';
@@ -262,14 +319,16 @@ async function stepAwaitProfile(run: Run): Promise<Step> {
       `City: ${row.city}`,
       `Interests: ${row.interestsGoals ?? '-'}`,
       `Can help with: ${row.helpWith ?? '-'}`,
+      `Comfort: ${row.comfortLevel}/5 · Group: ${row.preferredGroupSize}`,
       `Free: ${row.freeSlots.map((slot) => slot.replace('_', ' ')).join(', ')}`,
       `Budget: ${row.budgetMax ?? '-'} EUR`,
     ].join('\n'),
   });
+  const people = rehearsal() ? FOUNDER_TABLE : SIM_PEOPLE;
   // The city's other people (simulated): free at every slot, so they can join the person.
   await withDb(() =>
     prisma.participant.createMany({
-      data: SIM_PEOPLE.map((p) => ({
+      data: people.map((p) => ({
         name: p.name,
         email: `${p.name
           .toLowerCase()
@@ -294,8 +353,8 @@ async function stepAwaitProfile(run: Run): Promise<Step> {
   await addEvent(run.runId, {
     actor: 'dege',
     kind: 'matching',
-    title: `DEGE is grouping ${SIM_PEOPLE.length + 1} people in ${row.city}`,
-    body: SIM_PEOPLE.map((p) => `${p.name}: ${p.interestsGoals}`).join('\n'),
+    title: `DEGE is grouping ${people.length + 1} people in ${row.city}`,
+    body: people.map((p) => `${p.name}: ${p.interestsGoals}`).join('\n'),
   });
   return 'matching';
 }
@@ -314,7 +373,10 @@ async function stepMatching(run: Run): Promise<Step> {
   const personId = run.data.personId!;
   let ticket = await personTicket(personId);
   if (!ticket) {
-    const result = await services().matching.runRound(run.data.city as City, 'manual');
+    const result = await services().matching.runRound(
+      run.data.city as City,
+      rehearsal() ? 'auto' : 'manual',
+    );
     if (!result) return 'matching'; // a round is already running: look again next tick
     ticket = await personTicket(personId);
   }
@@ -364,7 +426,9 @@ async function stepBooking(run: Run): Promise<Step> {
       orderBy: [{ pricePerPerson: 'desc' }, { name: 'asc' }],
     }),
   );
-  const venue = venues[0];
+  const venue = run.data.office
+    ? venues.find((v) => v.name === shakers.name)
+    : venues.find((v) => v.name !== shakers.name);
   if (!venue) {
     await addEvent(run.runId, {
       actor: 'dege',
@@ -378,15 +442,28 @@ async function stepBooking(run: Run): Promise<Step> {
     actor: 'dege',
     kind: 'venue',
     title: `DEGE → ${venue.name}'s agent: booking request`,
-    body: `Hello ${venue.name} team, could you host a table for ${ticket.group.memberIds.length} people on ${whenText(
-      ticket.group.slotDateTime,
-    )} for 2 hours? Budget up to ${ticket.group.budgetCap} EUR per person.`,
+    body: run.data.office
+      ? requestFor(ticket.group.memberIds.length, whenText(ticket.group.slotDateTime), false)
+      : `Hello ${venue.name} team, could you host a table for ${ticket.group.memberIds.length} people on ${whenText(
+          ticket.group.slotDateTime,
+        )} for 2 hours? Budget up to ${ticket.group.budgetCap} EUR per person.`,
   });
   run.data.nextAt = Date.now() + VENUE_THINK_MS;
   return 'venue_reply';
 }
 
+async function awaitingEmail(run: Run, phase: 'initial' | 'final') {
+  return (
+    rehearsal() &&
+    run.data.providerEmail &&
+    !(await listEvents(run.runId)).some(
+      (e) => e.actor === 'venue' && e.kind === 'provider_' + phase,
+    )
+  );
+}
+
 async function stepVenueReply(run: Run): Promise<Step> {
+  if (await awaitingEmail(run, 'initial')) return 'venue_reply';
   const venue = await withDb(() =>
     prisma.venue.findUniqueOrThrow({ where: { venueId: run.data.venueId! } }),
   );
@@ -415,7 +492,9 @@ async function stepVenueReply(run: Run): Promise<Step> {
   await addEvent(run.runId, {
     actor: 'dege',
     kind: 'booked',
-    title: `Booked ${venue.name}. No approver needed.`,
+    title: run.data.office
+      ? 'Simulated room held at Shakers'
+      : `Booked ${venue.name}. No approver needed.`,
   });
   await sendRound(run, 'invite', all, []);
   return 'deciding';
@@ -485,7 +564,7 @@ async function stepDeciding(run: Run): Promise<Step> {
     }
   }
   if (person && !answers[person.participantId]) {
-    if (Date.now() < (data.personDeadline ?? 0)) {
+    if (rehearsal() || Date.now() < (data.personDeadline ?? 0)) {
       data.nextAt = Date.now() + 1_000;
       return 'deciding';
     }
@@ -542,24 +621,38 @@ async function stepDeciding(run: Run): Promise<Step> {
 }
 
 async function stepConfirmed(run: Run): Promise<Step> {
+  if (run.data.finalRequested && (await awaitingEmail(run, 'final'))) return 'confirmed';
   const all = await members(run.data.ticketId!);
   const going = stillIn(all, run.data);
   const venue = await withDb(() =>
     prisma.venue.findUniqueOrThrow({ where: { venueId: run.data.venueId! } }),
   );
+  if (!run.data.finalRequested) {
+    await addEvent(run.runId, {
+      actor: 'dege',
+      kind: 'venue',
+      title: `DEGE → ${venue.name}'s agent: final headcount ${going.length}`,
+      body: run.data.office
+        ? requestFor(going.length, '', true)
+        : `Final headcount: ${going.length} people. Thank you!`,
+    });
+    run.data.finalRequested = true;
+    if (rehearsal() && run.data.providerEmail) return 'confirmed';
+  }
   await addEvent(run.runId, {
     actor: 'dege',
     kind: 'confirmed',
     title: `Everyone left is in: ${going.map((m) => m.name).join(', ')}`,
   });
-  await addEvent(run.runId, {
-    actor: 'dege',
-    kind: 'venue',
-    title: `DEGE → ${venue.name}'s agent: final headcount ${going.length}`,
-    body: `Final headcount: ${going.length} people. Thank you!`,
-  });
+  if (rehearsal())
+    await addEvent(run.runId, {
+      actor: 'venue',
+      kind: 'venue',
+      title: venue.name + ' → DEGE: final table confirmed',
+      body: 'Table updated for ' + going.length + ' guests.',
+    });
   await sendRound(run, 'final', all, []);
-  return 'meeting';
+  return rehearsal() ? 'done' : 'meeting';
 }
 
 async function stepMeeting(run: Run): Promise<Step> {

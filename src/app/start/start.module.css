@@ -1,0 +1,725 @@
+/*
+ * /start: white paper, ink type, one cobalt. Inter with optical sizing and tight tracking.
+ * Text pairs: ink on white 19:1, soft ink on white 8.6:1, white on cobalt 7.3:1,
+ * pale cobalt on cobalt 5.4:1 (WCAG AA throughout).
+ */
+.page {
+  --ink: #0b0c11;
+  --ink-soft: #474a5e;
+  --paper: #ffffff;
+  --mist: #f1f1f5;
+  --line: #d6d6e3;
+  --cobalt: #3535ed;
+  --cobalt-deep: #2222c4;
+  --cobalt-pale: #dcdcff;
+  --problem: #a3171f;
+  --gutter: clamp(20px, 5vw, 56px);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-dege), ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
+  font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: -0.011em;
+  caret-color: var(--cobalt);
+  accent-color: var(--cobalt);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.page ::selection {
+  background: var(--cobalt);
+  color: #ffffff;
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 3px;
+}
+
+.page a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+.bar,
+.hero,
+.nextInner,
+.foot {
+  width: min(100% - 2 * var(--gutter), 1180px);
+  margin-inline: auto;
+}
+
+/* Top bar */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 68px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.mark {
+  width: 34px;
+  height: auto;
+  flex: none;
+  fill: none;
+  stroke: var(--cobalt);
+  stroke-width: 4;
+}
+
+.mark circle {
+  fill: var(--cobalt);
+  stroke: none;
+}
+
+.barLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 14px;
+  margin-right: -14px;
+  border-radius: 12px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition: background-color 160ms ease;
+}
+
+.barLink:hover {
+  background: var(--mist);
+}
+
+/* Hero */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'title' 'lede' 'composer' 'aside';
+  row-gap: 28px;
+  padding-block: clamp(20px, 4vh, 40px) clamp(64px, 10vw, 120px);
+}
+
+.title {
+  grid-area: title;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  font-size: clamp(2.625rem, 7.4vw, 5.75rem);
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+
+.title span {
+  display: block;
+  text-wrap: balance;
+}
+
+.accent {
+  color: var(--cobalt);
+}
+
+/* The one authored moment: a cobalt block that uncovers the headline, once. */
+.title::after {
+  content: '';
+  position: absolute;
+  inset: -0.04em -0.06em -0.1em;
+  background: var(--cobalt);
+  transform: scaleX(0);
+  transform-origin: right center;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .title::after {
+    animation: uncover 1100ms var(--ease-out) 140ms backwards;
+  }
+}
+
+@keyframes uncover {
+  from {
+    transform: scaleX(1);
+  }
+}
+
+.lede {
+  grid-area: lede;
+  max-width: 34em;
+  font-size: clamp(1.125rem, 1.1vw + 0.85rem, 1.5rem);
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+
+.aside {
+  grid-area: aside;
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  max-width: 34em;
+  padding-top: 12px;
+  color: var(--ink-soft);
+}
+
+.aside h2 {
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.017em;
+}
+
+.aside p {
+  text-wrap: pretty;
+}
+
+.aside a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration-line: underline;
+}
+
+.aside a:hover {
+  color: var(--cobalt);
+}
+
+.demo {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+/* Composer */
+
+.composer {
+  grid-area: composer;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--ink);
+}
+
+.choice {
+  min-width: 0;
+}
+
+.legend {
+  margin-bottom: 12px;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.segments {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--mist);
+}
+
+.segment {
+  position: relative;
+  flex: 1 1 auto;
+  display: grid;
+  cursor: pointer;
+}
+
+.segment input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segment span {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.segment:hover span {
+  color: var(--ink);
+}
+
+.segment input:checked + span {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.segment input:focus-visible + span {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 3px;
+}
+
+.draft {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.draftHead,
+.draftFoot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.quiet,
+.inlineAction {
+  color: var(--cobalt);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration-line: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.quiet {
+  /* A 44px target around a small word. */
+  padding: 12px 8px;
+  margin: -12px -8px;
+}
+
+.quiet:hover,
+.inlineAction:hover {
+  color: var(--cobalt-deep);
+}
+
+/* The draft reads as a message about to be sent: one tight corner, like an outgoing bubble. */
+.message {
+  display: block;
+  width: 100%;
+  min-height: 12.5rem;
+  padding: 18px 20px;
+  border: 1px solid transparent;
+  border-radius: 22px 22px 6px 22px;
+  background: var(--mist);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  letter-spacing: -0.014em;
+  resize: vertical;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.message:hover {
+  border-color: var(--line);
+}
+
+.message:focus-visible {
+  border-color: var(--cobalt);
+  background: var(--paper);
+  outline-offset: 2px;
+}
+
+.message[aria-invalid='true'] {
+  border-color: var(--problem);
+}
+
+.hint,
+.count,
+.notice,
+.noticeProblem,
+.warning {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.hint,
+.count,
+.notice {
+  color: var(--ink-soft);
+}
+
+.hint {
+  text-wrap: pretty;
+}
+
+.count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.warning,
+.noticeProblem {
+  color: var(--problem);
+}
+
+.actions {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 14px;
+  font-weight: 600;
+  letter-spacing: -0.017em;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.primary {
+  min-height: 58px;
+  padding-inline: 24px;
+  background: var(--cobalt);
+  color: #ffffff;
+  font-size: 1.0625rem;
+}
+
+.primary:hover {
+  background: var(--cobalt-deep);
+}
+
+.primary:active {
+  background: var(--ink);
+}
+
+.secondary {
+  flex: 1 1 0;
+  min-height: 48px;
+  padding-inline: 16px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.secondary:hover {
+  border-color: var(--ink);
+}
+
+.secondary:active {
+  background: var(--mist);
+}
+
+.primary:disabled,
+.primary[aria-disabled='true'],
+.secondary:disabled {
+  background: var(--mist);
+  border-color: transparent;
+  color: var(--ink-soft);
+  cursor: not-allowed;
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 220ms var(--ease-out);
+}
+
+.primary:hover .icon {
+  transform: translate(2px, -2px);
+}
+
+.secondaryRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.secondaryRow:empty {
+  display: none;
+}
+
+.notice,
+.noticeProblem {
+  min-height: 1.45em;
+  text-wrap: pretty;
+}
+
+.notes {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.notes p {
+  text-wrap: pretty;
+}
+
+.notes a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration-line: underline;
+}
+
+.notes a:hover {
+  color: var(--cobalt);
+}
+
+.byHand summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.byHand summary::-webkit-details-marker {
+  display: none;
+}
+
+.byHand summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.75px solid currentColor;
+  border-bottom: 1.75px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 220ms var(--ease-out);
+}
+
+.byHand[open] summary::before {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.byHand summary:hover {
+  color: var(--cobalt);
+}
+
+.address {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--ink);
+}
+
+.addressRow {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.addressRow input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+  padding-inline: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+}
+
+.addressRow .secondary {
+  flex: none;
+}
+
+/* The path when a one-time code is needed (outside demo mode). */
+
+.path {
+  display: grid;
+  gap: 14px;
+  counter-reset: path;
+}
+
+.path li {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  counter-increment: path;
+  text-wrap: pretty;
+}
+
+.path li::before {
+  content: counter(path);
+  color: var(--cobalt);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pathText {
+  max-width: 34em;
+  text-wrap: pretty;
+}
+
+/* What happens next: the cobalt half of the page. */
+
+.next {
+  background: var(--cobalt);
+  color: #ffffff;
+  padding-block: clamp(56px, 9vw, 112px);
+}
+
+.next ::selection {
+  background: #ffffff;
+  color: var(--cobalt);
+}
+
+.next :focus-visible {
+  outline-color: #ffffff;
+}
+
+.next h2 {
+  font-size: clamp(1.875rem, 3.6vw, 3rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.steps {
+  display: grid;
+  gap: 28px;
+  margin-top: clamp(28px, 5vw, 56px);
+  counter-reset: step;
+}
+
+.steps li {
+  counter-increment: step;
+  padding-top: 18px;
+  border-top: 1px solid rgb(255 255 255 / 0.4);
+}
+
+.steps li::before {
+  content: counter(step);
+  display: block;
+  margin-bottom: 20px;
+  color: var(--cobalt-pale);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps h3 {
+  font-size: 1.3125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.steps p {
+  max-width: 30em;
+  margin-top: 8px;
+  color: var(--cobalt-pale);
+  text-wrap: pretty;
+}
+
+/* Footer */
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-block: 28px 36px;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-left: -4px;
+}
+
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.foot a:hover {
+  color: var(--cobalt);
+  text-decoration-line: underline;
+}
+
+@media (min-width: 720px) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(24px, 4vw, 56px);
+  }
+}
+
+@media (min-width: 980px) {
+  .bar {
+    min-height: 76px;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 468px);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      'title title'
+      'lede composer'
+      'aside composer';
+    column-gap: clamp(56px, 9vw, 136px);
+    row-gap: 32px;
+  }
+
+  .title {
+    margin-bottom: clamp(4px, 1vw, 16px);
+  }
+
+  /* The composer is the taller column: the supporting notes stay beside it while it scrolls. */
+  .aside {
+    position: sticky;
+    top: 32px;
+    align-self: start;
+    padding-top: 0;
+  }
+}

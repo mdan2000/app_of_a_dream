@@ -1,0 +1,116 @@
+.profile {
+  overflow: auto;
+  padding: clamp(16px, 3vw, 52px);
+  padding-top: clamp(16px, 2vw, 36px);
+}
+
+.cover,
+.thumbnail {
+  display: block;
+  position: relative;
+  background: #f5f5f8;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.cover {
+  height: clamp(230px, 38vh, 500px);
+  margin-bottom: 22px;
+}
+
+.profile img {
+  object-fit: cover;
+}
+
+.profile h2 {
+  font-size: clamp(30px, 3.3vw, 58px);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  font-weight: 550;
+  text-wrap: balance;
+}
+
+.meta,
+.group {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.meta {
+  margin: 12px 0 20px;
+  font-size: 15px;
+}
+
+.meta a,
+.profile button:hover {
+  color: #3037ed;
+}
+
+.profile a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.profile :is(button, a):focus-visible {
+  outline: 2px solid #3037ed;
+  outline-offset: 4px;
+}
+
+.profile h3 {
+  margin: 26px 0 12px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.profile button {
+  text-align: left;
+  font-weight: 550;
+}
+
+.group {
+  width: 100%;
+  border-top: 1px solid #e1e3ed;
+  padding: 14px 0;
+}
+
+.group small,
+.profile p,
+.credits {
+  color: #59596b;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.more {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(10px, 1.5vw, 24px);
+}
+
+.thumbnail {
+  aspect-ratio: 1.85;
+  margin-bottom: 8px;
+}
+
+.credits {
+  display: inline-block;
+  margin-top: 24px;
+}
+
+@media (max-width: 800px) {
+  .cover {
+    height: min(25vh, 54vw);
+    margin-bottom: 14px;
+  }
+  .more {
+    font-size: 14px;
+  }
+  .thumbnail {
+    aspect-ratio: 1.35;
+  }
+}

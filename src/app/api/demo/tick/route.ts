@@ -12,7 +12,14 @@ export const maxDuration = 60;
 async function view(run: Run | null): Promise<Response> {
   if (!run) return json({ run: null, events: [] });
   return json({
-    run: { runId: run.runId, step: run.step, round: run.data.round },
+    run: {
+      runId: run.runId,
+      step: run.step,
+      office: run.data.office,
+      provider: run.data.providerEmail,
+      directMcp: run.data.directMcp,
+      round: run.data.round,
+    },
     events: await listEvents(run.runId),
   });
 }

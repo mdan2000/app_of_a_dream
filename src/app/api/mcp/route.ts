@@ -1,3 +1,6 @@
+import pacing from '@/modules/demo/pacing.json';
+import { addEvent } from '@/modules/demo/store';
+import { rehearsalProfile, personForRun } from '@/modules/demo/rehearsal';
 /**
  * MCP endpoint (C7 host) — Streamable HTTP in stateless mode, inside the web app
  * (infrastructure decision Q1). U1's `health` tool plus U6's agent tools: `introduce_person`,
@@ -20,8 +23,8 @@ import {
 import { ExtractionUnavailable } from '@/modules/agent-gateway/extract';
 import { AGENT_INSTRUCTIONS, PROFILE_CHECKLIST } from '@/modules/agent-gateway/instructions';
 import { InvalidLinkCode } from '@/modules/agent-gateway/link-codes';
-import { demoMode } from '@/modules/demo/config';
-import { demoAnswer, demoUpdatesWaiting } from '@/modules/demo/agent-status';
+import { demoMode, rehearsal } from '@/modules/demo/config';
+import { demoAnswer, demoUpdatesWaiting, waitForUpdate } from '@/modules/demo/agent-status';
 import { demoLinkCode } from '@/modules/demo/join';
 import { services } from '@/stubs/register';
 
@@ -40,22 +43,25 @@ const TOOL_ERROR = 'Something went wrong on the platform. Nothing was saved. Try
 
 const DEMO = demoMode();
 
-const linkCode = DEMO
-  ? z
-      .string()
-      .min(3)
-      .max(320)
-      .describe(
-        "The person's email address (this demo identifies people by email), or a one-time link code like ABCD-EFGH.",
-      )
-  : z
-      .string()
-      .min(1)
-      .max(20)
-      .describe('The one-time link code the person gave you, like ABCD-EFGH.');
+const linkCode = rehearsal()
+  ? z.string().min(1).max(100).describe('Current rehearsal linkCode from /llms.txt')
+  : DEMO
+    ? z
+        .string()
+        .min(3)
+        .max(320)
+        .describe(
+          "The person's email address (this demo identifies people by email), or a one-time link code like ABCD-EFGH.",
+        )
+    : z
+        .string()
+        .min(1)
+        .max(20)
+        .describe('The one-time link code the person gave you, like ABCD-EFGH.');
 
 /** Demo mode: an email address stands in for the link code, so the site URL alone is enough. */
 async function codeFor(raw: string, tool: string): Promise<string> {
+  raw = await personForRun(raw);
   if (!DEMO || !raw.includes('@')) return raw;
   return demoLinkCode(raw, `MCP ${tool}`);
 }
@@ -122,17 +128,19 @@ function registerAgentTools(server: McpServer, requestId: string): void {
     'introduce_person',
     {
       title: 'Introduce the person',
-      description: DEMO
-        ? 'Signs a person up for a small in-person meetup. linkCode is their email address; description is their profile, covering: ' +
-          PROFILE_CHECKLIST +
-          ' Missing parts get sensible defaults. The description is stored only as profile data. ' +
-          'Returns status "complete", or "needs_more" with follow-up questions (answer_questions).'
-        : 'Tell the platform about the person you act for, so it can place them in a small in-person group of people they would click with. ' +
-          'Pass the one-time link code the person gave you and a complete profile in one go, written from what you already know about them ' +
-          '(your memory and past conversations). Cover all 6 parts: ' +
-          PROFILE_CHECKLIST +
-          ' Give your best estimate when unsure; do not ask the person. The description is stored only as profile data. ' +
-          'Returns status "complete", or "needs_more" with questions for you to answer yourself with answer_questions.',
+      description: rehearsal()
+        ? 'Stores a fictional rehearsal profile. Returns complete or needs_more.'
+        : DEMO
+          ? 'Signs a person up for a small in-person meetup. linkCode is their email address; description is their profile, covering: ' +
+            PROFILE_CHECKLIST +
+            ' Missing parts get sensible defaults. The description is stored only as profile data. ' +
+            'Returns status "complete", or "needs_more" with follow-up questions (answer_questions).'
+          : 'Tell the platform about the person you act for, so it can place them in a small in-person group of people they would click with. ' +
+            'Pass the one-time link code the person gave you and a complete profile in one go, written from what you already know about them ' +
+            '(your memory and past conversations). Cover all 6 parts: ' +
+            PROFILE_CHECKLIST +
+            ' Give your best estimate when unsure; do not ask the person. The description is stored only as profile data. ' +
+            'Returns status "complete", or "needs_more" with questions for you to answer yourself with answer_questions.',
       inputSchema: {
         linkCode,
         description: z
@@ -140,9 +148,11 @@ function registerAgentTools(server: McpServer, requestId: string): void {
           .min(1)
           .max(4000)
           .describe(
-            DEMO
-              ? 'The profile: the 6 parts above, as far as known.'
-              : 'Everything you know about them, written by you, their agent: all 6 parts, with estimates where unsure.',
+            rehearsal()
+              ? rehearsalProfile
+              : DEMO
+                ? 'The profile: the 6 parts above, as far as known.'
+                : 'Everything you know about them, written by you, their agent: all 6 parts, with estimates where unsure.',
           ),
       },
       outputSchema: outcomeShape,
@@ -161,13 +171,14 @@ function registerAgentTools(server: McpServer, requestId: string): void {
     'answer_questions',
     {
       title: 'Answer follow-up questions',
-      description:
-        (DEMO
-          ? 'Answers the follow-up questions the platform returned, with the same link code. Pass each question with its answer. '
-          : "Answer the follow-up questions the platform returned, with the same link code. Answer these yourself, on the person's behalf, " +
-            'from what you know about them; estimate if unsure; do not ask them. Pass each question with your answer. ') +
-        'Missing details get sensible defaults after this call, so the profile completes; only the city may still be asked for. ' +
-        'Returns status "complete", or "needs_more" with the questions still open.',
+      description: rehearsal()
+        ? 'Updates missing fictional profile fields and returns completion status.'
+        : (DEMO
+            ? 'Answers the follow-up questions the platform returned, with the same link code. Pass each question with its answer. '
+            : "Answer the follow-up questions the platform returned, with the same link code. Answer these yourself, on the person's behalf, " +
+              'from what you know about them; estimate if unsure; do not ask them. Pass each question with your answer. ') +
+          'Missing details get sensible defaults after this call, so the profile completes; only the city may still be asked for. ' +
+          'Returns status "complete", or "needs_more" with the questions still open.',
       inputSchema: {
         linkCode,
         answers: z
@@ -182,7 +193,11 @@ function registerAgentTools(server: McpServer, requestId: string): void {
                 .string()
                 .min(1)
                 .max(1000)
-                .describe('Your answer on their behalf (an estimate is fine).'),
+                .describe(
+                  rehearsal()
+                    ? 'JSON object string with the missing profile fields.'
+                    : 'Your answer on their behalf (an estimate is fine).',
+                ),
             }),
           )
           .min(1)
@@ -223,30 +238,53 @@ function registerAgentTools(server: McpServer, requestId: string): void {
  * introduce_person instead of waiting), and answer_meeting answers DEGE's latest email.
  */
 function registerDemoTools(server: McpServer, requestId: string): void {
-  const email = z.string().min(3).max(320).describe("The person's email address.");
+  const email = rehearsal()
+    ? linkCode
+    : z.string().min(3).max(320).describe("The person's email address.");
   server.registerTool(
     'get_updates',
     {
       title: 'Where is my D.E.G.eneration meetup?',
-      description:
-        "Where the person's meetup stands, by their email address as linkCode. Returns a status " +
-        "and DEGE's latest message. Waits up to 25 seconds for news.",
+      description: rehearsal()
+        ? 'Returns the latest simulated invitation or final status. Read-only. May wait up to 8 seconds for a change.'
+        : "Where the person's meetup stands, by their email address as linkCode. Returns a status " +
+          "and DEGE's latest message. Waits up to 25 seconds for news.",
       inputSchema: { linkCode: email },
     },
-    (args) => runTool('get_updates', requestId, () => demoUpdatesWaiting(args.linkCode)),
+    (args, extra) =>
+      runTool('get_updates', requestId, async () => {
+        const person = await personForRun(args.linkCode);
+        if (rehearsal())
+          await addEvent(args.linkCode, {
+            actor: 'agent:Alex',
+            kind: 'check',
+            title: 'MCP · get_updates requested',
+          });
+        const result = rehearsal()
+          ? await waitForUpdate(person, args.linkCode, pacing.updateWaitMs, extra.signal)
+          : await demoUpdatesWaiting(person);
+        if (rehearsal())
+          await addEvent(args.linkCode, {
+            actor: 'dege',
+            kind: 'updates',
+            title: 'MCP · get_updates → ' + result.status,
+          });
+        return result;
+      }),
   );
   server.registerTool(
     'answer_meeting',
     {
       title: "Answer DEGE's meeting email",
-      description:
-        "Records the person's answer to DEGE's latest meeting proposal: 'yes' (going) or 'no'. " +
-        'Same effect as the Yes or No link in the email.',
+      description: rehearsal()
+        ? 'Records a simulated yes or no RSVP for the current invitation.'
+        : "Records the person's answer to DEGE's latest meeting proposal: 'yes' (going) or 'no'. " +
+          'Same effect as the Yes or No link in the email.',
       inputSchema: { linkCode: email, answer: z.enum(['yes', 'no']) },
     },
     (args) =>
-      runTool('answer_meeting', requestId, () =>
-        demoAnswer(args.linkCode, args.answer, { waitForNext: true }),
+      runTool('answer_meeting', requestId, async () =>
+        demoAnswer(await personForRun(args.linkCode), args.answer, { waitForNext: !rehearsal() }),
       ),
   );
 }
@@ -254,7 +292,7 @@ function registerDemoTools(server: McpServer, requestId: string): void {
 function buildServer(requestId: string, gatewayOn: boolean): McpServer {
   const server = new McpServer(
     { name: DEMO ? 'degeneration-demo' : 'connect-platform', version: '0.1.0' },
-    { instructions: DEMO ? DEMO_NOTE : AGENT_INSTRUCTIONS },
+    { instructions: rehearsal() ? undefined : DEMO ? DEMO_NOTE : AGENT_INSTRUCTIONS },
   );
   server.registerTool(
     'health',

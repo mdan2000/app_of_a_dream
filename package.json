@@ -29,7 +29,17 @@
     "demo:preview": "tsx scripts/demo.ts preview",
     "demo:agents": "tsx scripts/demo-agents.ts",
     "demo:dev": "tsx scripts/demo.ts dev",
-    "demo:venues": "tsx scripts/demo-venues.ts"
+    "demo:venues": "tsx scripts/demo-venues.ts",
+    "agent:reset": "tsx scripts/rehearse.ts reset",
+    "agent:watch": "tsx scripts/rehearse.ts watch",
+    "agent:status": "tsx scripts/rehearse.ts status",
+    "agent:live": "tsx scripts/rehearse.ts live",
+    "agent:sync": "tsx scripts/rehearse.ts sync",
+    "agent:history": "tsx scripts/rehearse.ts history",
+    "agent:send": "tsx scripts/rehearse.ts send",
+    "agent:prompt": "tsx scripts/rehearse.ts prompt",
+    "agent:signal": "tsx scripts/rehearse.ts signal",
+    "agent:brief": "tsx scripts/rehearse.ts brief"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

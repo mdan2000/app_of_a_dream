@@ -48,3 +48,12 @@ export function emailSetup(env: Env = process.env): { configured: boolean; sende
   const sender = env.EMAIL_FROM?.trim() || null;
   return { configured: Boolean(key && sender), sender };
 }
+
+export function rehearsal() {
+  return (
+    process.env.NODE_ENV === 'development' &&
+    demoMode() &&
+    process.env.LOCAL_REHEARSAL === 'true' &&
+    process.env.LLM_MODE === 'fake'
+  );
+}

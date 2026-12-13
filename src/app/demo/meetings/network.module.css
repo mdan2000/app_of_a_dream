@@ -1,0 +1,424 @@
+/* ── the space ─────────────────────────────────────────────── */
+.space {
+  position: relative;
+  min-height: 0;
+  background: white;
+  color: #12131a;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.keyline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 3vw 0;
+  gap: 12px;
+}
+.keyline h1 {
+  font-weight: 550;
+  font-size: clamp(23px, 2.1vw, 36px);
+  letter-spacing: -0.055em;
+}
+.keyline span {
+  font-size: 14px;
+  color: #68687b;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+/* The canvas takes its size from the stage, never the other way round. */
+.graph {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  outline: none;
+}
+.graph:focus-visible {
+  outline: 2px solid #3535ed;
+  outline-offset: -5px;
+  border-radius: 12px;
+}
+.hint {
+  position: absolute;
+  left: 3vw;
+  bottom: 22px;
+  font-size: 13px;
+  color: #68687b;
+  pointer-events: none;
+}
+.hint span:last-child {
+  display: none;
+}
+.tools {
+  position: absolute;
+  right: 3vw;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tools button {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  border: 1px solid #dcdde8;
+  border-radius: 9px;
+  background: white;
+  color: #3d3e52;
+  font-size: 13px;
+  font-weight: 550;
+  transition:
+    background 0.16s,
+    border-color 0.16s,
+    color 0.16s;
+}
+.tools button:hover {
+  background: #f1f1ff;
+  border-color: #c5c6f5;
+  color: #3535ed;
+}
+.tools .reset {
+  padding: 0 12px;
+  margin-right: 4px;
+}
+
+/* ── the rail ──────────────────────────────────────────────── */
+.rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: white;
+  color: #12131a;
+  overflow: auto;
+}
+.rail * {
+  scrollbar-width: thin;
+  scrollbar-color: #e1e3ed transparent;
+}
+.rail ::selection {
+  background: #dcdcff;
+  color: #12131a;
+}
+.rail select {
+  color-scheme: light;
+}
+.rail button:focus-visible,
+.tools button:focus-visible {
+  outline: 2px solid #3535ed;
+  outline-offset: -2px;
+}
+.back,
+.bio {
+  padding: 17px var(--gutter, 22px);
+  text-align: left;
+}
+.back,
+.bio button {
+  color: #3535ed;
+}
+.bio {
+  padding-block: 3px 16px;
+}
+.bio small {
+  font-size: 13px;
+  color: #59596b;
+}
+.bio h2 {
+  font-size: clamp(21px, 1.8vw, 32px);
+  font-weight: 550;
+  letter-spacing: -0.055em;
+}
+.bio p {
+  font-size: 15px;
+}
+.bio button {
+  margin-top: 14px;
+  text-align: left;
+}
+.bio button:hover,
+.back:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tabs {
+  display: flex;
+  gap: 22px;
+  padding: 0 var(--gutter, 22px);
+  border-bottom: 1px solid #e1e3ed;
+}
+.tabs button {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 11px 0 10px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: #636371;
+  font-weight: 600;
+  transition:
+    color 0.16s,
+    border-color 0.16s;
+}
+.tabs button:hover {
+  color: #23244a;
+}
+.tabs button[aria-selected='true'] {
+  color: #3535ed;
+  border-bottom-color: #3535ed;
+}
+.tabs span {
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b6c80;
+  font-variant-numeric: tabular-nums;
+}
+.panel {
+  flex: 1;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+}
+
+.people {
+  flex: 1;
+  overflow: auto;
+  min-height: 140px;
+  padding-bottom: 58px;
+}
+.people button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 13px var(--gutter, 22px);
+  text-align: left;
+  border-bottom: 1px solid #e1e3ed;
+}
+.people button:hover {
+  background: #eeeeff;
+}
+.people button div {
+  min-width: 0;
+}
+.people p,
+.empty {
+  padding: 18px var(--gutter, 22px);
+  color: #59596b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.people b {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.people b i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 9px;
+}
+.people span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #616277;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.people small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: #656979;
+}
+.people code {
+  align-self: flex-start;
+  font: 13px monospace;
+  font-variant-numeric: tabular-nums;
+  color: #59596b;
+  white-space: nowrap;
+}
+
+/* ── conversation ──────────────────────────────────────────── */
+/* Alex's recorded exchange arrives as a ready-made panel; it only needs room. */
+.panel:has(.thread) {
+  min-height: 390px;
+}
+.thread {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.thread > section {
+  flex: 1;
+  border-right: 0;
+}
+.thread > section h2 {
+  font-size: 20px;
+}
+.talk {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px var(--gutter, 22px) 58px;
+}
+.notice {
+  padding: 11px 13px;
+  border: 1px solid #e1e3ed;
+  border-radius: 10px;
+  background: #f7f7fb;
+  color: #45465a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.notice b {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: #3535ed;
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.chat {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin-top: 18px;
+}
+.chat li {
+  width: fit-content;
+  max-width: 92%;
+}
+.chat li[data-from='agent'] {
+  margin-left: auto;
+}
+.chat b {
+  display: block;
+  padding: 0 3px 5px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #171727;
+}
+.chat li[data-from='agent'] b {
+  color: #3234db;
+  text-align: right;
+}
+/* Dashed outlines mark every bubble here as reconstructed, unlike a recorded exchange. */
+.chat p {
+  padding: 10px 14px;
+  border: 1px dashed #c6c7d6;
+  border-radius: 4px 15px 15px 15px;
+  background: #f4f5f9;
+  color: #1b1c2a;
+  font-size: 15px;
+  line-height: 1.42;
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+}
+.chat li[data-from='agent'] p {
+  border-color: #b4b5f2;
+  border-radius: 15px 4px 15px 15px;
+  background: #eeeeff;
+}
+.chat small {
+  display: block;
+  padding: 4px 3px 0;
+  font-size: 12px;
+  color: #636478;
+  text-align: right;
+}
+
+/* ── motion ────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  .chat li {
+    animation: say 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+  .reset {
+    animation: appear 0.24s ease-out;
+  }
+  @keyframes say {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tools button,
+  .tabs button {
+    transition: none;
+  }
+}
+
+/* ── small and touch screens ───────────────────────────────── */
+@media (pointer: coarse) {
+  .hint span:first-child {
+    display: none;
+  }
+  .hint span:last-child {
+    display: inline;
+  }
+  .tools button {
+    min-width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 800px) {
+  .keyline {
+    padding-top: 10px;
+  }
+  .keyline span {
+    font-size: 11px;
+  }
+  .hint {
+    display: none;
+  }
+  .back {
+    padding-block: 10px 8px;
+  }
+  .bio {
+    padding-bottom: 10px;
+  }
+  .bio button {
+    margin-top: 8px;
+  }
+  .people button {
+    padding: 9px 16px;
+  }
+  .people span {
+    font-size: 12px;
+  }
+  .talk {
+    padding-bottom: 24px;
+  }
+}

@@ -1,3 +1,4 @@
+import { rehearsal } from '@/modules/demo/config';
 /**
  * FR3.2: Claude (`claude-sonnet-5-5`, MODELS.default) turns an agent's free text into the six
  * profile fields. The fixed rules are in `system`; the agent's text goes only into `messages`,
@@ -123,6 +124,18 @@ export async function extractProfile(
   input: ExtractionInput,
   context: { requestId?: string } = {},
 ): Promise<ProfilePatch> {
+  if (rehearsal()) {
+    const texts =
+      input.kind === 'description' ? [input.text] : input.answers.map((item) => item.answer);
+    try {
+      return texts.reduce<ProfilePatch>(
+        (patch, text) => ({ ...patch, ...sanitizeExtraction(JSON.parse(text)) }),
+        {},
+      );
+    } catch {
+      throw new ExtractionUnavailable();
+    }
+  }
   try {
     const response = await llm.complete({
       system: EXTRACTION_SYSTEM_PROMPT,

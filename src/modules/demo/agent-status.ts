@@ -3,6 +3,8 @@
  * get_updates tells it where the story is and gives it DEGE's latest email; answer_meeting
  * records its answer to that email, exactly like following the email's link.
  */
+import { InvalidLinkCode } from '@/modules/agent-gateway/link-codes';
+import { rehearsal } from './config';
 import { prisma, withDb } from '@/lib/db';
 import { services } from '@/stubs/register';
 import { tick } from './driver';
@@ -16,7 +18,9 @@ export interface DemoUpdate {
   email?: string;
 }
 
-const AGAIN = 'get_updates waits up to 25 seconds for news on each call.';
+const AGAIN = rehearsal()
+  ? 'Call get_updates again in 5 seconds with the same linkCode.'
+  : 'get_updates waits up to 25 seconds for news on each call.';
 
 async function personByEmail(email: string) {
   return withDb(() =>
@@ -24,14 +28,16 @@ async function personByEmail(email: string) {
   );
 }
 
-export async function demoUpdates(email: string): Promise<DemoUpdate> {
+export async function demoUpdates(email: string, expectedRunId?: string): Promise<DemoUpdate> {
   const [person, run] = await Promise.all([personByEmail(email), latestRun()]);
+  if (expectedRunId && run?.runId !== expectedRunId) throw new InvalidLinkCode();
   if (!person || person.profileStatus !== 'complete' || !run) {
     return {
       status: 'not_joined',
-      message:
-        'This email has not joined a D.E.G.eneration meetup yet. introduce_person (linkCode = the email address) ' +
-        'signs them up; there is no event to wait for before joining.',
+      message: rehearsal()
+        ? 'Call introduce_person with the current rehearsal linkCode and a fictional JSON profile.'
+        : 'This email has not joined a D.E.G.eneration meetup yet. introduce_person (linkCode = the email address) ' +
+          'signs them up; there is no event to wait for before joining.',
     };
   }
   const mail = run.data.personEmail;
@@ -46,9 +52,10 @@ export async function demoUpdates(email: string): Promise<DemoUpdate> {
     if (mail.round === run.data.round && !answered) {
       return {
         status: 'invited',
-        message:
-          "DEGE's meeting proposal is below and an answer is expected: answer_meeting with 'yes' or 'no', " +
-          'or the matching link in the message.',
+        message: rehearsal()
+          ? 'Simulated invitation pending. No real email or booking.'
+          : "DEGE's meeting proposal is below and an answer is expected: answer_meeting with 'yes' or 'no', " +
+            'or the matching link in the message.',
         email: mail.text,
       };
     }
@@ -58,7 +65,16 @@ export async function demoUpdates(email: string): Promise<DemoUpdate> {
       email: mail.text,
     };
   }
-  if (run.step === 'confirmed' || run.step === 'meeting') {
+  if (rehearsal() && run.step === 'confirmed')
+    return {
+      status: 'answered',
+      message: 'Waiting for the host to confirm the final headcount. ' + AGAIN,
+    };
+  if (
+    run.step === 'confirmed' ||
+    run.step === 'meeting' ||
+    (rehearsal() && run.step === 'done' && mail.final)
+  ) {
     return { status: 'confirmed', message: "Everyone has confirmed. It's on!", email: mail.text };
   }
   return {
@@ -130,4 +146,22 @@ export async function demoAnswer(
 /** get_updates and the inbox: waits (moving the story on) until there is news, then answers. */
 export function demoUpdatesWaiting(email: string): Promise<DemoUpdate> {
   return waitForNews({ read: () => demoUpdates(email), advance: tick });
+}
+
+// Bound the wait inside one MCP request. Recheck the run on every read so
+// a reset cannot leak the next rehearsal's invitation to a previous caller.
+export async function waitForUpdate(
+  email: string,
+  runId: string,
+  waitMs: number,
+  signal: AbortSignal,
+) {
+  const deadline = Date.now() + Math.min(8000, Math.max(0, waitMs));
+  for (;;) {
+    signal.throwIfAborted();
+    const update = await demoUpdates(email, runId);
+    const remaining = deadline - Date.now();
+    if (!['waiting', 'answered'].includes(update.status) || remaining <= 0) return update;
+    await new Promise<void>((resolve) => setTimeout(resolve, Math.min(350, remaining)));
+  }
 }

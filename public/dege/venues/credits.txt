@@ -1,0 +1,53 @@
+Venue photographs
+Resized and converted to WebP for the demo. Framing varies by screen.
+Commons images retain the licenses listed below. Other images belong to
+their respective rights holders. No open license is implied.
+
+centrocentro.webp — Madrid City Tourism
+https://www.esmadrid.com/informacion-turistica/centrocentro
+
+matadero.webp — Francesco Pinton / Madrid City Tourism
+https://www.esmadrid.com/informacion-turistica/matadero-madrid
+
+encendida.webp — Madrid City Tourism
+https://www.esmadrid.com/informacion-turistica/la-casa-encendida
+
+conde-duque.webp — Madrid City Tourism
+https://www.esmadrid.com/informacion-turistica/conde-duque
+
+caixaforum.webp — Madrid City Tourism
+https://www.esmadrid.com/informacion-turistica/caixaforum-madrid
+
+toma.webp — Toma Café
+https://toma.cafe/pages/cafeterias
+
+bicicleta.webp — La Bicicleta Café
+https://www.labicicletacafe.com/
+
+gijon.webp — Roberto Garcia / CC BY 2.0 https://creativecommons.org/licenses/by/2.0/
+https://commons.wikimedia.org/wiki/File:Caf%C3%A9_Gij%C3%B3n.jpg
+
+campana.webp — Confitería La Campana
+https://confiterialacampana.com/
+
+horas.webp — Café de las Horas
+https://cafedelashoras.com/
+
+santa-catalina.webp — Horchatería Santa Catalina
+https://www.horchateriasantacatalina.com/
+
+gats.webp — 4 Gats
+https://4gats.com/
+
+rinconcillo.webp — El Rinconcillo
+https://www.elrinconcillo.es/
+
+jaume.webp — Canaan / CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+https://commons.wikimedia.org/wiki/File:Bibl_Lesseps.JPG
+
+sevilla.webp — Anual / CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+https://commons.wikimedia.org/wiki/File:Biblioteca_publica_sevilla_001.jpg
+
+marsella.webp — Enric / CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:004_Bar_Marsella,_c._Sant_Pau_65_(Barcelona),_interior.jpg
+Shakers office · Shakers Madrid event page · https://www.shakersworks.com/ai-tour-madrid-ia-para-ctos-y-l%C3%ADderes-tecnol%C3%B3gicos · Local demo only.
