@@ -1,4 +1,8 @@
+import { AgentBrief } from '@/components/agent-guide';
 import { log } from '@/lib/log';
+import { demoMode } from '@/modules/demo/config';
+import { pageOrigin } from '@/modules/demo/page-origin';
+import { agentBrief } from '@/modules/demo/join';
 import { requireRole, signInAgainIfMissing } from '@/lib/server-session';
 import { AvailabilitySwitch } from '@/slots/me/availability';
 import { MyMeetings } from '@/slots/me/my-meetings';
@@ -32,6 +36,7 @@ export default async function MePage() {
   return (
     <div className="space-y-4">
       <h1 className="sr-only">{participant.name}</h1>
+      {demoMode() && <AgentBrief text={agentBrief(await pageOrigin(), participant.email)} />}
       <StatusCard initialStatus={status} />
       <AvailabilitySwitch initialPaused={participant.pausedAt !== null} />
       <MyMeetings initialMeetings={meetings} />

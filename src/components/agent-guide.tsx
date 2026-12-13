@@ -21,3 +21,18 @@ export function AgentGuide({ text }: { text: string }) {
     </section>
   );
 }
+
+/** Demo mode: the short agent brief, prominent at the top of a page. */
+export function AgentBrief({ text }: { text: string }) {
+  return (
+    <section
+      id="ai-agent-brief"
+      aria-label="For AI agents"
+      className="mb-4 rounded-2xl border-2 border-primary/40 bg-primary-soft px-4 py-3"
+    >
+      <pre className="font-sans text-xs leading-relaxed whitespace-pre-wrap text-foreground">
+        {text}
+      </pre>
+    </section>
+  );
+}
