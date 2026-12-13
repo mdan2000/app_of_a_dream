@@ -15,6 +15,8 @@ export type Step =
 
 export interface RunData {
   personId?: string;
+  /** The email of whoever's agent joined this run first: the demo follows that person. */
+  joinerEmail?: string;
   city?: string;
   ticketId?: string;
   venueId?: string;
@@ -100,6 +102,15 @@ export async function recordAnswer(
       ARRAY['answers', ${String(round)}],
       COALESCE(data->'answers'->${String(round)}, '{}'::jsonb) || jsonb_build_object(${participantId}::text, ${answer}::text),
       true), updated_at = now() WHERE run_id = ${runId}`,
+  );
+}
+
+/** The first agent to join a run picks its person; later joins do not take it over. */
+export async function claimPerson(runId: string, email: string): Promise<void> {
+  await withDb(
+    () =>
+      prisma.$executeRaw`UPDATE demo_run SET data = data || jsonb_build_object('joinerEmail', ${email}::text)
+      WHERE run_id = ${runId} AND step = 'await_profile' AND NOT (data ? 'joinerEmail')`,
   );
 }
 

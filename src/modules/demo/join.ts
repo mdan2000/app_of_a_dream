@@ -7,7 +7,7 @@
 import { services } from '@/stubs/register';
 import { PROFILE_CHECKLIST } from '@/modules/agent-gateway/instructions';
 import { demoPerson } from './config';
-import { addEvent, latestRun } from './store';
+import { addEvent, claimPerson, latestRun } from './store';
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -22,6 +22,7 @@ export async function demoLinkCode(rawEmail: string, how: string, name?: string)
   });
   const run = await latestRun();
   if (run) {
+    await claimPerson(run.runId, email);
     await addEvent(run.runId, {
       actor: `agent:${person.name}`,
       kind: 'mcp',

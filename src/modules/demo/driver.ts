@@ -194,11 +194,38 @@ function assignRoles(all: Member[]): RunData['roles'] {
 
 // ---------------------------------------------------------------------------------------------
 
-async function stepAwaitProfile(run: Run): Promise<Step> {
+/**
+ * Whose demo this is: the person whose agent joined first (any email), else whoever started a
+ * profile on the website since the reset (the reset empties or removes everyone else), else the
+ * configured demo person.
+ */
+async function runPerson(run: Run) {
+  if (run.data.joinerEmail) {
+    const email = run.data.joinerEmail;
+    return withDb(() => prisma.participant.findUnique({ where: { email } }));
+  }
+  const started = await withDb(() =>
+    prisma.participant.findFirst({
+      where: {
+        isSimulated: false,
+        OR: [
+          { interestsGoals: { not: null } },
+          { city: { not: null } },
+          { helpWith: { not: null } },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+  );
+  if (started) return started;
   const person = demoPerson();
-  const row = person
-    ? await withDb(() => prisma.participant.findUnique({ where: { email: person.email } }))
+  return person
+    ? withDb(() => prisma.participant.findUnique({ where: { email: person.email } }))
     : null;
+}
+
+async function stepAwaitProfile(run: Run): Promise<Step> {
+  const row = await runPerson(run);
   if (!row) return 'await_profile';
   if (row.profileStatus !== 'complete' || !row.city || row.city === 'Other') {
     // The agent shared something (it signed in and chatted) but stopped short, likely to ask the
@@ -579,6 +606,7 @@ export async function tick(): Promise<Run | null> {
     for (const [round, byPerson] of Object.entries(fresh.data.answers ?? {})) {
       run.data.answers[round] = { ...byPerson, ...(run.data.answers[round] ?? {}) };
     }
+    run.data.joinerEmail ??= fresh.data.joinerEmail;
   }
   await saveRun(run.runId, step, run.data);
   return { ...run, step };
