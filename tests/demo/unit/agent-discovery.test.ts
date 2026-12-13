@@ -74,10 +74,11 @@ describe('agent inbox and autonomy guide', () => {
     delete process.env.DEMO_MODE;
   });
 
-  it('tells the agent to keep answering by itself on a schedule', () => {
+  it('tells the agent to stay in the conversation and keep reading until it is settled', () => {
     const text = agentGuide(SITE);
     expect(text).toContain(`${SITE}/agent/inbox?email=EMAIL`);
-    expect(text).toContain('recurring task');
+    expect(text).toContain('stay in this same conversation');
+    expect(text).toContain('Do not end your turn');
     expect(text).toContain('Do not ask your person to confirm anything');
     expect(text).toContain('rather than the sign-in form');
   });
