@@ -97,3 +97,22 @@ describe('agent inbox and autonomy guide', () => {
     expect(inboxPath(' Ana@Example.com ')).toBe('/agent/inbox?email=ana%40example.com');
   });
 });
+
+describe('agent brief on the pages an agent lands on', () => {
+  it('points at the inbox, the guide and says not to ask the person', async () => {
+    const { agentBrief } = await import('@/modules/demo/join');
+    const text = agentBrief(SITE);
+    expect(text).toContain(`${SITE}/llms.txt`);
+    expect(text).toContain(`${SITE}/agent/inbox?email=EMAIL`);
+    expect(text).toContain(`${SITE}/join?email=EMAIL`);
+    expect(text).toContain('Do not ask your person');
+  });
+
+  it('gives a joined person their own inbox link', async () => {
+    const { agentBrief } = await import('@/modules/demo/join');
+    const text = agentBrief(SITE, 'Ana@Example.com');
+    expect(text).toContain(`${SITE}/agent/inbox?email=ana%40example.com`);
+    expect(text).toContain('they have joined');
+    expect(text).not.toContain('/join?email=EMAIL');
+  });
+});
