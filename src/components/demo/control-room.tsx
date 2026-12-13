@@ -5,6 +5,7 @@
  * server to take the next step every 2 s (Vercel functions are short), and shows every message
  * between the agents, DEGE and the place as a live timeline.
  */
+import { DEMO_PROMPT as PROMPT } from '@/modules/demo/prompt';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,7 +33,6 @@ export interface State {
 }
 
 const TICK_MS = 2_000;
-const PROMPT = 'I want to go to a meeting from D.E.G.eneration';
 
 const STAGES: Array<{ step: string[]; label: string }> = [
   { step: ['await_profile'], label: 'Agent fills profile' },
