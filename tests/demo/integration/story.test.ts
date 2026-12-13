@@ -75,6 +75,11 @@ describe('demo story on real Postgres', () => {
         !answeredInApp
       ) {
         answeredInApp = true;
+        // DEGE's update reopened the invitation on the site: the earlier "yes" no longer stands.
+        const reopened = await prisma.invitation.findUniqueOrThrow({
+          where: { invitationId: now!.data.personEmail!.invitationId },
+        });
+        expect(reopened.response).toBeNull();
         await services().tickets.respond(
           now!.data.personEmail!.invitationId,
           now!.data.personId!,

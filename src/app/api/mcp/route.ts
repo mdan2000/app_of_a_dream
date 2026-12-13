@@ -244,7 +244,10 @@ function registerDemoTools(server: McpServer, requestId: string): void {
         'Same effect as the Yes or No link in the email.',
       inputSchema: { linkCode: email, answer: z.enum(['yes', 'no']) },
     },
-    (args) => runTool('answer_meeting', requestId, () => demoAnswer(args.linkCode, args.answer)),
+    (args) =>
+      runTool('answer_meeting', requestId, () =>
+        demoAnswer(args.linkCode, args.answer, { waitForNext: true }),
+      ),
   );
 }
 

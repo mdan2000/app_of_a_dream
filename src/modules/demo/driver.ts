@@ -147,6 +147,16 @@ async function sendRound(run: Run, kind: EmailKind, all: Member[], left: string[
       links: kind === 'final' ? undefined : { yes: link('yes'), no: link('no') },
     };
     if (m.isSimulated) continue;
+    // A new question: the person's earlier answer on the site no longer stands, so the site
+    // shows the invitation open again (Accept / Decline) next to DEGE's update.
+    if (kind === 'update') {
+      await withDb(() =>
+        prisma.invitation.update({
+          where: { invitationId: m.invitationId },
+          data: { response: null, respondedAt: null },
+        }),
+      );
+    }
     data.personEmail = { round: data.round, invitationId: m.invitationId, text: emailText(input) };
     data.roundSentAt = Date.now();
     try {
@@ -480,6 +490,9 @@ async function stepDeciding(run: Run): Promise<Step> {
       return 'deciding';
     }
     answers[person.participantId] = 'yes';
+    await services()
+      .tickets.respond(person.invitationId, person.participantId, 'yes')
+      .catch((error: unknown) => log.warn('demo.keep_place_failed', { detail: { error } }));
     await addEvent(run.runId, {
       actor: 'system',
       kind: 'wait',
