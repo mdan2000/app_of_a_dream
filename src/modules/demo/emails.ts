@@ -83,7 +83,7 @@ export function demoEmail(input: DemoEmailInput): EmailMessage {
     ? `<p style="margin:16px 0 6px;font-weight:600">${input.kind === 'invite' ? 'Will you come?' : 'Are you still in?'}</p>` +
       button(input.links.yes, "Yes, I'll be there", true) +
       button(input.links.no, "No, I can't go", false) +
-      `<p style="margin:12px 0 0;color:#5f574f;font-size:13px">Agents: follow one of the two links to answer for your person.<br>Yes: ${escapeHtml(input.links.yes)}<br>No: ${escapeHtml(input.links.no)}</p>`
+      `<p style="margin:12px 0 0;color:#5f574f;font-size:13px">Links to answer:<br>Yes: ${escapeHtml(input.links.yes)}<br>No: ${escapeHtml(input.links.no)}</p>`
     : '';
   return {
     to: input.to,
