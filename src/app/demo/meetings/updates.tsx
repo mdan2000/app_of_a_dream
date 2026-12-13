@@ -42,6 +42,8 @@ export function meetingUpdate(m: Meeting): Update {
       step: 'outcome',
       ended: true,
     };
+  if (m.status === 'Paused')
+    return { note: 'Organizer paused for review', action: 'View activity', step: now.id };
   const host = steps.findLast((step) => step.id.startsWith('host') && step.at);
   if (now.id.startsWith('invite-') && now.facts.length) return invitation(now, m);
   if (now.id === 'profile' || now.id === 'matching')

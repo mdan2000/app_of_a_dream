@@ -1,3 +1,5 @@
+import { pendingProposal } from '../src/modules/demo/proposal';
+import { setupMessage } from '../src/modules/demo/instinct-draft';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
@@ -22,7 +24,7 @@ Object.assign(process.env, env, {
 });
 const { prisma } = await import('../src/lib/db');
 const { resetAndStart } = await import('../src/modules/demo/reset');
-const { latestRun } = await import('../src/modules/demo/store');
+const { latestRun, listEvents } = await import('../src/modules/demo/store');
 const sessions = await import('./instinct/session');
 const local = 'http://localhost:3055';
 const command = process.argv[2] ?? 'reset';
@@ -46,14 +48,20 @@ try {
     await browser.close();
   } else if (command === 'brief') {
     const run = await latestRun();
-    if (!run || run.step !== 'await_profile' || run.data.directMcp)
-      throw Error('Use a fresh email run.');
+    if (!run || run.step !== 'await_profile') throw Error('Use a fresh run.');
     console.log(
-      readFileSync('scripts/instinct/brief.txt', 'utf8')
-        .replace('{{url}}', env.APP_ORIGIN + '/llms.txt?run=' + run.runId)
-        .replace('{{mcp}}', new URL('/api/mcp', env.APP_ORIGIN).href)
-        .replace('{{subject}}', 'DEGE-' + run.runId.slice(-6).toUpperCase()),
+      setupMessage(
+        readFileSync('scripts/instinct/brief.txt', 'utf8'),
+        env.APP_ORIGIN!,
+        run.runId,
+        !!run.data.directMcp,
+      ),
     );
+  } else if (command === 'proposal') {
+    const run = await latestRun();
+    if (!process.argv[3]) throw Error('Expected the current run ID');
+    const draft = pendingProposal(run, process.argv[3], run ? await listEvents(run.runId) : []);
+    console.log('Subject: ' + draft.subject + '\n\n' + draft.body);
   } else if (command === 'provider-reply' || command === 'provider-sent') {
     // Record a verified Gmail message after delivery. This command never sends.
     const sent = command === 'provider-sent';
@@ -86,7 +94,8 @@ try {
       },
     });
   } else if (command === 'sync') await sessions.sync();
-  else if (command === 'signal') await sessions.recordSignal(process.argv[3], process.argv[4]);
+  else if (command === 'signal')
+    await sessions.recordSignal(process.argv[3], process.argv[4], process.argv[5]);
   else if (command === 'history') sessions.history();
   else if (command === 'send' || command === 'prompt') await sessions.send(command === 'prompt');
   else if (command === 'reset') {

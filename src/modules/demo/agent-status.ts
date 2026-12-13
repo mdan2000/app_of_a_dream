@@ -1,3 +1,4 @@
+import { needsDelivery } from './proposal';
 /**
  * Demo mode: what the person's agent can ask over MCP instead of (or as well as) reading email.
  * get_updates tells it where the story is and gives it DEGE's latest email; answer_meeting
@@ -8,23 +9,31 @@ import { rehearsal } from './config';
 import { prisma, withDb } from '@/lib/db';
 import { services } from '@/stubs/register';
 import { tick } from './driver';
-import { addEvent, latestRun, recordAnswer, type Run } from './store';
+import { addEvent, latestRun, listEvents, recordAnswer, type Run } from './store';
 import { waitForNews } from './wait';
 
 export interface DemoUpdate {
   status: 'not_joined' | 'waiting' | 'invited' | 'answered' | 'confirmed' | 'done';
   message: string;
+  phase?: 'dege_review' | 'host_pending';
   /** DEGE's latest email to the person, when there is one to answer or read. */
   email?: string;
+  version?: string;
+  eligible?: boolean;
 }
 
-const AGAIN = rehearsal()
-  ? 'Call get_updates again in 5 seconds with the same linkCode.'
-  : 'get_updates waits up to 25 seconds for news on each call.';
+const AGAIN = rehearsal() ? '' : ' get_updates waits up to 25 seconds for news on each call.';
 
 async function personByEmail(email: string) {
   return withDb(() =>
     prisma.participant.findUnique({ where: { email: email.trim().toLowerCase() } }),
+  );
+}
+
+async function delivered(run: Run) {
+  return (
+    !needsDelivery(run) ||
+    (await listEvents(run.runId)).some((e) => e.actor === 'gmail' && e.kind === 'signal')
   );
 }
 
@@ -35,25 +44,36 @@ export async function demoUpdates(email: string, expectedRunId?: string): Promis
     return {
       status: 'not_joined',
       message: rehearsal()
-        ? 'Call introduce_person with the current rehearsal linkCode and a fictional JSON profile.'
+        ? 'Signup is incomplete.'
         : 'This email has not joined a D.E.G.eneration meetup yet. introduce_person (linkCode = the email address) ' +
           'signs them up; there is no event to wait for before joining.',
     };
   }
+  if (run.data.organizer?.hold)
+    return {
+      status: 'waiting',
+      phase: 'dege_review',
+      message: 'DEGE paused the plan for internal review. The meetup is unconfirmed.',
+    };
   const mail = run.data.personEmail;
+  if (rehearsal() && run.step === 'done' && !mail?.final)
+    return { status: 'done', message: 'The process ended without final confirmation.' };
   if (['await_profile', 'matching', 'booking', 'venue_reply'].includes(run.step) || !mail) {
     return {
       status: 'waiting',
-      message: `Joined. DEGE is grouping people and booking a place. ${AGAIN}`,
+      message: `Joined. DEGE is coordinating the meetup.${AGAIN}`,
     };
   }
   if (run.step === 'deciding') {
+    if (!(await delivered(run)))
+      return { status: 'waiting', message: 'Delivery verification pending.' };
     const answered = run.data.answers[String(run.data.round)]?.[person.participantId];
     if (mail.round === run.data.round && !answered) {
       return {
         status: 'invited',
+        ...(run.data.consentV1 ? { eligible: !!mail.proposal, version: mail.version } : {}),
         message: rehearsal()
-          ? 'Simulated invitation pending. No real email or booking.'
+          ? 'Invitation pending. The meetup is unconfirmed.'
           : "DEGE's meeting proposal is below and an answer is expected: answer_meeting with 'yes' or 'no', " +
             'or the matching link in the message.',
         email: mail.text,
@@ -61,14 +81,15 @@ export async function demoUpdates(email: string, expectedRunId?: string): Promis
     }
     return {
       status: 'answered',
-      message: `Your answer is recorded. The other agents are deciding; DEGE emails again if anything changes. ${AGAIN}`,
+      message: `Your answer is recorded. Group responses are pending.${AGAIN}`,
       email: mail.text,
     };
   }
   if (rehearsal() && run.step === 'confirmed')
     return {
       status: 'answered',
-      message: 'Waiting for the host to confirm the final headcount. ' + AGAIN,
+      phase: 'host_pending',
+      message: 'The host has yet to confirm the final headcount.',
     };
   if (
     run.step === 'confirmed' ||
@@ -107,16 +128,43 @@ export async function answerForPerson(
 export async function demoAnswer(
   email: string,
   answer: 'yes' | 'no',
-  { waitForNext = false }: { waitForNext?: boolean } = {},
+  {
+    waitForNext = false,
+    runId,
+    version,
+  }: { waitForNext?: boolean; runId?: string; version?: string } = {},
 ): Promise<DemoUpdate> {
   const [person, run] = await Promise.all([personByEmail(email), latestRun()]);
   const mail = run?.data.personEmail;
-  if (!person || !run || run.step !== 'deciding' || !mail || mail.round !== run.data.round) {
+  if (runId && run?.runId !== runId) throw new InvalidLinkCode();
+  if (
+    !person ||
+    !run ||
+    run.data.organizer?.hold ||
+    run.step !== 'deciding' ||
+    !mail ||
+    mail.round !== run.data.round
+  ) {
+    const current = await demoUpdates(email, runId);
+    if (current.phase || current.status === 'confirmed' || current.status === 'done')
+      return current;
     return {
-      ...(await demoUpdates(email)),
-      message: 'There is nothing to answer right now. ' + AGAIN,
+      ...current,
+      message: 'There is nothing to answer right now.' + AGAIN,
     };
   }
+  if (
+    run.data.consentV1 &&
+    (!mail.proposal ||
+      !mail.version ||
+      mail.version !== version ||
+      person.participantId !== run.data.personId ||
+      !(await delivered(run)))
+  )
+    return {
+      status: 'waiting',
+      message: 'No RSVP recorded. The invitation or its eligibility could not be verified.',
+    };
   const result = await answerForPerson(
     run,
     {
@@ -136,10 +184,10 @@ export async function demoAnswer(
     status: 'answered',
     message:
       result === 'already'
-        ? 'You already answered this email. ' + AGAIN
+        ? 'You already answered this email.' + AGAIN
         : answer === 'yes'
-          ? `Recorded: going. DEGE writes again if anything changes. ${AGAIN}`
-          : 'Recorded: not going. DEGE will tell the group.',
+          ? `Recorded: going.${AGAIN}`
+          : 'Recorded: not going.',
   };
 }
 
@@ -161,7 +209,12 @@ export async function waitForUpdate(
     signal.throwIfAborted();
     const update = await demoUpdates(email, runId);
     const remaining = deadline - Date.now();
-    if (!['waiting', 'answered'].includes(update.status) || remaining <= 0) return update;
+    if (
+      update.phase === 'dege_review' ||
+      !['waiting', 'answered'].includes(update.status) ||
+      remaining <= 0
+    )
+      return update;
     await new Promise<void>((resolve) => setTimeout(resolve, Math.min(350, remaining)));
   }
 }

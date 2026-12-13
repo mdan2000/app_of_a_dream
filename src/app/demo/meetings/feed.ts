@@ -65,15 +65,17 @@ export function activeMeeting({ run, events }: State): Meeting | null {
   });
   const status = first('confirmed')
     ? 'Confirmed'
-    : run.step === 'failed'
-      ? 'Stopped'
-      : run.step === 'done'
-        ? 'Closed'
-        : group
-          ? 'Coordinating'
-          : profile
-            ? 'Matching'
-            : 'Connecting';
+    : first('review')
+      ? 'Paused'
+      : run.step === 'failed'
+        ? 'Stopped'
+        : run.step === 'done'
+          ? 'Closed'
+          : group
+            ? 'Coordinating'
+            : profile
+              ? 'Matching'
+              : 'Connecting';
   const atShakers = office || first('venue')?.title.includes('→ Shakers');
   const mail = atShakers ? correspondence(events, options) : [];
   const log = events
@@ -98,20 +100,24 @@ export function activeMeeting({ run, events }: State): Meeting | null {
     provider,
     threads: exchanges(events, names),
     decisions,
-    placeStatus: updated
-      ? 'Headcount confirmed'
-      : steps.find((step) => step.id === 'host-final')?.state === 'now'
-        ? 'Updating headcount'
-        : first('booked')
-          ? 'Initial booking'
-          : first('venue')
-            ? provider && !mail.length
-              ? 'Preparing request'
-              : 'Request sent'
-            : 'Awaiting group',
+    placeStatus: first('review')
+      ? 'Paused for review'
+      : updated
+        ? 'Headcount confirmed'
+        : steps.find((step) => step.id === 'host-final')?.state === 'now'
+          ? 'Updating headcount'
+          : first('booked') || first('provider_initial')
+            ? 'Initial booking'
+            : first('venue')
+              ? provider && !mail.length
+                ? 'Preparing request'
+                : 'Request sent'
+              : 'Awaiting group',
     title: group ? (atShakers ? tableName : 'Founders’ dinner') : 'Alex · Networking request',
     detail:
-      'Instinct via MCP · Simulated guests and venue' +
+      (provider
+        ? 'Instinct via MCP · Simulated guests and test host'
+        : 'Instinct via MCP · Simulated guests and venue') +
       (group ? ' · Invitation ' + (run.round + 1) : ''),
     status,
     city,

@@ -14,7 +14,9 @@ export type Step =
   | 'failed';
 
 export interface RunData {
+  organizer?: import('../organizer/workflow').Session;
   office?: boolean;
+  consentV1?: boolean;
   directMcp?: boolean;
   providerEmail?: boolean;
   finalRequested?: boolean;
@@ -34,7 +36,14 @@ export interface RunData {
   /** Not before this time (ms): the pause that lets the audience read the last event. */
   nextAt?: number;
   /** DEGE's latest email to the real person, for get_updates (MCP). */
-  personEmail?: { round: number; invitationId: string; text: string; final?: boolean };
+  personEmail?: {
+    round: number;
+    invitationId: string;
+    text: string;
+    final?: boolean;
+    proposal?: string;
+    version?: string;
+  };
   /** Since when the person's profile has been half-filled (ms). */
   partialSince?: number;
   /** When DEGE sent the current round's email (ms): app answers after it count for the round. */
@@ -84,6 +93,26 @@ export async function claimRun(run: Run, now: number): Promise<boolean> {
 
 export async function saveRun(runId: string, step: Step, data: RunData): Promise<void> {
   const { busySince: _released, ...rest } = data;
+  // Claude may be in flight while an MCP answer arrives. Lock only for the final
+  // merge, never across a provider call, so the two writes cannot lose an RSVP.
+  if (rest.organizer) {
+    await withDb(() =>
+      prisma.$transaction(async (tx) => {
+        const [row] = await tx.$queryRaw<
+          Array<{ data: RunData }>
+        >`SELECT data FROM demo_run WHERE run_id = ${runId} FOR UPDATE`;
+        if (!row) throw Error('Organizer run no longer exists');
+        for (const [round, byPerson] of Object.entries(row.data.answers)) {
+          rest.answers[round] = { ...rest.answers[round], ...byPerson };
+        }
+        await tx.demoRun.update({
+          where: { runId },
+          data: { step, data: rest as unknown as Prisma.InputJsonValue },
+        });
+      }),
+    );
+    return;
+  }
   await withDb(() =>
     prisma.demoRun.update({
       where: { runId },
@@ -136,7 +165,10 @@ export async function addEvent(
 
 export async function listEvents(runId: string): Promise<TimelineEvent[]> {
   const rows = await withDb(() =>
-    prisma.demoEvent.findMany({ where: { runId }, orderBy: { at: 'asc' } }),
+    prisma.demoEvent.findMany({
+      where: { runId, kind: { not: 'organizer_receipt' } },
+      orderBy: { at: 'asc' },
+    }),
   );
   return rows.map((r) => ({ ...r, at: r.at.toISOString() }));
 }

@@ -84,11 +84,10 @@ const statusText = document.querySelector('[role=status]');
 const recipient = document.querySelector('label span');
 const drafts = [
   editor.value,
-  editor.value.replace(/^Instinct/, 'Muse'),
-  editor.value.replace(/^Instinct, help/, 'Help'),
+  editor.value.replace(/^Instinct,/, 'Muse,'),
+  editor.value.replace(/^Instinct, can/, 'Can'),
 ];
 let selected = 0;
-
 const openChat = document.querySelector('#open-chat');
 function updateDraft() {
   drafts[selected] = editor.value;

@@ -1,3 +1,5 @@
+import { pendingProposal } from '../../src/modules/demo/proposal';
+import { signupMessage } from '../../src/modules/demo/instinct-draft';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -65,11 +67,29 @@ export async function sync() {
   }
   await archive(sent.Text);
 }
-export async function recordSignal(id: string | undefined, at: string | undefined) {
+export async function recordSignal(
+  id: string | undefined,
+  at: string | undefined,
+  receivedSubject?: string,
+) {
   const run = await latestRun();
   if (!run || run.runId !== id || !at || !Number.isFinite(Date.parse(at)))
     throw Error('Expected current run ID and Gmail delivery ISO timestamp');
-  const sent = (await listEvents(id)).find((e) => e.kind === 'whatsapp');
+  const events = await listEvents(id);
+  if (run.data.consentV1 || !run.data.personEmail) {
+    const { issued, subject } = pendingProposal(run, id, events);
+    if (
+      Date.parse(at) < issued ||
+      Date.parse(at) > Date.now() ||
+      receivedSubject !== subject ||
+      !/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(at)
+    )
+      throw Error('Expected verified inbox delivery time after invitation and exact subject');
+    await stamp(id, 'signal', 'Gmail · proposal delivery verified', at);
+    await archive();
+    return;
+  }
+  const sent = events.find((e) => e.kind === 'whatsapp');
   if (!sent || Date.parse(at) < Date.parse(sent.at) || Date.parse(at) > Date.now())
     throw Error('Delivery outside run');
   await stamp(id, 'signal', 'Gmail · invitation signal delivered', at);
@@ -143,11 +163,9 @@ export async function send(preview: boolean) {
   if (!run || (!preview && run.step !== 'await_profile')) throw Error('Requires a fresh run.');
   const url = process.env.APP_ORIGIN + '/llms.txt?run=' + run.runId;
   const variant = process.argv[3] ?? (run.data.directMcp ? 'direct' : 'email');
-  if (!['prompt', 'email', 'direct'].includes(variant)) throw Error('Unknown prompt variant');
-  const template = readFileSync('scripts/instinct/' + variant + '.txt', 'utf8').trim();
-  if (variant !== 'email' && template.split('{{url}}').length !== 2)
-    throw Error('Expected one {{url}}');
-  const prompt = template.replace('{{url}}', url);
+  if (variant !== (run.data.directMcp ? 'direct' : 'email'))
+    throw Error('Use the notification path selected at reset.');
+  const prompt = signupMessage(process.env.APP_ORIGIN!, run.runId);
   console.log(prompt);
   if (preview) {
     if (run.step !== 'await_profile')

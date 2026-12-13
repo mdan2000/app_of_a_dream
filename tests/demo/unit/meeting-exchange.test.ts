@@ -155,6 +155,14 @@ it('requires fresh answers after both withdrawals and distinguishes host, group 
       ?.facts.map((f) => f.text),
   ).toContain('WhatsApp follow-up to Alex recorded');
 });
+it('keeps the headcount email and one final reply when their timestamps coincide', () => {
+  const facts = journey(complete, options).flatMap((step) => step.facts.map((fact) => fact.text));
+  expect(facts).toContain('Headcount update emailed to the test host');
+  expect(facts.filter((text) => text.startsWith('Host replied'))).toEqual([
+    'Host replied by email',
+    'Host replied to the final headcount',
+  ]);
+});
 it('uses exactly four provider excerpts without drafts or simulated stand-ins and suppresses sensitive data', () => {
   expect(correspondence(complete, options).map((m) => [m.text, m.fromHost, m.guests])).toEqual([
     ['Room for six?', false, 6],
@@ -172,4 +180,22 @@ it('uses exactly four provider excerpts without drafts or simulated stand-ins an
       { names: six },
     ).map((m) => m.phase),
   ).toEqual(['initial', 'initial', 'final', 'final']);
+});
+
+it('keeps individual organizer messages during review without duplicating summary events', () => {
+  const stream = [
+    event('dege', 'group', 'Group formed: ' + six.join(', ')),
+    event('dege', 'invitation', 'DEGE → Marta', 'Hi Marta, join us?\nMap: https://example.test'),
+    event('agent:Marta', 'guest_message', '', 'Count me in'),
+    event('email', 'email', "DEGE emailed Marta (their agents' inboxes)"),
+  ];
+  const pending = exchanges(stream, six).Marta!;
+  expect(pending.map((e) => e.detail)).toEqual(['Hi Marta, join us?', 'Count me in']);
+  const answered = exchanges([...stream, event('agent:Marta', 'yes', '', 'Count me in')], six);
+  expect(answered.Marta?.map((e) => e.text)).toEqual(['Invitation · 6 guests', 'Accepted']);
+  expect(
+    journey([...stream, event('system', 'review', '', 'secret')], options).find(
+      (s) => s.state === 'now',
+    )?.note,
+  ).toBe('Organizer paused for review');
 });

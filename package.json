@@ -38,6 +38,7 @@
     "agent:history": "tsx scripts/rehearse.ts history",
     "agent:send": "tsx scripts/rehearse.ts send",
     "agent:prompt": "tsx scripts/rehearse.ts prompt",
+    "agent:proposal": "tsx scripts/rehearse.ts proposal",
     "agent:signal": "tsx scripts/rehearse.ts signal",
     "agent:brief": "tsx scripts/rehearse.ts brief"
   },

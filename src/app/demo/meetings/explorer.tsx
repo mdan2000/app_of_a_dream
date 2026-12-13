@@ -1,6 +1,6 @@
 'use client';
-import { Progress, Evidence } from './progress';
-import { MeetingUpdate, meetingUpdate, type Target } from './updates';
+import { Evidence } from './progress';
+import { MeetingUpdate, type Target } from './updates';
 import panel from './thread.module.css';
 import { Host, TestHost } from './host';
 import { Groups } from './groups';
@@ -37,14 +37,8 @@ function Details({
 
   const [tab, setTab] = useState(initial?.tab ?? 'Activity');
 
-  const [pinned, pin] = useState(initial?.step ?? '');
   const details = useRef<HTMLDivElement>(null);
-  const steps = m.steps ?? [];
-  const focus = steps.find((step) => step.id === pinned);
-  const latest = steps.find((step) => step.state === 'now') ?? steps.at(-1);
-  const update = meetingUpdate(m);
-  function show(view: string, id = '') {
-    pin(id);
+  function show(view: string) {
     setTab(view);
     details.current?.scrollTo({ top: 0 });
   }
@@ -85,26 +79,6 @@ function Details({
                 .join(' · ')
             : m.title + ' · ' + roster.length + ' people · ' + m.log[2]?.split(' · ')[1]}
         </p>
-        {live && steps.length > 0 && (
-          <Progress
-            steps={steps.map((step) =>
-              step.state === 'now' && step.id.startsWith('invite-') && step.id === update.step
-                ? { ...step, note: update.note }
-                : step,
-            )}
-            selected={pinned}
-            inspect={(id) => {
-              if (!id) {
-                show('Activity');
-                return;
-              }
-              show(
-                hostTab && (id === 'host' || id === 'host-final') ? 'Organizer email' : 'Activity',
-                id,
-              );
-            }}
-          />
-        )}
         {!live && <Table meeting={m} selected={selected} select={select} />}
         <div className={s.tabs}>
           {(live
@@ -140,9 +114,8 @@ function Details({
         </div>
         {tab === 'Activity' && live && (
           <>
-            {focus && <Evidence key={focus.id} pinned step={focus} select={select} />}
             <Table meeting={m} selected="" select={select} />
-            {!focus && latest && <Evidence key={latest.id} step={latest} select={select} />}
+            {!!m.steps?.length && <Evidence steps={m.steps} select={select} />}
           </>
         )}
         {tab === 'Venue' && (
@@ -171,10 +144,7 @@ function Details({
             <small>Both people must opt in before sharing contact details.</small>
           </section>
         ) : tab === 'Organizer email' ? (
-          <Host
-            meeting={m}
-            phase={pinned === 'host' ? 'initial' : pinned === 'host-final' ? 'final' : undefined}
-          />
+          <Host meeting={m} />
         ) : tab === 'Introductions' ? (
           <section>
             {active.length < 2 && <p>Waiting for the group to form.</p>}
@@ -464,6 +434,7 @@ export function Explorer({
               current && alexGuest ? (
                 <Thread
                   meeting={current}
+                  enter={(key) => navigate(false, key)}
                   guest={alexGuest}
                   round={(current.decisions?.length ?? 0) - 1}
                 />

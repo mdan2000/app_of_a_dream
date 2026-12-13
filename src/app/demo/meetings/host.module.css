@@ -54,10 +54,22 @@
 .mail article[data-host='true'] b {
   color: #171826;
 }
-.mail > p {
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 6px;
   font-size: 14px;
-  text-align: center;
-  margin: 20px 0;
+  color: #56586a;
+}
+.status strong,
+.status time {
+  color: var(--accent, #3435ed);
+  font-size: inherit;
+}
+.mail article[data-final='true'] p {
+  border-inline-start: 3px solid var(--accent, #3435ed);
+  font-weight: 550;
 }
 @media (max-width: 600px) {
   .mail article {

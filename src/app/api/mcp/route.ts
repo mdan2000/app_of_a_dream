@@ -246,7 +246,7 @@ function registerDemoTools(server: McpServer, requestId: string): void {
     {
       title: 'Where is my D.E.G.eneration meetup?',
       description: rehearsal()
-        ? 'Returns the latest simulated invitation or final status. Read-only. May wait up to 8 seconds for a change.'
+        ? 'Returns simulation state. Optional phase distinguishes DEGE internal review (dege_review) from pending host approval (host_pending). Read-only. May wait up to 8 seconds for a change.'
         : "Where the person's meetup stands, by their email address as linkCode. Returns a status " +
           "and DEGE's latest message. Waits up to 25 seconds for news.",
       inputSchema: { linkCode: email },
@@ -277,14 +277,22 @@ function registerDemoTools(server: McpServer, requestId: string): void {
     {
       title: "Answer DEGE's meeting email",
       description: rehearsal()
-        ? 'Records a simulated yes or no RSVP for the current invitation.'
+        ? 'Only for eligible=true, return the version from the latest get_updates with the simulated RSVP.'
         : "Records the person's answer to DEGE's latest meeting proposal: 'yes' (going) or 'no'. " +
           'Same effect as the Yes or No link in the email.',
-      inputSchema: { linkCode: email, answer: z.enum(['yes', 'no']) },
+      inputSchema: {
+        linkCode: email,
+        answer: z.enum(['yes', 'no']),
+        ...(rehearsal() ? { version: z.string().uuid().optional() } : {}),
+      },
     },
     (args) =>
       runTool('answer_meeting', requestId, async () =>
-        demoAnswer(await personForRun(args.linkCode), args.answer, { waitForNext: !rehearsal() }),
+        demoAnswer(await personForRun(args.linkCode), args.answer, {
+          waitForNext: !rehearsal(),
+          runId: rehearsal() ? args.linkCode : undefined,
+          version: args.version,
+        }),
       ),
   );
 }
