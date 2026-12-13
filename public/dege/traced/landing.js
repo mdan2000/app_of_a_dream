@@ -82,27 +82,14 @@ const editor = document.querySelector('#message');
 const copy = document.querySelector('#copy');
 const statusText = document.querySelector('[role=status]');
 const recipient = document.querySelector('label span');
-const setup = document.querySelector('#setup');
 const drafts = [
-  editor.dataset.signup || editor.value,
-  editor.value.replace(/^Instinct/, 'Muse'),
-  editor.value.replace(/^Instinct, help/, 'Help'),
+  editor.value,
+  editor.value.replace(/^Instinct,/, 'Muse,'),
+  editor.value.replace(/^Instinct, can/, 'Can'),
 ];
 let selected = 0;
-editor.value = drafts[0];
-setup?.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(setup.dataset.brief);
-    statusText.textContent =
-      'Paste the setup into Instinct privately. Wait for readiness before sending the signup below.';
-  } catch {
-    statusText.textContent = 'Clipboard unavailable. Use the private setup from the rehearsal CLI.';
-  }
-});
-
 const openChat = document.querySelector('#open-chat');
 function updateDraft() {
-  if (setup) setup.hidden = selected !== 0;
   drafts[selected] = editor.value;
   openChat.hidden = selected === 2;
   copy.classList.toggle('pill', openChat.hidden);
