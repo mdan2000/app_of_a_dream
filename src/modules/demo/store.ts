@@ -14,6 +14,10 @@ export type Step =
   | 'failed';
 
 export interface RunData {
+  office?: boolean;
+  directMcp?: boolean;
+  providerEmail?: boolean;
+  finalRequested?: boolean;
   personId?: string;
   /** The email of whoever's agent joined this run first: the demo follows that person. */
   joinerEmail?: string;
@@ -30,7 +34,7 @@ export interface RunData {
   /** Not before this time (ms): the pause that lets the audience read the last event. */
   nextAt?: number;
   /** DEGE's latest email to the real person, for get_updates (MCP). */
-  personEmail?: { round: number; invitationId: string; text: string };
+  personEmail?: { round: number; invitationId: string; text: string; final?: boolean };
   /** Since when the person's profile has been half-filled (ms). */
   partialSince?: number;
   /** When DEGE sent the current round's email (ms): app answers after it count for the round. */

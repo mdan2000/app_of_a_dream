@@ -40,3 +40,6 @@ next-env.d.ts
 playwright-report/
 test-results/
 .neon
+
+# Local Instinct timings and prompt snapshots
+/.instinct-runs/

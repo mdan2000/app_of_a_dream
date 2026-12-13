@@ -27,7 +27,7 @@ interface TimelineEvent {
   body: string | null;
 }
 export interface State {
-  run: { runId: string; step: string; round: number } | null;
+  run: { runId: string; step: string; directMcp?: boolean; round: number } | null;
   events: TimelineEvent[];
 }
 

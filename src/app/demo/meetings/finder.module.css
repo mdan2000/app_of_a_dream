@@ -1,0 +1,114 @@
+.finder {
+  position: fixed;
+  inset: 10dvh auto auto 50%;
+  transform: translateX(-50%);
+  padding: 0;
+  width: min(620px, 94vw);
+  margin: 0;
+  border: 1px solid #dddfea;
+  border-radius: 15px;
+  box-shadow: 0 20px 70px #17173529;
+  color: #131421;
+  overflow: hidden;
+}
+.finder::backdrop {
+  background: #16183536;
+  backdrop-filter: blur(4px);
+}
+.field,
+.matches button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  gap: 16px;
+  padding: 13px 22px;
+}
+.field {
+  padding-block: 21px;
+  border-bottom: 1px solid #e4e6ed;
+  color: #3435ed;
+}
+.field input {
+  min-width: 0;
+  flex: 1;
+  font-size: clamp(15px, 2vw, 20px);
+  outline: none;
+  color: #151523;
+}
+.field button,
+.matches small {
+  font: 12px monospace;
+  color: #59596b;
+}
+.matches {
+  overflow: auto;
+  max-height: 60dvh;
+  padding: 7px;
+}
+.matches button {
+  border-radius: 8px;
+}
+.matches button:hover {
+  background: #f4f4fb;
+}
+.matches button[aria-selected='true'] {
+  background: #ededff;
+  color: #3335da;
+}
+.matches small {
+  width: 53px;
+  flex-shrink: 0;
+}
+.matches div {
+  min-width: 0;
+  flex: 1;
+}
+.matches span {
+  display: block;
+  color: #57586a;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 3px;
+}
+.matches i {
+  font-style: normal;
+}
+.matches p {
+  padding: 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .box {
+    animation: appear 0.2s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.5;
+      transform: translateY(-5px);
+    }
+  }
+}
+
+[data-theme='traced'] .finder {
+  background: #fcfbf3f5;
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: 0 24px 80px #26371a33;
+}
+[data-theme='traced'] .finder::backdrop {
+  background: #28382038;
+  backdrop-filter: blur(9px);
+}
+[data-theme='traced'] .field {
+  color: var(--accent);
+  border-color: var(--line);
+}
+[data-theme='traced'] .field input {
+  color: var(--ink);
+}
+[data-theme='traced'] .matches button:is(:hover, [aria-selected='true']) {
+  background: var(--sage);
+  color: var(--accent);
+}

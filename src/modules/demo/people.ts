@@ -76,3 +76,38 @@ export function personaFor(role: Role, name: string, decliner: string | null): s
   }
   return `${name} is keen to meet new people and goes as long as at least three people are still coming.`;
 }
+
+// Fictional, shareable introductions for the local Madrid rehearsal.
+export const FOUNDER_TABLE: SimPerson[] = [
+  {
+    name: 'Sofía',
+    interestsGoals: 'Legaltech founder looking for feedback on her AI contract prototype',
+    helpWith: 'Early fundraising paperwork',
+  },
+  {
+    name: 'Marta',
+    interestsGoals: 'Product designer looking to work with Sofía on her legaltech prototype',
+    helpWith: 'Testing early prototypes',
+  },
+  {
+    name: 'Laura',
+    interestsGoals: 'SaaS founder who wants to automate outbound sales',
+    helpWith: 'How she raised her seed round',
+  },
+  {
+    name: 'Diego',
+    interestsGoals: 'B2B founder weighing a first raise against growing through sales',
+    helpWith: 'Landing enterprise customers in Spain',
+  },
+  {
+    name: 'James',
+    interestsGoals: 'Seed investor interested in how AI companies sell to enterprises',
+    helpWith: 'What investors look for in a first pitch',
+  },
+];
+
+export function tableIntroductions(going: string[]) {
+  return FOUNDER_TABLE.filter((p) => going.includes(p.name)).map(
+    (p) => p.name + ' — ' + p.interestsGoals + '. Can share: ' + p.helpWith + '.',
+  );
+}

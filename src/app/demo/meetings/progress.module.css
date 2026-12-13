@@ -1,0 +1,192 @@
+.progress {
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 3;
+  container-type: inline-size;
+  padding: 10px 0 6px;
+  font-size: 14px;
+}
+.progress nav {
+  display: flex;
+  gap: 4px;
+}
+.progress nav button {
+  flex: 1;
+  border-top: 3px solid #dfe1ea;
+  padding: 7px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #51546b;
+  white-space: nowrap;
+}
+.progress button:disabled {
+  color: #707285;
+  cursor: default;
+}
+.progress button[data-state='done'] {
+  border-color: #69bd9a;
+}
+.progress button[aria-current] {
+  border-color: #3535ed;
+  color: #3435ed;
+}
+.progress button[data-state='stopped'] {
+  border-color: #aa452d;
+}
+.progress nav button[aria-pressed='true'],
+.progress nav button:enabled:hover {
+  background: #eef0ff;
+  color: #292bc5;
+}
+.progress button:focus-visible,
+.evidence button:focus-visible {
+  outline: 2px solid #3535ed;
+  outline-offset: -2px;
+}
+.progress [role='status'] {
+  line-height: 1.45;
+  color: #47495e;
+  margin-top: 4px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+}
+.progress b {
+  font-weight: 600;
+  color: #131423;
+  margin-right: 8px;
+}
+.progress [role='status'] button {
+  flex: none;
+  font-size: 13px;
+  text-underline-offset: 3px;
+  text-decoration: underline;
+  color: #3435ed;
+}
+.evidence {
+  margin: 16px 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.evidence > div {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  line-height: 1.45;
+  padding: 9px 0;
+  border-bottom: 1px solid #e6e7ef;
+}
+.evidence .heading span,
+.evidence small {
+  margin-left: auto;
+  font-size: 12px;
+  color: #606279;
+  text-transform: capitalize;
+}
+.evidence time {
+  min-width: 8ch;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #606279;
+}
+.evidence > div span {
+  display: block;
+  color: #57596e;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.evidence button {
+  text-align: left;
+  color: #177054;
+  font-weight: 550;
+}
+.evidence [data-tone='no'] button {
+  color: #a03928;
+}
+.evidence button:hover,
+.progress [role='status'] button:hover {
+  text-decoration: underline;
+}
+@container (max-width: 700px) {
+  .progress nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .progress nav button {
+    font-size: 12px;
+  }
+}
+@container (max-width: 320px) {
+  .progress nav {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+[data-theme='traced'] .progress {
+  background: #fffdf6;
+}
+[data-theme='traced'] .progress button[data-state='done'] {
+  border-color: #86a27b;
+}
+[data-theme='traced'] .progress button[aria-current],
+[data-theme='traced'] .progress [role='status'] button {
+  color: var(--accent);
+  border-color: currentColor;
+}
+[data-theme='traced'] .progress nav button:is([aria-pressed='true'], :enabled:hover) {
+  background: var(--sage);
+  color: var(--ink);
+}
+[data-theme='traced'] .evidence > div {
+  border-color: var(--line);
+}
+
+.progress nav button[aria-pressed='true'] {
+  font-weight: 600;
+}
+.evidence .heading span {
+  min-width: 8ch;
+  margin-left: 0;
+  text-transform: none;
+}
+.evidence .heading button {
+  margin-left: auto;
+  font-size: 13px;
+  min-height: 28px;
+}
+[data-theme='traced'] .progress nav button,
+[data-theme='traced'] .progress [role='status'],
+[data-theme='traced'] .evidence :is(time, small, div > span) {
+  color: var(--muted);
+}
+[data-theme='traced'] .progress b,
+[data-theme='traced'] .evidence {
+  color: var(--ink);
+}
+[data-theme='traced'] .progress nav button[aria-current],
+[data-theme='traced'] .evidence button {
+  color: var(--accent);
+}
+[data-theme='traced'] .progress nav button[aria-pressed='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+[data-theme='traced'] .evidence [data-tone='no'] button {
+  color: #88482e;
+}
+[data-theme='traced'] :is(.progress, .evidence) button:focus-visible {
+  outline-color: var(--accent);
+}
+@media (max-width: 540px) {
+  .evidence > div {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .evidence time,
+  .evidence small {
+    font-size: 12px;
+  }
+}

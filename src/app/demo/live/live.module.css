@@ -1,0 +1,150 @@
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: auto;
+  background: #111416;
+  color: #eef3ed;
+  font:
+    16px/1.45 var(--font-jakarta),
+    sans-serif;
+  --mint: #9aefbf;
+}
+.wrap {
+  max-width: 950px;
+  margin: auto;
+  padding: 24px clamp(16px, 4vw, 48px) 60px;
+}
+.stage header,
+.stage header b,
+.flow,
+.stage article {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.stage header {
+  border-bottom: 1px solid #34383a;
+  padding-bottom: 18px;
+}
+.stage header b {
+  font-size: 21px;
+  gap: 6px;
+  letter-spacing: -0.7px;
+}
+.stage header svg,
+.stage header small,
+.roster small,
+.flow strong:last-child {
+  color: var(--mint);
+}
+.stage header small {
+  margin-left: auto;
+}
+.stage span,
+.stage time,
+.stage p,
+.stage h2 {
+  color: #afb6bb;
+}
+.stage h1 {
+  font-size: clamp(29px, 4.6vw, 48px);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+  margin: 26px 0;
+}
+.stage h2 {
+  font: 13px monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 26px 0 12px;
+}
+.flow {
+  color: #9eaaa9;
+  font: 13px monospace;
+  margin: 14px 0;
+}
+.flow strong {
+  font:
+    600 19px var(--font-jakarta),
+    sans-serif;
+  color: white;
+}
+.flow i {
+  flex: 1;
+  background: #475850;
+  height: 1px;
+}
+.roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.roster div {
+  padding: 10px 8px;
+  background: #202927;
+  border-radius: 10px;
+  text-align: center;
+}
+.roster small {
+  display: block;
+}
+.roster [data-out='true'] {
+  background: #272222;
+  color: #ffbaa8;
+}
+.roster [data-out='true'] small {
+  color: inherit;
+}
+.stage details {
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+.stage summary {
+  cursor: pointer;
+  color: #c3d6e8;
+}
+.stage pre {
+  white-space: pre-wrap;
+  font:
+    15px/1.6 var(--font-jakarta),
+    sans-serif;
+  padding: 12px;
+  background: #202629;
+  border-radius: 8px;
+  margin-top: 8px;
+}
+.stage article {
+  align-items: baseline;
+  border-top: 1px solid #303537;
+  padding: 11px 0;
+  overflow-wrap: anywhere;
+}
+.stage article > div {
+  min-width: 0;
+}
+.stage article details {
+  font-size: 13px;
+  padding: 2px 0;
+}
+.stage time {
+  font: 13px monospace;
+}
+@media (max-width: 500px) {
+  .stage header span,
+  .flow span {
+    display: none;
+  }
+  .roster {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.stage .brief {
+  color: #f1f3eb;
+  font-size: clamp(16px, 2.1vw, 21px);
+  line-height: 1.45;
+  margin: 12px 0 4px;
+  overflow-wrap: anywhere;
+}

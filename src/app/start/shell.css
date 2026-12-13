@@ -1,0 +1,21 @@
+/*
+ * /start draws its own full-width white shell inside the shared layout. Every rule needs the
+ * page's marker, so this file does nothing on any other route (global CSS stays loaded after
+ * a client-side navigation).
+ */
+body:has([data-dege-start]) {
+  background: #ffffff;
+}
+
+body:has([data-dege-start])::before {
+  content: none;
+}
+
+body:has([data-dege-start]) > header {
+  display: none;
+}
+
+body:has([data-dege-start]) > main {
+  max-width: none;
+  padding: 0;
+}
