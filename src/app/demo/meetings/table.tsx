@@ -174,7 +174,7 @@ export function Table({
     const guest = find(name);
     return !guest || withdrew(guest);
   };
-  const focus = selected || hover;
+  const focus = selected || (live ? '' : hover);
   const person = find(focus);
   const circle = new Set(
     couples.filter((c) => c.a === selected || c.b === selected).flatMap((c) => [c.a, c.b]),
@@ -276,7 +276,8 @@ export function Table({
                   key={g.name}
                   className={art.seat}
                   aria-label={g.name + ' · ' + g.status}
-                  aria-pressed={g.name === selected}
+                  aria-pressed={live ? undefined : g.name === selected}
+                  aria-haspopup={live ? 'dialog' : undefined}
                   data-row={spot.row}
                   data-state={
                     out ? 'gone' : settled(g) ? 'in' : g.status === 'Pending' ? 'asked' : 'idle'
@@ -394,7 +395,11 @@ export function Table({
               !live && <p className={art.legend}>Proposal only. Nobody has been asked yet.</p>
             )}
             {couples.length > 0 && (
-              <p className={art.hint}>Select a guest to see who they meet and why.</p>
+              <p className={art.hint}>
+                {live
+                  ? 'Select a guest to open their conversation.'
+                  : 'Select a guest to see who they meet and why.'}
+              </p>
             )}
           </>
         )}

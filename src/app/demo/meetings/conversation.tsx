@@ -56,13 +56,15 @@ export function Thread({
   meeting,
   guest,
   round,
+  dismiss,
 }: {
+  dismiss?: () => void;
   meeting: Meeting;
   guest: Guest;
   round: number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [reading, read] = useState(false);
+  const [reading, read] = useState(!!dismiss);
   useEffect(() => {
     if (!reading) return;
     dialog.current?.showModal();
@@ -70,6 +72,7 @@ export function Thread({
     if (log && follow.current) log.scrollTop = log.scrollHeight;
   }, [reading]);
   const [technical, toggle] = useState(false);
+  const showSources = !dismiss || technical;
   const stream = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const alex = guest.name === 'Alex';
@@ -109,7 +112,9 @@ export function Thread({
           <p>
             <b>{line.text}</b>
             {technical && line.tool && <code>{line.tool}</code>}
-            {line.kind === 'step' && line.detail && <span>{line.detail}</span>}
+            {line.kind === 'step' && (!line.hidden || showSources) && line.detail && (
+              <span>{line.detail}</span>
+            )}
           </p>
           <time dateTime={line.at}>{clock(line.at)}</time>
         </div>
@@ -146,7 +151,7 @@ export function Thread({
           {!alex && (
             <section>
               <h4>
-                {guest.name}’s profile <small>Simulated</small>
+                {guest.name}’s profile {showSources && <small>Simulated</small>}
               </h4>
               <p>{guest.interest}</p>
               {guest.offer && <p>Can share: {guest.offer}</p>}
@@ -155,7 +160,7 @@ export function Thread({
           {links.length > 0 && (
             <section>
               <h4>
-                Why {guest.name} was matched <small>Derived from profiles</small>
+                Why {guest.name} was matched {showSources && <small>Derived from profiles</small>}
               </h4>
               <ul>
                 {links.map((link) => {
@@ -219,7 +224,13 @@ export function Thread({
               ))}
             </dl>
           )}
-          {line.body && <p>{line.body}</p>}
+          {line.body &&
+            !(dismiss && line.decision === 'yes' && line.body === guest.name + ' is in.') && (
+              <p>{line.body}</p>
+            )}
+          {dismiss && technical && !line.scripted && e.origin === 'simulated' && (
+            <small>Simulated</small>
+          )}
           {line.going && (
             <p className={panel.going}>
               <span className={panel.faces}>
@@ -249,7 +260,7 @@ export function Thread({
               </dl>
             </details>
           )}
-          {line.scripted && <small>Scripted reply</small>}
+          {showSources && line.scripted && <small>Scripted reply</small>}
           {technical && e.tool && <code>{e.tool}</code>}
         </div>
       </article>
@@ -285,13 +296,15 @@ export function Thread({
             </button>
           )}
         </div>
-        <p className={panel.origin}>
-          {archived
-            ? 'Archived summary. Message text was not kept.'
-            : alex
-              ? 'MCP activity and simulated invitations. WhatsApp stays private.'
-              : 'Simulated guest and agent. ' + guest.name + ' is not a real person.'}
-        </p>
+        {!dismiss && (
+          <p className={panel.origin}>
+            {archived
+              ? 'Archived summary. Message text was not kept.'
+              : alex
+                ? 'MCP activity and simulated invitations. WhatsApp stays private.'
+                : 'Simulated guest and agent. ' + guest.name + ' is not a real person.'}
+          </p>
+        )}
         {alex &&
           (complete ? (
             <p className={panel.status} data-done="true">
@@ -309,9 +322,9 @@ export function Thread({
           ))}
       </div>
       <div
-        ref={expanded ? undefined : stream}
+        ref={expanded && !dismiss ? undefined : stream}
         onScroll={(e) => {
-          if (expanded) return;
+          if (expanded && !dismiss) return;
           const el = e.currentTarget;
           follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 35;
         }}
@@ -319,29 +332,45 @@ export function Thread({
         role="log"
         aria-label="Recorded exchanges"
       >
+        {dismiss && technical && (
+          <p className={panel.origin}>
+            {archived
+              ? 'Archived summary. Message text was not kept.'
+              : alex
+                ? 'Instinct uses MCP. WhatsApp entries contain timestamps only.'
+                : guest.name + ' and their agent are simulated.'}
+          </p>
+        )}
         {lines.map((line, i) => row(line, ids[i]!, expanded))}
       </div>
       <footer>
         <span>Madrid time</span>
-        {alex && entries.some((e) => e.technical || e.tool) && (
+        {(dismiss || (alex && entries.some((e) => e.technical || e.tool))) && (
           <button
             type="button"
-            aria-pressed={technical}
+            aria-expanded={dismiss ? technical : undefined}
+            aria-pressed={dismiss ? undefined : technical}
             onClick={() => {
               toggle(!technical);
             }}
           >
-            {technical ? 'Hide' : 'Show'} MCP details
+            {dismiss
+              ? technical
+                ? 'Hide details'
+                : 'Details'
+              : technical
+                ? 'Hide MCP details'
+                : 'Show MCP details'}
           </button>
         )}
       </footer>
     </>
   );
   return (
-    <section className={panel.panel} aria-label="Agent exchange">
-      {conversation(false)}
+    <section className={panel.panel} data-modal={!!dismiss} aria-label="Agent exchange">
+      {!dismiss && conversation(false)}
       <dialog
-        onClose={() => read(false)}
+        onClose={() => (dismiss ? dismiss() : read(false))}
         ref={dialog}
         className={panel.reader}
         aria-label={agent + ' and DEGE'}

@@ -1,5 +1,6 @@
 'use client';
 import { Progress, Evidence } from './progress';
+import { MeetingUpdate, meetingUpdate, type Target } from './updates';
 import panel from './thread.module.css';
 import { Host, TestHost } from './host';
 import { Groups } from './groups';
@@ -23,16 +24,25 @@ function clean(str: string) {
   return str.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 }
 
-function Details({ meeting: m, back }: { meeting: Meeting; back: () => void }) {
-  const [selected, select] = useState('');
+function Details({
+  meeting: m,
+  back,
+  initial,
+}: {
+  meeting: Meeting;
+  back: () => void;
+  initial?: Target;
+}) {
+  const [selected, select] = useState(initial?.guest ?? '');
 
-  const [tab, setTab] = useState('Activity');
+  const [tab, setTab] = useState(initial?.tab ?? 'Activity');
 
-  const [pinned, pin] = useState('');
+  const [pinned, pin] = useState(initial?.step ?? '');
   const details = useRef<HTMLDivElement>(null);
   const steps = m.steps ?? [];
   const focus = steps.find((step) => step.id === pinned);
   const latest = steps.find((step) => step.state === 'now') ?? steps.at(-1);
+  const update = meetingUpdate(m);
   function show(view: string, id = '') {
     pin(id);
     setTab(view);
@@ -53,7 +63,7 @@ function Details({ meeting: m, back }: { meeting: Meeting; back: () => void }) {
       ? m.log.filter((l) => l.includes(m.venue) || l.includes('Venue responded'))
       : m.log;
   return (
-    <div className={panel.layout} data-agent={live}>
+    <div className={panel.layout}>
       <div ref={details} className={s.details} data-meeting="true">
         <button onClick={back} className={s.back}>
           ← All meetings
@@ -69,7 +79,7 @@ function Details({ meeting: m, back }: { meeting: Meeting; back: () => void }) {
                   ? m.venue
                   : null,
                 active.length + ' of ' + roster.length + ' guests',
-                m.provider ? 'Simulated guests · test host' : 'Simulated guests and venue',
+                m.provider ? 'Test host' : 'Simulated venue',
               ]
                 .filter(Boolean)
                 .join(' · ')
@@ -77,10 +87,17 @@ function Details({ meeting: m, back }: { meeting: Meeting; back: () => void }) {
         </p>
         {live && steps.length > 0 && (
           <Progress
-            steps={steps}
+            steps={steps.map((step) =>
+              step.state === 'now' && step.id.startsWith('invite-') && step.id === update.step
+                ? { ...step, note: update.note }
+                : step,
+            )}
             selected={pinned}
             inspect={(id) => {
-              if (id === 'profile') select('Alex');
+              if (!id) {
+                show('Activity');
+                return;
+              }
               show(
                 hostTab && (id === 'host' || id === 'host-final') ? 'Organizer email' : 'Activity',
                 id,
@@ -102,20 +119,30 @@ function Details({ meeting: m, back }: { meeting: Meeting; back: () => void }) {
             <button
               key={item}
               aria-pressed={tab === item || (i === 0 && tab === 'Activity')}
-              onClick={() => {
-                if (item === 'Follow-up') select('Alex');
-                show(item);
-              }}
+              onClick={() => show(item)}
             >
               {item}
             </button>
           ))}
+          {live && tab !== 'Activity' && roster.length > 0 && (
+            <select
+              className={panel.guests}
+              aria-label="Guest conversation"
+              value={person?.name ?? ''}
+              onChange={(event) => select(event.target.value)}
+            >
+              <option value="">Conversations</option>
+              {roster.map((guest) => (
+                <option key={guest.name}>{guest.name}</option>
+              ))}
+            </select>
+          )}
         </div>
         {tab === 'Activity' && live && (
           <>
-            {focus && <Evidence step={focus} select={select} />}
-            <Table meeting={m} selected={selected} select={select} />
-            {!focus && latest && <Evidence step={latest} select={select} />}
+            {focus && <Evidence key={focus.id} pinned step={focus} select={select} />}
+            <Table meeting={m} selected="" select={select} />
+            {!focus && latest && <Evidence key={latest.id} step={latest} select={select} />}
           </>
         )}
         {tab === 'Venue' && (
@@ -155,15 +182,8 @@ function Details({ meeting: m, back }: { meeting: Meeting; back: () => void }) {
               <button
                 className={s.intro}
                 key={g.name}
-                onClick={(e) => {
-                  select(g.name);
-                  e.currentTarget.closest('section')?.parentElement?.scrollTo({
-                    top: 0,
-                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                      ? 'instant'
-                      : 'smooth',
-                  });
-                }}
+                aria-haspopup="dialog"
+                onClick={() => select(g.name)}
               >
                 <b>{g.name}</b>
                 <span>
@@ -199,12 +219,13 @@ function Details({ meeting: m, back }: { meeting: Meeting; back: () => void }) {
           </>
         )}
       </div>
-      {live && roster.length > 0 && (
+      {live && person && (
         <Thread
-          key={person?.name ?? 'Alex'}
+          key={person.name}
           meeting={m}
           round={(m.decisions?.length ?? 0) - 1}
-          guest={person ?? roster.find((p) => p.name === 'Alex') ?? roster[0]!}
+          guest={person}
+          dismiss={() => select('')}
         />
       )}
     </div>
@@ -228,19 +249,24 @@ export function Explorer({
   const [destination, setDestination] = useState({ key: 0, id: '' });
   const [past, setPast] = useState(false);
   const [view, setView] = useState<'network' | 'meetings' | 'venues'>('network');
-  function navigate(toNetwork: boolean, key = '') {
+  function navigate(toNetwork: boolean, key = '', target?: Target) {
     setDestination((prev) => ({ key: prev.key + 1, id: '' }));
     setPast(false);
     setView(toNetwork ? 'network' : 'meetings');
     resetFilters();
-    open(key);
+    open(key, target);
   }
 
   const [current, setCurrent] = useState<Meeting | null>(null);
   const [feed, setFeed] = useState('Connecting');
   const [query, search] = useState('');
   const [city, setCity] = useState('');
-  const [id, open] = useState('');
+  const [id, setId] = useState('');
+  const [initial, setInitial] = useState<Target>();
+  function open(key: string, target?: Target) {
+    setInitial(target);
+    setId(key);
+  }
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let alive = true,
@@ -416,6 +442,14 @@ export function Explorer({
             </svg>
           </button>
         </header>
+        {current && (
+          <MeetingUpdate
+            key={current.id}
+            meeting={current}
+            hidden={finding || (view === 'meetings' && selected === current)}
+            visit={(target) => navigate(false, current.id, target)}
+          />
+        )}
         {view === 'venues' ? (
           <Places
             key={destination.key}
@@ -448,6 +482,7 @@ export function Explorer({
               <Details
                 key={selected.id}
                 meeting={selected}
+                initial={initial}
                 back={() => {
                   setReturnTo(selected.id);
                   open('');

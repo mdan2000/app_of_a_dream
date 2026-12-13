@@ -1,5 +1,5 @@
 div > header.header {
-  padding-inline: max(4vw, (100vw - 1200px) / 2);
+  padding-inline: max(4vw, (100vw - 1000px) / 2);
   gap: clamp(20px, 5vw, 72px);
 }
 div > header.header strong {
@@ -9,21 +9,25 @@ div > header.header nav {
   padding: 0;
 }
 .directory {
-  --row: 76px;
+  --row: 64px;
+  --inset: clamp(12px, 2vw, 20px);
+  --columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.35fr) 80px 110px;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding-inline: max(4vw, (100vw - 1200px) / 2);
+  padding-inline: max(2vw, (100vw - 1040px) / 2);
   background: white;
   color: #141521;
   font-variant-numeric: tabular-nums;
 }
 .toolbar {
-  display: flex;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: var(--columns);
+  gap: 16px;
+  padding-inline: var(--inset);
   align-items: center;
-  padding-block: 28px 20px;
+  padding-block: 22px 16px;
   border-bottom: 1px solid #dcdde5;
 }
 .scope {
@@ -57,14 +61,15 @@ div > header.header nav {
   background-color: white;
 }
 .toolbar input {
-  width: min(28vw, 310px);
+  width: 100%;
   caret-color: #3535ed;
 }
 .toolbar input::placeholder {
   color: #656878;
 }
 .toolbar select {
-  width: 150px;
+  grid-column: span 2;
+  width: 100%;
 }
 .directory :focus-visible {
   outline: 2px solid #3535ed;
@@ -82,8 +87,9 @@ div > header.header nav {
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.4fr) 90px 112px;
-  gap: 20px;
+  grid-template-columns: var(--columns);
+  gap: 16px;
+  padding-inline: var(--inset);
   align-items: center;
   text-align: left;
   border-bottom: 1px solid #e6e7ed;
@@ -93,7 +99,7 @@ div > header.header nav {
 .title {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 .title small {
@@ -104,9 +110,13 @@ div > header.header nav {
 .entry strong {
   color: #141521;
   font-weight: 600;
-  font-size: 18px;
+  font-size: 17px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
-.entry strong,
 .location,
 .slot {
   overflow: hidden;
@@ -116,6 +126,9 @@ div > header.header nav {
 .entry:hover,
 .entry:focus-visible {
   background: #f6f7fc;
+}
+.directory .entry:focus-visible {
+  outline: 2px solid var(--accent, #3535ed);
   outline-offset: -2px;
 }
 .entry:hover strong,
@@ -125,6 +138,7 @@ div > header.header nav {
   color: #3535ed;
 }
 .status {
+  font-weight: 500;
   text-align: right;
 }
 .status[data-status='Confirmed'] {
@@ -134,7 +148,7 @@ div > header.header nav {
   color: #a33524;
 }
 .empty {
-  padding-block: 40px;
+  padding: 40px var(--inset);
   color: #505365;
 }
 .empty button {
@@ -142,13 +156,20 @@ div > header.header nav {
   text-decoration: underline;
 }
 @media (max-width: 900px) {
+  .directory {
+    --row: 76px;
+  }
   .toolbar {
+    display: flex;
     flex-wrap: wrap;
     padding-block: 12px 16px;
   }
   .toolbar input {
     width: 100%;
     flex: 1 1 50%;
+  }
+  .toolbar select {
+    width: 150px;
   }
   .scope {
     flex-basis: 65%;
@@ -162,9 +183,6 @@ div > header.header nav {
   }
   .title {
     grid-area: title;
-  }
-  .entry strong {
-    font-size: 17px;
   }
   .location {
     grid-area: location;
@@ -185,7 +203,7 @@ div > header.header nav {
     gap: 8px;
   }
   .directory {
-    --row: 104px;
+    --row: 106px;
   }
   .toolbar {
     gap: 8px;
@@ -200,19 +218,19 @@ div > header.header nav {
     padding-inline: 8px;
   }
   .scope {
+    flex-basis: auto;
     gap: 16px;
     font-size: 14px;
   }
   .entry {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'title title' 'location guests' 'slot status';
-    gap: 4px 8px;
+    gap: 2px 8px;
+    line-height: 1.4;
   }
 }
 
 [data-theme='traced'] .directory {
-  margin: 0 max(var(--edge), (100vw - 1300px) / 2) var(--edge);
-  padding-inline: clamp(14px, 3vw, 48px);
   background: var(--paper);
   backdrop-filter: blur(18px);
   color: var(--ink);
@@ -238,8 +256,6 @@ div > header.header nav {
 }
 [data-theme='traced'] .entry strong {
   color: var(--ink);
-  font: 500 clamp(20px, 1.65vw, 26px)/1.3 var(--display);
-  letter-spacing: -0.025em;
 }
 [data-theme='traced'] .entry:is(:hover, :focus-visible) {
   background: var(--sage);
@@ -250,28 +266,4 @@ div > header.header nav {
 }
 .scroll {
   padding-bottom: 54px;
-}
-@media (max-width: 600px) {
-  [data-theme='traced'] .scope {
-    flex-basis: auto;
-  }
-  [data-theme='traced'] .results {
-    font-size: 12px;
-  }
-}
-@media (max-width: 600px) {
-  [data-theme='traced'] .toolbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 34%;
-  }
-  [data-theme='traced'] .toolbar select {
-    width: 100%;
-  }
-  [data-theme='traced'] .scope {
-    gap: 12px;
-    white-space: nowrap;
-  }
-  [data-theme='traced'] .results {
-    text-align: right;
-  }
 }

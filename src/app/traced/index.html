@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#292923" />
+    <title>DEGE — Meet the people you came here for</title>
+    <link rel="stylesheet" href="/dege/traced/landing.css" />
+    <script defer src="/dege/traced/landing.js"></script>
+    <meta
+      name="description"
+      content="D.E.G.eneration: small in-person meetups. API for personal agents: /llms.txt."
+    />
+    <link rel="alternate" type="text/plain" href="/llms.txt" />
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="orbit" viewBox="0 0 52 44" fill="none" stroke="currentColor" stroke-width="3">
+        <ellipse cx="26" cy="22" rx="24" ry="11" transform="rotate(-38 26 22)" />
+        <ellipse cx="26" cy="22" rx="24" ry="11" transform="rotate(38 26 22)" />
+        <circle cx="26" cy="22" r="3" fill="currentColor" />
+      </symbol>
+      <symbol id="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="m9 6 6 6-6 6" />
+      </symbol>
+    </svg>
+
+    <nav aria-label="Main">
+      <a class="brand" href="#home" aria-label="DEGE home"
+        ><svg aria-hidden="true"><use href="#orbit" /></svg>DEGE</a
+      >
+      <a href="#how">How it works</a>
+      <a href="/dege/traced/network.html">Explore</a>
+      <button data-choose>Get started</button>
+    </nav>
+
+    <main>
+      <section class="hero" id="home" aria-labelledby="headline">
+        <div class="film" aria-hidden="true">
+          <img class="current" src="/dege/traced/river.jpg" alt="" fetchpriority="high" />
+          <img src="/dege/traced/avenue.jpg" alt="" />
+          <img src="/dege/traced/coffee.jpg" alt="" />
+          <img src="/dege/traced/tower.jpg" alt="" />
+        </div>
+        <div class="frost"></div>
+        <div class="grain"></div>
+        <div class="trace">
+          <div class="track" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <span class="marker">New York <time data-zone="America/New_York"></time></span>
+          <span class="marker">London <time data-zone="Europe/London"></time></span>
+          <span class="marker">Tokyo <time data-zone="Asia/Tokyo"></time></span>
+        </div>
+        <div class="intro">
+          <h1 id="headline">Meet the people<br />you came here for.</h1>
+          <button class="pill" data-choose>Choose your agent</button>
+        </div>
+        <div class="details">
+          <span>One request<br />to your agent</span>
+          <span>Small groups<br />where you are</span>
+          <span>Introductions<br />in person</span>
+        </div>
+        <button class="playback" aria-label="Pause motion">
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path class="pause" d="M6 4h2v12H6zM12 4h2v12h-2z" />
+            <path class="play" d="M6 4l10 6-10 6z" />
+          </svg>
+        </button>
+      </section>
+
+      <section id="how" aria-labelledby="process">
+        <div class="story">
+          <div class="explanation">
+            <h2 id="process">Who would you<br />like to meet?</h2>
+            <p>Tell your personal agent what you’re working on and where you could use a hand.</p>
+            <p>
+              DEGE brings together a small group of people who can help each other. Your agent shows
+              you who’s coming and why you might want to join.
+            </p>
+            <button class="pill dark" data-choose>Write your request</button>
+          </div>
+          <figure>
+            <img
+              loading="lazy"
+              src="/dege/traced/room.jpg"
+              alt="Afternoon light falling on a small table in a café"
+            />
+            <figcaption>
+              “I just moved here. Who else is building something in my field?”<small
+                >Example request</small
+              >
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="dinner" aria-labelledby="guests">
+        <div class="guests-copy">
+          <h2 id="guests">A reason for<br />every seat.</h2>
+          <p>
+            DEGE matches what each person needs with what someone else can share. See how one
+            conversation can help everyone at the table.
+          </p>
+          <a class="inline" href="/dege/traced/network.html#meeting"
+            >Explore a sample meeting <svg aria-hidden="true"><use href="#next" /></svg
+          ></a>
+        </div>
+        <div class="portraits">
+          <div class="faces" role="group" aria-label="Select a guest">
+            <button aria-pressed="true" aria-controls="reason">
+              <img src="/dege/traced/people/mei.jpg" alt="" />Designer
+            </button>
+            <button aria-pressed="false" aria-controls="reason">
+              <img src="/dege/traced/people/james.jpg" alt="" />Investor
+            </button>
+            <button aria-pressed="false" aria-controls="reason">
+              <img src="/dege/traced/people/finn.jpg" alt="" />Founder
+            </button>
+          </div>
+          <p id="reason" aria-live="polite">
+            “I can help you test your first prototype. Could you introduce me to founders who need
+            design help?”
+          </p>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a class="brand" href="#home"
+        ><svg aria-hidden="true"><use href="#orbit" /></svg>DEGE</a
+      >
+      <small>In-person networking for communities and events</small>
+      <a href="/?login">Sign in</a>
+      <a href="/dege/traced/network.html"
+        >Explore the network <svg aria-hidden="true"><use href="#next" /></svg
+      ></a>
+    </footer>
+
+    <dialog aria-labelledby="choose">
+      <button class="close circle" aria-label="Close">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <path d="m6 6 12 12M6 18 18 6" />
+        </svg>
+      </button>
+      <h2 id="choose">Choose your agent</h2>
+      <div class="choices" role="group" aria-label="Personal agent">
+        <button aria-pressed="true">
+          <svg aria-hidden="true" viewBox="0 0 32 32" stroke="currentColor" stroke-width="2">
+            <path d="M4 13v6M10 7v18M16 2v28M22 9v14M28 12v8" /></svg
+          >Instinct
+        </button>
+        <button aria-pressed="false">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 32 32"
+            stroke="currentColor"
+            stroke-width="1.6"
+            fill="none"
+          >
+            <ellipse cx="16" cy="16" rx="5" ry="14" />
+            <ellipse cx="16" cy="16" rx="5" ry="14" transform="rotate(60 16 16)" />
+            <ellipse cx="16" cy="16" rx="5" ry="14" transform="rotate(-60 16 16)" /></svg
+          >Muse
+        </button>
+        <button aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor">
+            <circle cx="6" cy="16" r="2" />
+            <circle cx="16" cy="16" r="2" />
+            <circle cx="26" cy="16" r="2" /></svg
+          >Other
+        </button>
+      </div>
+      <label for="message">Your message to <span>Instinct</span></label>
+      <textarea id="message" rows="5">
+Instinct, help me join DEGE. Who could I meet in person and help in return? Ask me where and when, and check before sharing my details or accepting an invite.</textarea>
+      <div class="actions">
+        <a class="pill dark" id="open-chat" target="_blank" rel="noopener noreferrer"
+          >Open WhatsApp</a
+        >
+        <button id="copy">Copy message</button>
+      </div>
+      <small role="status"></small>
+    </dialog>
+  </body>
+</html>

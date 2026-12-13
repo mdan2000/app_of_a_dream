@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Network · DEGE</title>
+    <link rel="stylesheet" href="network.css" />
+    <script defer src="data.js"></script>
+    <script defer src="network.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="glass" viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6" />
+      </symbol>
+      <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19" /></symbol>
+      <symbol id="rotate" viewBox="0 0 32 20">
+        <path d="M12 14c-6-.6-10-2.4-10-5 0-3 6-5.5 14-5.5S30 6 30 9s-6 5-12 5m4-4-4 4 4 4" />
+      </symbol>
+    </svg>
+    <nav aria-label="Main">
+      <a href="/" aria-label="DEGE home"
+        ><svg width="29" height="25" viewBox="0 0 52 44" stroke-width="3">
+          <ellipse cx="26" cy="22" rx="24" ry="11" transform="rotate(-38 26 22)" />
+          <ellipse cx="26" cy="22" rx="24" ry="11" transform="rotate(38 26 22)" />
+          <circle cx="26" cy="22" r="3" fill="currentColor" /></svg
+        >DEGE</a
+      >
+      <button id="network">Network</button>
+      <button id="meetings">Meetings</button>
+      <button id="find" aria-label="Search people">
+        <svg><use href="#glass" /></svg>
+      </button>
+    </nav>
+    <main>
+      <div id="space" role="group" aria-label="People and connections">
+        <canvas
+          tabindex="0"
+          aria-label="Rotate the network with the arrow keys. Press slash to search all people."
+        ></canvas>
+        <div id="faces"></div>
+        <div id="table" hidden></div>
+        <div id="tip" hidden></div>
+      </div>
+      <article aria-live="polite"></article>
+      <footer></footer>
+    </main>
+    <dialog aria-labelledby="dialogTitle">
+      <button class="close" aria-label="Close">
+        <svg><use href="#cross" /></svg>
+      </button>
+      <section></section>
+    </dialog>
+  </body>
+</html>

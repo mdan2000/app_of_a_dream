@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Step } from './journey';
 import s from './progress.module.css';
 
@@ -13,6 +14,7 @@ export function Progress({
   const current =
     steps.find((step) => step.state === 'now') ??
     steps.findLast((step) => step.state === 'stopped' || step.state === 'done');
+  const summary = steps.find((step) => step.id === selected) ?? current;
   return (
     <div className={s.progress}>
       <nav aria-label="Meeting progress">
@@ -30,11 +32,11 @@ export function Progress({
         ))}
       </nav>
       <div role="status">
-        {current && (
-          <>
-            <b>{current.state === 'stopped' ? 'Stopped' : current.title}</b>{' '}
-            {current.state === 'stopped' && !current.facts.length ? 'Run ended' : current.note}
-          </>
+        {summary && (
+          <span>
+            <b>{summary.state === 'stopped' ? 'Stopped' : summary.title}</b>{' '}
+            {summary.state === 'stopped' && !summary.facts.length ? 'Run ended' : summary.note}
+          </span>
         )}
         {selected && <button onClick={() => inspect('')}>Show latest</button>}
       </div>
@@ -42,11 +44,24 @@ export function Progress({
   );
 }
 
-export function Evidence({ step, select }: { step: Step; select: (name: string) => void }) {
+export function Evidence({
+  step,
+  select,
+  pinned = false,
+}: {
+  step: Step;
+  select: (name: string) => void;
+  pinned?: boolean;
+}) {
+  const [details, toggle] = useState(false);
   return (
     <section className={s.evidence} aria-label="Step evidence">
       <div className={s.heading}>
-        <b>{step.title}</b> <span>Madrid time</span>
+        <span>Madrid time</span>
+        {!pinned && <b>{step.title}</b>}
+        <button aria-expanded={details} onClick={() => toggle(!details)}>
+          {details ? 'Hide details' : 'Details'}
+        </button>
       </div>
       {step.facts.map((fact, i) => (
         <div key={i} data-tone={fact.tone}>
@@ -55,10 +70,25 @@ export function Evidence({ step, select }: { step: Step; select: (name: string) 
               new Date(fact.at).toLocaleTimeString('en-GB', { timeZone: 'Europe/Madrid' })}
           </time>
           <div>
-            {fact.who ? <button onClick={() => select(fact.who!)}>{fact.text}</button> : fact.text}
-            {fact.detail && <span>{fact.detail}</span>}
+            {fact.who ? (
+              <button aria-haspopup="dialog" onClick={() => select(fact.who!)}>
+                {fact.text}
+              </button>
+            ) : details ? (
+              fact.text
+            ) : (
+              fact.text.replace(/ over MCP$/, '')
+            )}
+            {fact.detail &&
+              (details ||
+                (fact.source !== 'private' && fact.detail !== 'Answered by Instinct over MCP')) &&
+              !(fact.tone === 'yes' && fact.detail === fact.who + ' is in.') && (
+                <span>{fact.detail}</span>
+              )}
           </div>
-          {fact.source !== 'recorded' && <small>{fact.scripted ? 'Scripted' : fact.source}</small>}
+          {details && fact.source !== 'recorded' && (
+            <small>{fact.scripted ? 'Scripted' : fact.source}</small>
+          )}
         </div>
       ))}
       {!step.facts.length && <p>No events recorded yet.</p>}

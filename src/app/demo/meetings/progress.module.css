@@ -48,6 +48,11 @@
   line-height: 1.45;
   color: #47495e;
   margin-top: 4px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
 }
 .progress b {
   font-weight: 600;
@@ -55,7 +60,10 @@
   margin-right: 8px;
 }
 .progress [role='status'] button {
-  margin-left: 10px;
+  flex: none;
+  font-size: 13px;
+  text-underline-offset: 3px;
+  text-decoration: underline;
   color: #3435ed;
 }
 .evidence {
@@ -67,6 +75,7 @@
   display: flex;
   gap: 12px;
   align-items: baseline;
+  line-height: 1.45;
   padding: 9px 0;
   border-bottom: 1px solid #e6e7ef;
 }
@@ -78,7 +87,7 @@
   text-transform: capitalize;
 }
 .evidence time {
-  min-width: 7ch;
+  min-width: 8ch;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: #606279;
@@ -90,6 +99,7 @@
   line-height: 1.45;
 }
 .evidence button {
+  text-align: left;
   color: #177054;
   font-weight: 550;
 }
@@ -116,7 +126,7 @@
 }
 
 [data-theme='traced'] .progress {
-  background: #f8f8ef;
+  background: #fffdf6;
 }
 [data-theme='traced'] .progress button[data-state='done'] {
   border-color: #86a27b;
@@ -132,4 +142,51 @@
 }
 [data-theme='traced'] .evidence > div {
   border-color: var(--line);
+}
+
+.progress nav button[aria-pressed='true'] {
+  font-weight: 600;
+}
+.evidence .heading span {
+  min-width: 8ch;
+  margin-left: 0;
+  text-transform: none;
+}
+.evidence .heading button {
+  margin-left: auto;
+  font-size: 13px;
+  min-height: 28px;
+}
+[data-theme='traced'] .progress nav button,
+[data-theme='traced'] .progress [role='status'],
+[data-theme='traced'] .evidence :is(time, small, div > span) {
+  color: var(--muted);
+}
+[data-theme='traced'] .progress b,
+[data-theme='traced'] .evidence {
+  color: var(--ink);
+}
+[data-theme='traced'] .progress nav button[aria-current],
+[data-theme='traced'] .evidence button {
+  color: var(--accent);
+}
+[data-theme='traced'] .progress nav button[aria-pressed='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+[data-theme='traced'] .evidence [data-tone='no'] button {
+  color: #88482e;
+}
+[data-theme='traced'] :is(.progress, .evidence) button:focus-visible {
+  outline-color: var(--accent);
+}
+@media (max-width: 540px) {
+  .evidence > div {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .evidence time,
+  .evidence small {
+    font-size: 12px;
+  }
 }
