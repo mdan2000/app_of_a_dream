@@ -672,8 +672,22 @@
 [data-theme='traced'] .panel footer {
   padding-left: 56px;
 }
-[data-theme='traced'] .heading h2 {font-family:var(--display);font-weight:500;letter-spacing:-.02em;color:var(--ink);}
-[data-theme='traced'] .heading h2 svg {color:var(--accent);}
-[data-theme='traced'] :is(.status,.waiting) i {background:var(--accent);}
-[data-theme='traced'] :is(.heading,.match,.panel footer) {border-color:var(--line);}
-[data-theme='traced'] .reader::backdrop {background:#28382038;backdrop-filter:blur(8px);}
+[data-theme='traced'] .heading h2 {
+  font-family: var(--display);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+[data-theme='traced'] .heading h2 svg {
+  color: var(--accent);
+}
+[data-theme='traced'] :is(.status, .waiting) i {
+  background: var(--accent);
+}
+[data-theme='traced'] :is(.heading, .match, .panel footer) {
+  border-color: var(--line);
+}
+[data-theme='traced'] .reader::backdrop {
+  background: #28382038;
+  backdrop-filter: blur(8px);
+}
