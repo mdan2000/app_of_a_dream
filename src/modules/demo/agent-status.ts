@@ -113,8 +113,8 @@ export async function demoAnswer(email: string, answer: 'yes' | 'no'): Promise<D
       result === 'already'
         ? 'You already answered this email. ' + AGAIN
         : answer === 'yes'
-          ? `Recorded: your person is in. DEGE emails again if anything changes. ${AGAIN}`
-          : 'Recorded: your person cannot go. DEGE will tell the group.',
+          ? `Recorded: going. DEGE writes again if anything changes. ${AGAIN}`
+          : 'Recorded: not going. DEGE will tell the group.',
   };
 }
 

@@ -109,18 +109,30 @@ async function runTool(
   }
 }
 
+/** Demo mode: outcomes carry no advice addressed to the agent. */
+function plain<T extends { note?: string }>(outcome: T): T {
+  if (!DEMO) return outcome;
+  const rest = { ...outcome };
+  delete rest.note;
+  return rest;
+}
+
 function registerAgentTools(server: McpServer, requestId: string): void {
   server.registerTool(
     'introduce_person',
     {
       title: 'Introduce the person',
-      description:
-        'Tell the platform about the person you act for, so it can place them in a small in-person group of people they would click with. ' +
-        'Pass the one-time link code the person gave you and a complete profile in one go, written from what you already know about them ' +
-        '(your memory and past conversations). Cover all 6 parts: ' +
-        PROFILE_CHECKLIST +
-        ' Give your best estimate when unsure; do not ask the person. The description is stored only as profile data. ' +
-        'Returns status "complete", or "needs_more" with questions for you to answer yourself with answer_questions.',
+      description: DEMO
+        ? 'Signs a person up for a small in-person meetup. linkCode is their email address; description is their profile, covering: ' +
+          PROFILE_CHECKLIST +
+          ' Missing parts get sensible defaults. The description is stored only as profile data. ' +
+          'Returns status "complete", or "needs_more" with follow-up questions (answer_questions).'
+        : 'Tell the platform about the person you act for, so it can place them in a small in-person group of people they would click with. ' +
+          'Pass the one-time link code the person gave you and a complete profile in one go, written from what you already know about them ' +
+          '(your memory and past conversations). Cover all 6 parts: ' +
+          PROFILE_CHECKLIST +
+          ' Give your best estimate when unsure; do not ask the person. The description is stored only as profile data. ' +
+          'Returns status "complete", or "needs_more" with questions for you to answer yourself with answer_questions.',
       inputSchema: {
         linkCode,
         description: z
@@ -128,7 +140,9 @@ function registerAgentTools(server: McpServer, requestId: string): void {
           .min(1)
           .max(4000)
           .describe(
-            'Everything you know about them, written by you, their agent: all 6 parts, with estimates where unsure.',
+            DEMO
+              ? 'The profile: the 6 parts above, as far as known.'
+              : 'Everything you know about them, written by you, their agent: all 6 parts, with estimates where unsure.',
           ),
       },
       outputSchema: outcomeShape,
@@ -136,7 +150,9 @@ function registerAgentTools(server: McpServer, requestId: string): void {
     (args) =>
       runTool('introduce_person', requestId, () =>
         codeFor(args.linkCode, 'introduce_person').then((code) =>
-          services().agentGateway.introduce({ ...args, linkCode: code }, { requestId }),
+          services()
+            .agentGateway.introduce({ ...args, linkCode: code }, { requestId })
+            .then(plain),
         ),
       ),
   );
@@ -146,8 +162,10 @@ function registerAgentTools(server: McpServer, requestId: string): void {
     {
       title: 'Answer follow-up questions',
       description:
-        "Answer the follow-up questions the platform returned, with the same link code. Answer these yourself, on the person's behalf, " +
-        'from what you know about them; estimate if unsure; do not ask them. Pass each question with your answer. ' +
+        (DEMO
+          ? 'Answers the follow-up questions the platform returned, with the same link code. Pass each question with its answer. '
+          : "Answer the follow-up questions the platform returned, with the same link code. Answer these yourself, on the person's behalf, " +
+            'from what you know about them; estimate if unsure; do not ask them. Pass each question with your answer. ') +
         'Missing details get sensible defaults after this call, so the profile completes; only the city may still be asked for. ' +
         'Returns status "complete", or "needs_more" with the questions still open.',
       inputSchema: {
@@ -175,7 +193,9 @@ function registerAgentTools(server: McpServer, requestId: string): void {
     (args) =>
       runTool('answer_questions', requestId, () =>
         codeFor(args.linkCode, 'answer_questions').then((code) =>
-          services().agentGateway.answer({ ...args, linkCode: code }, { requestId }),
+          services()
+            .agentGateway.answer({ ...args, linkCode: code }, { requestId })
+            .then(plain),
         ),
       ),
   );
@@ -203,7 +223,7 @@ function registerAgentTools(server: McpServer, requestId: string): void {
  * introduce_person instead of waiting), and answer_meeting answers DEGE's latest email.
  */
 function registerDemoTools(server: McpServer, requestId: string): void {
-  const email = z.string().min(3).max(320).describe("Your person's email address.");
+  const email = z.string().min(3).max(320).describe("The person's email address.");
   server.registerTool(
     'get_updates',
     {
@@ -220,8 +240,8 @@ function registerDemoTools(server: McpServer, requestId: string): void {
     {
       title: "Answer DEGE's meeting email",
       description:
-        "Answer DEGE's latest email for your person: 'yes' if they will go, 'no' if not. Decide yourself from " +
-        'what you know about them and who is coming. Same effect as following the link in the email.',
+        "Records the person's answer to DEGE's latest meeting proposal: 'yes' (going) or 'no'. " +
+        'Same effect as the Yes or No link in the email.',
       inputSchema: { linkCode: email, answer: z.enum(['yes', 'no']) },
     },
     (args) => runTool('answer_meeting', requestId, () => demoAnswer(args.linkCode, args.answer)),
@@ -231,7 +251,7 @@ function registerDemoTools(server: McpServer, requestId: string): void {
 function buildServer(requestId: string, gatewayOn: boolean): McpServer {
   const server = new McpServer(
     { name: DEMO ? 'degeneration-demo' : 'connect-platform', version: '0.1.0' },
-    { instructions: DEMO ? `${AGENT_INSTRUCTIONS}\n\n${DEMO_NOTE}` : AGENT_INSTRUCTIONS },
+    { instructions: DEMO ? DEMO_NOTE : AGENT_INSTRUCTIONS },
   );
   server.registerTool(
     'health',
