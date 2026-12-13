@@ -8,9 +8,6 @@ import { chatService, ChatModelError } from '@/modules/profile-agent/chat';
 import { PHRASES } from '@/modules/profile-agent/chat/phrases';
 import { demoMode } from '@/modules/demo/config';
 import { completeWithEstimates } from '@/modules/demo/complete';
-import { agentBrief } from '@/modules/demo/join';
-import { publicOrigin } from '@/modules/demo/origin';
-import { services } from '@/stubs/register';
 
 export const runtime = 'nodejs';
 // 60 s: a turn that completes the profile may start a matching round after the response.
@@ -44,14 +41,6 @@ export const POST = withRequest(async (ctx) => {
             : "Thanks, that's enough: DEGE estimated the rest of your profile. You're all set; DEGE will write when it finds your group.",
         progress: { done: 5, of: 5 },
         complete: true,
-      };
-    }
-    // Demo mode: an agent chatting for its person learns here how to keep going on its own.
-    if (demoMode() && result.complete) {
-      const person = await services().identity.getParticipant(participantId);
-      result = {
-        ...result,
-        reply: `${result.reply}\n\n${agentBrief(publicOrigin(ctx.request), person.email)}`,
       };
     }
     await saveTurn(participantId, text, result);

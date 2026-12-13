@@ -1,8 +1,7 @@
 /**
  * Demo mode: the person's DEGE inbox for agents that browse rather than use MCP.
  * GET /agent/inbox?email=... returns plain text: where the meetup stands, what to do next, and
- * DEGE's latest message with its Yes / No links. Each read waits up to 25 s for news, so an agent
- * that keeps reading it follows the whole story in one conversation.
+ * DEGE's latest message with its Yes / No links. Each read waits up to 25 s for news.
  */
 import { demoMode } from '@/modules/demo/config';
 import { demoUpdatesWaiting } from '@/modules/demo/agent-status';

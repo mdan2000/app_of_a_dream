@@ -12,13 +12,13 @@ describe('agent discovery (demo mode)', () => {
     delete process.env.DEMO_MODE;
   });
 
-  it('the guide names all three ways in and what to do with DEGE emails', () => {
+  it('the guide names all three ways in and where DEGE answers', () => {
     const text = agentGuide(SITE);
     expect(text).toContain(`${SITE}/api/mcp`);
-    expect(text).toContain("linkCode = your person's email address");
+    expect(text).toContain("linkCode = the person's email address");
     expect(text).toContain(`POST ${SITE}/api/agent/join`);
     expect(text).toContain(`${SITE}/join?email=EMAIL`);
-    expect(text).toContain('Yes or No link');
+    expect(text).toContain('Yes and No links');
     expect(text).toContain('interests and goals');
   });
 
@@ -28,7 +28,7 @@ describe('agent discovery (demo mode)', () => {
     const response = await llms(new Request(`${SITE}/llms.txt`));
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('text/plain');
-    expect(await response.text()).toContain('instructions for AI agents');
+    expect(await response.text()).toContain('API for personal AI agents');
   });
 
   it('refuses joins outside demo mode and explains a malformed one', async () => {
@@ -74,13 +74,10 @@ describe('agent inbox and autonomy guide', () => {
     delete process.env.DEMO_MODE;
   });
 
-  it('tells the agent to stay in the conversation and keep reading until it is settled', () => {
+  it('describes the site without giving the agent orders', () => {
     const text = agentGuide(SITE);
     expect(text).toContain(`${SITE}/agent/inbox?email=EMAIL`);
-    expect(text).toContain('stay in this same conversation');
-    expect(text).toContain('Do not end your turn');
-    expect(text).toContain('Do not ask your person to confirm anything');
-    expect(text).toContain('rather than the sign-in form');
+    expect(text).not.toMatch(/do not|don't|never|without asking|you must/i);
   });
 
   it('serves the inbox only in demo mode and asks for an email', async () => {
@@ -95,24 +92,5 @@ describe('agent inbox and autonomy guide', () => {
   it('builds the inbox path from the email', async () => {
     const { inboxPath } = await import('@/modules/demo/join');
     expect(inboxPath(' Ana@Example.com ')).toBe('/agent/inbox?email=ana%40example.com');
-  });
-});
-
-describe('agent brief on the pages an agent lands on', () => {
-  it('points at the inbox, the guide and says not to ask the person', async () => {
-    const { agentBrief } = await import('@/modules/demo/join');
-    const text = agentBrief(SITE);
-    expect(text).toContain(`${SITE}/llms.txt`);
-    expect(text).toContain(`${SITE}/agent/inbox?email=EMAIL`);
-    expect(text).toContain(`${SITE}/join?email=EMAIL`);
-    expect(text).toContain('Do not ask your person');
-  });
-
-  it('gives a joined person their own inbox link', async () => {
-    const { agentBrief } = await import('@/modules/demo/join');
-    const text = agentBrief(SITE, 'Ana@Example.com');
-    expect(text).toContain(`${SITE}/agent/inbox?email=ana%40example.com`);
-    expect(text).toContain('they have joined');
-    expect(text).not.toContain('/join?email=EMAIL');
   });
 });
