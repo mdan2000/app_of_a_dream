@@ -88,7 +88,11 @@ export async function answerForPerson(
 }
 
 /** MCP answer_meeting: the person's answer to DEGE's latest email. */
-export async function demoAnswer(email: string, answer: 'yes' | 'no'): Promise<DemoUpdate> {
+export async function demoAnswer(
+  email: string,
+  answer: 'yes' | 'no',
+  { waitForNext = false }: { waitForNext?: boolean } = {},
+): Promise<DemoUpdate> {
   const [person, run] = await Promise.all([personByEmail(email), latestRun()]);
   const mail = run?.data.personEmail;
   if (!person || !run || run.step !== 'deciding' || !mail || mail.round !== run.data.round) {
@@ -107,6 +111,11 @@ export async function demoAnswer(email: string, answer: 'yes' | 'no'): Promise<D
     },
     'answered over MCP',
   );
+  // Going: stay on the line until DEGE's next news, so a change reaches the agent in this reply.
+  if (waitForNext && answer === 'yes' && result === 'recorded') {
+    const next = await demoUpdatesWaiting(email);
+    return { ...next, message: `Recorded: going. ${next.message}` };
+  }
   return {
     status: 'answered',
     message:
